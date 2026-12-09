@@ -116,8 +116,8 @@ function dockSave(fileId, baseSha, html) {
 /** Picker config retains only the existing drive.file permission. */
 function dockPickerConfig() {
   const p = PropertiesService.getScriptProperties();
-  const projectNumber = String(p.getProperty('OLAV_GCP_PROJECT_NUMBER') || '').trim();
-  const apiKey = String(p.getProperty('OLAV_PICKER_API_KEY') || '').trim();
+  const projectNumber = String(p.getProperty('TIDDLYDOCK_GCP_PROJECT_NUMBER') || '').trim();
+  const apiKey = String(p.getProperty('TIDDLYDOCK_PICKER_API_KEY') || '').trim();
   if (!/^\d+$/.test(projectNumber) || !/^AIza[\w-]{25,}$/.test(apiKey)) {
     throw new Error('Google Picker mangler projekt-nummer/API-nøgle i Script Properties.');
   }
