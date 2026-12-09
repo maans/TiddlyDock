@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="da">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <base target="_top">
+  <title>TiddlyDock – Google Drev</title>
+  <style>
+    *{box-sizing:border-box}
+    body{margin:0;background:#f4f8f6;color:#173f45;font:15px/1.5 system-ui,-apple-system,sans-serif}
+    main{max-width:680px;margin:6vh auto;padding:24px;background:white;border:1px solid #d5e0dc;border-radius:14px}
+    h1{margin-top:0;font-size:1.6rem}
+    button{border:0;border-radius:8px;padding:10px 15px;background:#205e62;color:#fff;cursor:pointer;font:inherit}
+    button:disabled{opacity:.5;cursor:default}
+    #status{min-height:28px;color:#4b6b70}
+    #status.error{color:#9b2b26}
+    #previewArea{position:fixed;inset:0;background:white;display:none;flex-direction:column}
+    #previewBar{display:flex;align-items:center;gap:12px;padding:8px 14px;border-bottom:1px solid #ddd}
+    #previewBar strong{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    #preview{width:100%;height:100%;border:0;flex:1}
+    .secondary{color:#546c6e;font-size:13px}
+  </style>
+</head>
+<body>
+  <main id="start">
+    <h1>TiddlyDock</h1>
+    <p>Åbn en HTML-fil eller TiddlyWiki på dit Google Drev.</p>
+    <button id="pick" disabled>Vælg en fil på Drev</button>
+    <p id="status" role="status" aria-live="polite">Klargør filvælger …</p>
+    <p class="secondary">Denne udviklingsversion viser filer i en isoleret forhåndsvisning. Gemning er ikke koblet på endnu.</p>
+  </main>
+  <section id="previewArea" aria-label="Forhåndsvisning">
+    <div id="previewBar">
+      <strong id="filename">HTML-fil</strong>
+      <span id="access" class="secondary"></span>
+      <button id="back">Luk visning</button>
+    </div>
+    <iframe id="preview" title="Isoleret HTML-forhåndsvisning" sandbox="allow-scripts allow-downloads"></iframe>
+  </section>
+  <script>
+    (function(){
+      'use strict';
+      const initialFileId = <?!= JSON.stringify(initialFileId) ?>;
+      const $ = id => document.getElementById(id);
+      const pick = $('pick'), status = $('status'), previewArea = $('previewArea');
+      let config, pickerReady = false, pickedId = '';
+      function message(text,error){status.textContent=text;status.className=error?'error':'';}
+      function load(id){
+        if(!id){message('Vælg en HTML-fil på Drev.');return;}
+        pickedId=id;
+        message('Henter filen fra Google Drev …');
+        google.script.run.withSuccessHandler(function(result){
+          if(!result || !result.ok){message('Filen kunne ikke åbnes.',true);return;}
+          if(!result.isTiddlyWiki) message('Almindelig HTML-fil – kun forhåndsvisning.');
+          $('filename').textContent=result.name;
+          $('access').textContent=result.canModify?'Skriveadgang':'Læseadgang';
+          // No same-origin access or Apps Script bridge inside the opened file.
+          $('preview').srcdoc=result.html;
+          previewArea.style.display='flex';
+        }).withFailureHandler(function(e){
+          message(String(e && e.message || e),true);
+          if(/Picker|adgang|permission/i.test(String(e && e.message || e))) pick.disabled=!pickerReady;
+        }).dockLoad(id);
+      }
+      function selected(data){
+        if(data.action !== google.picker.Action.PICKED)return;
+        const docs=data[google.picker.Response.DOCUMENTS]||data.docs||[];
+        const id=docs.length?String(docs[0][google.picker.Document.ID]||docs[0].id||''):'';
+        if(id)load(id);
+      }
+      pick.addEventListener('click',function(){
+        if(!config || !pickerReady)return;
+        try{
+          const view=new google.picker.DocsView(google.picker.ViewId.DOCS);
+          view.setMimeTypes('text/html');
+          const picker=new google.picker.PickerBuilder()
+            .addView(view).setOAuthToken(config.oauthToken)
+            .setDeveloperKey(config.apiKey).setAppId(config.projectNumber)
+            .setOrigin((google.script.host&&google.script.host.origin)||location.origin)
+            .setCallback(selected).build();
+          picker.setVisible(true);
+        }catch(e){message('Google Picker kunne ikke starte: '+e.message,true);}
+      });
+      $('back').addEventListener('click',function(){
+        $('preview').removeAttribute('srcdoc');previewArea.style.display='none';
+      });
+      if(!window.google || !google.script || !google.script.run){
+        message('Åbn denne side fra Google Apps Script-webappen.',true);return;
+      }
+      google.script.run.withSuccessHandler(function(c){
+        config=c;
+        if(pickerReady){pick.disabled=false;message('Vælg en fil på Google Drev.');}
+      }).withFailureHandler(function(e){
+        message('Google Picker kræver opsætning: '+String(e&&e.message||e),true);
+      }).dockPickerConfig();
+      const script=document.createElement('script');
+      script.src='https://apis.google.com/js/api.js';
+      script.onload=function(){
+        gapi.load('picker',{callback:function(){
+          pickerReady=true;
+          if(config){pick.disabled=false;message('Vælg en fil på Google Drev.');}
+        }});
+      };
+      script.onerror=function(){message('Google Picker kunne ikke indlæses.',true);};
+      document.head.appendChild(script);
+      if(initialFileId)load(initialFileId);
+    })();
+  </script>
+</body></html>
