@@ -1,4 +1,4 @@
-# TiddlyDock
+> **VIGTIGT — aftalte produktkrav:** Læs [REQUIREMENTS.md](REQUIREMENTS.md) **før** ændringer. TiddlyWikis egen **Gem** downloader altid en lokal HTML-kopi; TiddlyDocks automatiske Drive-gemning er en separat funktion. Ændr ikke denne adfærd uden udtrykkelig aftale.\n\n# TiddlyDock
 
 Universel Google Drive-visning og -gemning til TiddlyWiki og HTML-filer, udviklet som Google Apps Script-webapp.
 
