@@ -1,24 +1,41 @@
 # TiddlyDock
 
-Google Apps Script-webapp til at åbne, vise og gemme TiddlyWiki-HTML på Google Drev.
+Universel Google Drive-visning og -gemning til TiddlyWiki og HTML-filer, udviklet som Google Apps Script-webapp.
 
-## Projektstatus
-Dette repository er oprettet til versionsstyret udvikling af den eksisterende **VisTWSite**-app. Den fungerende Apps Script-implementering må ikke overskrives under migreringen.
+## Status — udviklingsprototype
 
-**Kilde:** Apps Script-projekt `1FaNa4Z-kOElB2hpHhVk8BDuKpBt80uamA5u4TCSVlxptrp8FjvexF-fR`.
+**Denne gren er endnu ikke klar til deployment.** `feature/universal-drive` indeholder en generisk Drive API-kerne, filvælger og en sikkerhedsisoleret HTML-forhåndsvisning. Den er hverken browser-testet eller koblet til TiddlyWikis fulde saver. Den fungerende Google Apps Script-udgivelse er **ikke ændret**.
 
-**Første opgave:** Importér seneste `clasp pull`-kildekode (`appsscript.json`, `Kode.js`, `Filvalg.html`, `OlavAutoSave.js`, `OlavEta.js`) og bevar en uændret, dateret referencekopi lokalt.
+Den oprindelige fungerende kode blev hentet med `clasp pull` 9. december 2026 fra Apps Script-projektet `1FaNa4Z-kOElB2hpHhVk8BDuKpBt80uamA5u4TCSVlxptrp8FjvexF-fR`. En urørt lokal ZIP-backup skal bevares uden for det offentlige repository. Denne gren bygger **ikke** på en fuldstændig import af kildekoden: Olav-/MusikWiki-specifikke dele er ikke kopieret med, da målet er en universel løsning.
 
-## Sikkerhed
-Repositoryet er **offentligt**. Kontrollér kildekoden for fil-ID'er, tokens, nøgler, e-mailadresser og andre private værdier, før den importeres. `.clasp.json` og `.clasprc.json` må ikke committes. Apps Script Script Properties opbevares i Google Apps Script, ikke her.
+## Kode
 
-## Planlagt udvikling
-- Benchmark af indlæsning og gemning mod TiddlyDrive.
-- Direkte Drive API-overførsel, hvor det er muligt, uden unødvendige Apps Script-rundture.
-- Åbn enhver autoriseret TiddlyWiki ved fil-ID og respekter læse-/skriverettigheder.
-- Google Picker til mappevalg ved »Gem til Drev« fra Forge.
-- »Åbn med« fra Drive samt et mobilvenligt åbningsdokument per wiki.
-- Google OAuth med mindst mulige tilladelser.
+- `Kode.js` – generisk læsning og skrivning mod Google Drive REST API med fil-ID som funktionsparameter, SHA-256-konflikttjek og kontrol af faktiske Drive-rettigheder.
+- `Filvalg.html` – Google Picker og isoleret HTML-forhåndsvisning; ingen save-knap.
+- `appsscript.json` – minimal Drive-adgang (`drive.file`), uden profil-tilladelse.
+- `.gitignore` – holder lokale clasp-konfigurationsfiler og hemmeligheder uden for Git.
+
+## Konfiguration (testprojekt, ikke live)
+
+Indstil de to Script Properties på **et særskilt testprojekt**, ikke ved at ændre det fungerende script:
+
+- `TIDDLYDOCK_GCP_PROJECT_NUMBER` – nummeret på Google Cloud-projektet bag Picker.
+- `TIDDLYDOCK_PICKER_API_KEY` – browsernøgle med relevante API-/origin-begrænsninger.
+
+Brugeren skal selv godkende `drive.file`, og en delt fil skal normalt vælges i Picker, før appen har adgang. Et fil-ID i et link alene garanterer ikke adgang.
+
+## Før frigivelse
+
+1. Test Picker, login, flere Google-konti, en almindelig HTML-fil og en TiddlyWiki.
+2. Test visning på Mac, Windows, iPhone og iPad; vær især opmærksom på begrænsninger ved isoleret iframe.
+3. Byg en rigtig TiddlyWiki-saver med sikker konfliktbehandling, redaktør/læser-tilstand og bekræftet succes.
+4. Test rigtige filrettigheder og konflikter med to samtidige brugere, store filer og langsomt net.
+5. Mål end-to-end load/save for samme wiki med TiddlyDrive som reference.
+6. Implementér opret fil + mappevalg til »Gem til Drev« fra Forge og efterfølgende åbningsdokumenter.
+7. Kontroller OAuth-scopes, Google App Verification og Drive-integrationen »Åbn med« separat.
+
+**Kør ikke `clasp push` fra denne gren mod produktion før disse trin er gennemført.** Originalen på Google er vores rollback.
 
 ## Arbejdsgang
-GitHub bliver kilde til kodeændringer, og Apps Script bliver deploy-mål. Push til Apps Script og ændringer af live-deployments sker først efter test.
+
+GitHub er versionsstyring og fremtidig kilde; Apps Script er deployment-mål. Implementering sker først efter review og browser-tests.
