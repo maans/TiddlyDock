@@ -1,0 +1,24 @@
+# TiddlyDock
+
+Google Apps Script-webapp til at åbne, vise og gemme TiddlyWiki-HTML på Google Drev.
+
+## Projektstatus
+Dette repository er oprettet til versionsstyret udvikling af den eksisterende **VisTWSite**-app. Den fungerende Apps Script-implementering må ikke overskrives under migreringen.
+
+**Kilde:** Apps Script-projekt `1FaNa4Z-kOElB2hpHhVk8BDuKpBt80uamA5u4TCSVlxptrp8FjvexF-fR`.
+
+**Første opgave:** Importér seneste `clasp pull`-kildekode (`appsscript.json`, `Kode.js`, `Filvalg.html`, `OlavAutoSave.js`, `OlavEta.js`) og bevar en uændret, dateret referencekopi lokalt.
+
+## Sikkerhed
+Repositoryet er **offentligt**. Kontrollér kildekoden for fil-ID'er, tokens, nøgler, e-mailadresser og andre private værdier, før den importeres. `.clasp.json` og `.clasprc.json` må ikke committes. Apps Script Script Properties opbevares i Google Apps Script, ikke her.
+
+## Planlagt udvikling
+- Benchmark af indlæsning og gemning mod TiddlyDrive.
+- Direkte Drive API-overførsel, hvor det er muligt, uden unødvendige Apps Script-rundture.
+- Åbn enhver autoriseret TiddlyWiki ved fil-ID og respekter læse-/skriverettigheder.
+- Google Picker til mappevalg ved »Gem til Drev« fra Forge.
+- »Åbn med« fra Drive samt et mobilvenligt åbningsdokument per wiki.
+- Google OAuth med mindst mulige tilladelser.
+
+## Arbejdsgang
+GitHub bliver kilde til kodeændringer, og Apps Script bliver deploy-mål. Push til Apps Script og ændringer af live-deployments sker først efter test.
