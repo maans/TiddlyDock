@@ -28,12 +28,18 @@ function dockBrowserRuntime_() {
   function start() {
     var baseSha=context.baseSha;
     var toolbar=document.createElement('div');
-    toolbar.style.cssText='position:fixed;top:8px;right:8px;z-index:2147483640;display:flex;gap:12px;padding:8px 12px;border:1px solid #d5e0dc;border-radius:12px;background:#fffffff2;box-shadow:0 3px 16px #163c3312;font:12px system-ui';
+    toolbar.id='tiddlydock-toolbar';
+    toolbar.style.cssText='display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;width:max-content;' +
+      'max-width:calc(100% - 16px);box-sizing:border-box;margin:8px;padding:4px 12px;' +
+      'border:1px solid #d5e0dc;border-radius:12px;background:#fffffff2;' +
+      'box-shadow:0 3px 16px #163c3312;font:12px system-ui';
     var link=document.createElement('a');link.textContent=t("Filer");link.title=t("Åbn en anden fil");
     link.href=context.appUrl+(context.appUrl.indexOf('?')<0?'?':'&')+'choose=1';link.target='_top';
-    link.style.cssText='color:#184450;text-decoration:none';toolbar.appendChild(link);
+    link.style.cssText='display:inline-flex;align-items:center;min-height:32px;color:#184450;text-decoration:none';toolbar.appendChild(link);
     var entry=document.createElement('a');entry.id='dockCompanionLink';entry.textContent=t("Opretter genvej …");entry.style.cssText=link.style.cssText;
-    toolbar.appendChild(entry);document.body.appendChild(toolbar);
+    toolbar.appendChild(entry);
+    // Keep the Dock actions in the document flow, clear of the wiki's sidebar toggle.
+    document.body.insertBefore(toolbar,document.body.firstChild);
     if(window.__TIDDLYDOCK_UPDATE_COMPANION__)window.__TIDDLYDOCK_UPDATE_COMPANION__(window.__TIDDLYDOCK_COMPANION__);
     var wiki = $tw.wiki;
     // Keep the native download; supply a name instead of Google's iframe URL.
