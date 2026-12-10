@@ -8,12 +8,12 @@ Opdateret 10. december 2026. Denne plan gennemfører de eksisterende krav i `REQ
 | --- | --- |
 | Kilde og reference | Reference importeret, private målfil-ID'er maskeret; uændrede originaler bevaret separat |
 | Lagringskerne | SHA-256 via Drive-metadata og uploadkvittering; fuld indholdskontrol som fallback |
-| Lokale tests | 43 beståede regressionstests og CI |
+| Lokale tests | 76 beståede regressionstests; nye ændringer kontrolleres også i GitHub CI |
 | Rigtig Google-test | 1 MB: median 5,970 → 2,386 sekunder for servergemning; fem målinger af hver vej |
 | Rigtig browsertest | Chrome/macOS, TW 5.4.1, ca. 2,57 MB: åbning, redigering, autogemning, lokal Gem, genåbning og forældet fane bestod |
 | Brugerens oplevede tider | Ca. 12 sekunders åbning og 14–15 sekunders gemning på testwikien; platform og målingens startpunkt er ikke fastslået |
-| Universel app | Mangler. Testadapteren bruger stadig én privat konfigureret fil og en controller, der allerede findes i wikien |
-| GitHub → Google | Mangler. CI tester, men uploader og frigiver ikke automatisk. Testprojektets kode er overført manuelt fra GitHub |
+| Universel app | App-leveret controller og fil-/brugerbundne sessioner; rigtig Picker har åbnet to forskellige wikier |
+| GitHub → Google | Verificeret Actions-udgivelse og rollback til samme testadresse; produktion endnu ikke frigivet |
 | Fuld musik-wiki og iPad | Mangler praktisk afprøvning; musik-wikien er ca. 7,03 MB |
 | Drift og Forge | Eksisterende produktionsudgivelse er endnu ikke opdateret; Forge-integrationen mangler |
 
@@ -142,9 +142,9 @@ Samtidig skal en efterfølgende kodeændring kunne gå fra GitHub gennem test ti
 ## Implementeringsstatus 10. december 2026
 
 - **Pakke 1 bestået:** GitHub → Apps Script-udgivelse, genhentning/kontrol, samme webadresse og virkelig rollback version 6 → 4. [Resultat](PIPELINE_TEST_RESULT.md).
-- **Pakke 2 i gang:** generelt fileId/link-input, URL-genåbning og bruger-/filbundet session er implementeret. Allerede godkendt fil er åbnet i browseren. Picker/Drive er nu aktiveret i det nye Cloud-projekt med ejerens godkendelse. Login i testtilstand og den begrænsede nøgle er oprettet; sidste nøglefelt afventer ejerens indsættelse og efterfølgende Google-godkendelse. Flere faktiske filer/konti mangler test.
+- **Pakke 2 i gang:** generelt fileId/link-input, URL-genåbning og bruger-/filbundet session er implementeret. Allerede godkendt fil er åbnet i browseren. Picker/Drive er nu aktiveret i det nye Cloud-projekt med ejerens godkendelse. Nøglen er gemt, runtime-login fornyet, og rigtig Picker har åbnet testwikien samt en anden almindelig wiki. To forskellige wikier har nu hver gemt en ændring i egne faner; genåbning og indholdsadskillelse efterprøves. Flere konti mangler endnu live test.
 - **Pakke 3 bestået i Chrome/macOS:** appen leverer controlleren. Testwikiens gamle startup-modul er fjernet; genåbning, nye gemninger, konflikt og selvstændig lokal HTML er verificeret. [Resultat](UNIVERSAL_TEST_RESULT.md).
-- **Pakke 4 i gang:** idle-ventetiden er ændret fra 8 til 1 sekund. Foreløbige samlede gemmeobservationer er stadig ca. 12 sekunder; ydelsesmålet er ikke nået eller dokumenteret endnu.
+- **Pakke 4 i gang:** idle-ventetiden er ændret fra 8 til 1 sekund. Efter fjernelse af Byte[]-konverteringer er to gemninger af 2,55 MB målt til 8,8–8,9 sekunder; 7,03 MB-testkopien gemte på 16,8 sekunder. Sammenligningen med TiddlyDrive og ydelsesmålet er endnu ikke dokumenteret.
 - **Pakke 5–9 åbne:** den fulde adgangs-/enhedsmatrix, Google-distribution, produktion, Forge og samlet 1.0 mangler.
 
-71 automatiserede tests består lokalt og i GitHub. Version 8 er funktionelt browsertestet; en efterfølgende udgivelse tilføjer detaljerede tidsmålinger. Eksisterende produktion er uændret.
+76 automatiserede tests består lokalt. Version 10 er browsertestet med virkelig Picker og detaljeret gemmemåling. Version 11 har verificerede hurtigere gemninger og en vellykket gemning af en separat 7 MB-musikkopi. Næste ændring reducerer gentagen konvertering ved åbning og måler load/RPC/boot separat. Eksisterende produktion er uændret.

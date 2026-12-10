@@ -52,6 +52,13 @@ function dockBrowserRuntime_() {
       'background:#f4f4f4;color:#333;border:1px solid #ccc;' +
       'pointer-events:none;';
     document.body.appendChild(indicator);
+    var loadTimings=window.__TIDDLYDOCK_LOAD_TIMINGS__;
+    if(loadTimings) {
+      loadTimings.totalMs=Date.now()-loadTimings.startedAt;
+      loadTimings.bootMs=Date.now()-loadTimings.bootStartedAt;
+      delete loadTimings.startedAt;delete loadTimings.bootStartedAt;
+      indicator.setAttribute('data-tiddlydock-load-timings',JSON.stringify(loadTimings));
+    }
 
     function status(kind, message) {
       if (indicator.textContent !== message) indicator.textContent = message;

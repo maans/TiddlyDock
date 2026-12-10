@@ -77,12 +77,12 @@ function dockOpenWiki(request) {
   try {
     const meta=dockMetadata_(dockDriveRequest_(fileId,'metadata'),fileId);
     timings.metadataMs=Date.now()-started;
-    const contentStarted=Date.now(),blob=dockReadWikiBlob_(fileId);
+    const contentStarted=Date.now(),blob=dockReadWikiBlob_(fileId),bytes=blob.getBytes();
     timings.contentMs=Date.now()-contentStarted;
     const prepareStarted=Date.now();
-    if (blob.getBytes().length>DOCK_MAX_WIKI_BYTES) throw new Error('Wikien er større end TiddlyDocks nuværende grænse på 9,5 MB.');
+    if (bytes.length>DOCK_MAX_WIKI_BYTES) throw new Error('Wikien er større end TiddlyDocks nuværende grænse på 9,5 MB.');
     const canEdit=!!(meta.capabilities && meta.capabilities.canEdit===true && meta.capabilities.canModifyContent===true);
-    const context={session:dockIssueSession_(fileId),baseSha:dockHash_(blob.getBytes()),
+    const context={session:dockIssueSession_(fileId),baseSha:dockHash_(bytes),
       fileId,name:String(meta.name || 'wiki.html'),canEdit,waitMs:1000,appUrl:olavWebAppUrl_()};
     const html=dockPrepareHtml_(blob,context);
     timings.prepareMs=Date.now()-prepareStarted;
@@ -91,7 +91,7 @@ function dockOpenWiki(request) {
     const packed=plain?null:Utilities.gzip(Utilities.newBlob(html,'text/html','wiki.html'),'wiki.html.gz').getBytes();
     timings.compressMs=Date.now()-transportStarted;timings.totalMs=Date.now()-started;
     return {ok:true,timings,encoding:plain?'plain':'gzip-base64',data:plain?html:Utilities.base64Encode(packed),
-      sourceBytes:blob.getBytes().length,transportBytes:plain?Utilities.newBlob(html).getBytes().length:packed.length};
+      sourceBytes:bytes.length,transportBytes:plain?dockUtf8Size_(html):packed.length};
   } catch(error) {
     if(error.dockNeedsPicker)return {ok:false,needsPicker:true};
     throw error;

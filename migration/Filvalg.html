@@ -126,6 +126,7 @@ window.__TIDDLYDOCK_BOOTSTRAP__ = <?!= bootstrapJson ?>;
     showLoader(fromPicker ? 'Åbner den valgte fil på Google Drev …' :
       'Henter wikien fra Google Drev …', attempt > 0 && !fromPicker);
     var plain = !window.DecompressionStream;
+    var loadTimings={startedAt:Date.now()};
     var runner = google.script.run.withSuccessHandler(function (result) {
       if (!result || !result.ok) {
         if (result && result.needsPicker) {
@@ -137,6 +138,9 @@ window.__TIDDLYDOCK_BOOTSTRAP__ = <?!= bootstrapJson ?>;
       if (google.script.history && google.script.history.replace) {
         google.script.history.replace({}, {fileId:selectedFileId}, '');
       }
+      loadTimings.rpcMs=Date.now()-loadTimings.startedAt;
+      loadTimings.server=result.timings || null;
+      var decodeStarted=Date.now();
       phase.textContent = plain ? 'Starter wikien …' : 'Pakker wikiens indhold ud …';
       decode(result).then(function (html) {
         if (typeof html !== 'string' || html.indexOf('tiddlywiki-tiddler-store') < 0 ||
@@ -148,6 +152,9 @@ window.__TIDDLYDOCK_BOOTSTRAP__ = <?!= bootstrapJson ?>;
         phase.textContent = 'Starter TiddlyWiki …';
         // document.open/write bevarer Window og Apps Scripts google.script.run.
         // Den normale TiddlyWiki boot-kode køres i samme iframe.
+        loadTimings.decodeMs=Date.now()-decodeStarted;
+        loadTimings.bootStartedAt=Date.now();
+        window.__TIDDLYDOCK_LOAD_TIMINGS__=loadTimings;
         document.open();
         document.write(html);
         document.close();

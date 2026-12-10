@@ -60,3 +60,18 @@ The 2.55 MB fixture reports the following client DOM timings after a real Unicod
 | Server application | 11,776 |
 
 A following optimization avoids materializing the full HTML as an Apps Script `Byte[]` on saves: SHA-256 uses an explicit UTF-8 string digest, the size limit uses UTF-8 byte counting, and UrlFetch receives the HTML string with an explicit UTF-8 content type. These are documented Google APIs ([Utilities](https://developers.google.com/apps-script/reference/utilities/utilities), [UrlFetchApp](https://developers.google.com/apps-script/reference/url-fetch/url-fetch-app)). Unicode and byte-limit semantics remain tested. Its live performance is pending deployment and measurement.
+
+
+## Verified string-upload release (version 11)
+
+[Run 48570847413](https://github.com/maans/TiddlyDock/actions/runs/48570847413) published and read back version **11**, commit `f03b3a7e4b27021d9444fd1aae90ff30888d9264` (75 passing tests). Two subsequent Unicode edits received verified Drive ACKs:
+
+| Fixture | Client total incl. idle | RPC | Server preparation | Server upload | Server application |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 2.55 MB, sample 1 | 8,843 ms | 7,669 ms | 883 ms | 3,057 ms | 4,299 ms |
+| 2.55 MB, sample 2 | 8,942 ms | 7,816 ms | 882 ms | 3,317 ms | 4,555 ms |
+| 7.03 MB music copy, sample 1 | 16,772 ms | 15,363 ms | 923 ms | 3,257 ms | 4,598 ms |
+
+The large fixture is a separate copy; the original's 7,032,796 bytes and SHA-256 remained unchanged. Picker opened the music copy, the repertoire rendered, and a new Danish/emoji test tiddler saved successfully. Two different file sessions have now performed live writes. Independent metadata checks confirm distinct files; a reload/content-isolation check follows the next release.
+
+The small fixture improves materially in these observations, but this is not yet a five-sample paired benchmark against TiddlyDrive. The large fixture shows substantial RPC overhead beyond server processing. Performance acceptance remains open. A following change reuses the already-read byte array during opening, eliminating two full byte conversions, and exposes load RPC/decode/boot/server timings as a DOM attribute. A UTF-8 byte-limit regression brings the local suite to 76 tests.
