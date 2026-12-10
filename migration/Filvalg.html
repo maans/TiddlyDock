@@ -197,10 +197,8 @@ window.__TIDDLYDOCK_BOOTSTRAP__ = <?!= bootstrapJson ?>;
     if (data.action !== google.picker.Action.PICKED) return;
     var docs = data[google.picker.Response.DOCUMENTS] || data.docs || [];
     var file = docs.length ? String(docs[0][google.picker.Document.ID] || docs[0].id || '') : '';
-    if (!config || file !== config.expectedFileId) {
-      setPickerStatus('Du valgte en anden fil. Vælg fra Google Drev i den fælles mappe.');
-      return;
-    }
+    if (!/^[A-Za-z0-9_-]{10,200}$/.test(file)) {setPickerStatus('Vælg én HTML-fil.');return;}
+    selectedFileId=file;
     pickButton.disabled = true;
     setPickerStatus('Filen er valgt. Henter TiddlyWiki …');
     // Ingen ekstra klik og ingen navigation til en anden /exec-version.
