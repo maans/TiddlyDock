@@ -1,0 +1,29 @@
+/**
+ * VisTWSite v5 – testbar loader. Den lette HTML vises først, derefter Drive.
+ * ?diagnostic=1 viser versionsnummer, uden at læse eller skrive Google Drev.
+ */
+const VIS_TW_SITE_BUILD = 'v5-loader-20261209';
+function doGet(e) {
+  const diagnostic = e && e.parameter && e.parameter.diagnostic === '1';
+  if (diagnostic) {
+    // Ingen læsning af Drive, ingen tredjeparts-scripts og ingen ændring i wikien.
+    return HtmlService.createHtmlOutput(
+      '<!doctype html><html lang="da"><head><meta charset="utf-8">' +
+      '<meta name="viewport" content="width=device-width,initial-scale=1">' +
+      '<style>body{font:16px/1.5 system-ui,sans-serif;background:#f6faf8;color:#184450;' +
+      'padding:32px}main{max-width:560px;margin:6vh auto;background:white;' +
+      'border:1px solid #d5e0dc;border-radius:12px;padding:24px}</style></head>' +
+      '<body><main><h1>VisTWSite v5 – loader-kontrol</h1>' +
+      '<p><strong>Startkoden virker.</strong> Denne side kommer fra doGet() ' +
+      'uden at hente MusikWiki fra Google Drev.</p>' +
+      '<p>Version: ' + VIS_TW_SITE_BUILD + '</p>' +
+      '<p>Hvis denne side vises på /dev, er den nye kode pushed. ' +
+      'Hvis den også vises på /exec, er den rigtige implementering publiceret.</p>' +
+      '</main></body></html>')
+      .setTitle('VisTWSite – loader-kontrol')
+      .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+  }
+  return HtmlService.createHtmlOutputFromFile('Filvalg')
+    .setTitle('Åbner MusikWiki …')
+    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+}

@@ -1,0 +1,39 @@
+{
+  "sourceCommit": "afd1660dda93bb9501d423c1af24dec76e2d224f",
+  "startedAt": "2026-12-10T10:39:43.547Z",
+  "finishedAt": "2026-12-10T10:40:41.335Z",
+  "fixtureBytes": 1000000,
+  "environment": "Google Apps Script editor, private isolated project, real Google Drive REST calls",
+  "checks": {
+    "driveSha256Available": true,
+    "optimizedSave": true,
+    "conflictPreservesRemote": true,
+    "retryDoesNotUpload": true,
+    "forcedChecksumFallback": true,
+    "finalContent": true
+  },
+  "samples": [
+    {"path":"optimized","elapsedMs":2245,"metrics":{"driveRequests":2,"fullReads":0,"uploadedBytes":1000000,"timings":{"prepareMs":406,"lockWaitMs":100,"preflightMs":112,"uploadMs":1543,"verifyMs":0,"totalMs":2161}}},
+    {"path":"reference","elapsedMs":5939,"metrics":null},
+    {"path":"optimized","elapsedMs":2045,"metrics":{"driveRequests":2,"fullReads":0,"uploadedBytes":1000000,"timings":{"prepareMs":323,"lockWaitMs":87,"preflightMs":100,"uploadMs":1457,"verifyMs":0,"totalMs":1967}}},
+    {"path":"reference","elapsedMs":6045,"metrics":null},
+    {"path":"optimized","elapsedMs":2396,"metrics":{"driveRequests":2,"fullReads":0,"uploadedBytes":1000000,"timings":{"prepareMs":432,"lockWaitMs":92,"preflightMs":126,"uploadMs":1675,"verifyMs":0,"totalMs":2325}}},
+    {"path":"reference","elapsedMs":5970,"metrics":null},
+    {"path":"optimized","elapsedMs":2386,"metrics":{"driveRequests":2,"fullReads":0,"uploadedBytes":1000000,"timings":{"prepareMs":426,"lockWaitMs":124,"preflightMs":106,"uploadMs":1619,"verifyMs":0,"totalMs":2275}}},
+    {"path":"reference","elapsedMs":5781,"metrics":null},
+    {"path":"optimized","elapsedMs":2517,"metrics":{"driveRequests":2,"fullReads":0,"uploadedBytes":1000000,"timings":{"prepareMs":369,"lockWaitMs":87,"preflightMs":137,"uploadMs":1866,"verifyMs":0,"totalMs":2459}}},
+    {"path":"reference","elapsedMs":6135,"metrics":null}
+  ],
+  "reference":{"medianMs":5970,"minMs":5781,"maxMs":6135,"count":5},
+  "optimized":{"medianMs":2386,"minMs":2045,"maxMs":2517,"count":5},
+  "firstSaveVerification": "upload-response-sha256",
+  "limitations": [
+    "Synthetic HTML payload; no TiddlyWiki browser boot or editing",
+    "No browser-to-Apps-Script transport or autosave idle delay in measured times",
+    "No Tiddly Drive 2 comparison",
+    "No iPad or second-account read-only test",
+    "Missing-checksum fallback forced locally inside the isolated Google execution",
+    "Stale-version conflict tested; external write between preflight and PATCH remains non-atomic"
+  ],
+  "privacy": "Private fixture ID and content hash omitted from the public result."
+}

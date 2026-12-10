@@ -1,0 +1,43 @@
+{
+  "captured_at": "2026-12-10",
+  "source": "Local TiddlyDock Apps Script export dated 2026-12-09 23:46; remote deployment not yet verified",
+  "files": [
+    {
+      "path": "appsscript.json",
+      "original_sha256": "179289611928616aaa897a3c780944a6ac9037f686a51bbb6073c5fb17703cd3",
+      "published_sha256": "179289611928616aaa897a3c780944a6ac9037f686a51bbb6073c5fb17703cd3",
+      "redactions": [],
+      "matches_previous_local_VisTWSite": true
+    },
+    {
+      "path": "Kode.js",
+      "original_sha256": "3986bc494c896536dd71522d5ab140fb723086a70b2ac2abf8d812378a72144a",
+      "published_sha256": "3986bc494c896536dd71522d5ab140fb723086a70b2ac2abf8d812378a72144a",
+      "redactions": [],
+      "matches_previous_local_VisTWSite": true
+    },
+    {
+      "path": "Filvalg.html",
+      "original_sha256": "098216c85b7a67e8c08a03168a1c5e9414f265d05b83b08c0dc24360816741fc",
+      "published_sha256": "098216c85b7a67e8c08a03168a1c5e9414f265d05b83b08c0dc24360816741fc",
+      "redactions": [],
+      "matches_previous_local_VisTWSite": true
+    },
+    {
+      "path": "OlavAutoSave.js",
+      "original_sha256": "c7d68699e035269236e052133c96ff889b8ca60e9474b7c66a678f33b571cc4d",
+      "published_sha256": "0c813c9e1e1c254f110c2593209aa82c97717b9c84da3080bb17ec8fd262be3b",
+      "redactions": [
+        "fixed Drive file ID"
+      ],
+      "matches_previous_local_VisTWSite": true
+    },
+    {
+      "path": "OlavEta.js",
+      "original_sha256": "3cb3bd3f3071fc8c11efba9ec6e4ea12a7b94e2d980d8f66dd3bb7c7dc7cef5f",
+      "published_sha256": "3cb3bd3f3071fc8c11efba9ec6e4ea12a7b94e2d980d8f66dd3bb7c7dc7cef5f",
+      "redactions": [],
+      "matches_previous_local_VisTWSite": true
+    }
+  ]
+}
