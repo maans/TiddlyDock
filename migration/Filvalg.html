@@ -60,7 +60,7 @@
   <p id="createSource"></p>
   <p id="createType" class="subtle"></p>
   <p class="subtle">Start forfra vælger en anden fil. En eventuelt oprettet kopi på Drev bevares.</p>
-  <p><label for="createName">Filnavn</label><input id="createName" type="text" maxlength="150" style="font:inherit;width:100%;box-sizing:border-box;padding:9px"></p>
+  <p id="nameRow"><label for="createName">Filnavn</label><input id="createName" type="text" maxlength="150" style="font:inherit;width:100%;box-sizing:border-box;padding:9px"></p>
   <p><button id="folderPick" type="button" disabled>Vælg mappe på Drev</button><br><span id="folderName">Ingen mappe valgt</span></p>
   <p id="createStatus" role="status" aria-live="polite"></p>
   <p><label id="resumeLabel" for="resumeFile" hidden>Vælg den oprindelige HTML-fil igen</label><input id="resumeFile" type="file" accept=".html,.htm,text/html" hidden></p>
@@ -104,6 +104,40 @@ window.__TIDDLYDOCK_BOOTSTRAP__ = <?!= bootstrapJson ?>;
   var nameInput=document.getElementById('createName'),resumeInput=document.getElementById('resumeFile');
   var sourceHtml='',folderId='',creationBusy=false,creationTicket=null,creationComplete=false,creationGeneration=0;
   var createStorageKey='tiddlydock-create:'+account;
+  var forgeConfig=(window.__TIDDLYDOCK_BOOTSTRAP__||{}).forge||null;
+  var forgeActive=false,forgeFrame=null,forgeNonce='',forgeFolderOpened=false;
+  var forgeOrigin='https://forge.xn--mns-ula.dk';
+  function maybeForgeFolder() {
+    if(forgeActive&&sourceHtml&&!creationTicket&&!forgeFolderOpened&&pickerReady&&config){forgeFolderOpened=true;folderButton.click();}
+  }
+  function startForge() {
+    forgeActive=true;sourceHtml='';folderId='';creationComplete=false;
+    document.getElementById('createSource').textContent='Fra Forge: '+forgeConfig.editionId;
+    document.getElementById('createType').textContent='TiddlyWiki · automatisk gemning på Drev';
+    createStatus.textContent='Bygger den valgte wiki fra Forge …';showCreate();
+    forgeNonce=uuid();forgeFrame=document.createElement('iframe');forgeFrame.hidden=true;
+    forgeFrame.setAttribute('title','Klargøring af den valgte Forge-wiki');
+    forgeFrame.setAttribute('referrerpolicy','no-referrer');
+    forgeFrame.src=forgeOrigin+'/assembler/drive-bridge.html#'+encodeURIComponent(forgeNonce);
+    document.body.appendChild(forgeFrame);
+  }
+  window.addEventListener('message',function(event){
+    if(!forgeActive||!forgeFrame||event.source!==forgeFrame.contentWindow||event.origin!==forgeOrigin)return;
+    var data=event.data;if(!data||data.nonce!==forgeNonce)return;
+    if(data.type==='forge-drive-ready'){
+      forgeFrame.contentWindow.postMessage({type:'forge-drive-build',nonce:forgeNonce,config:forgeConfig},forgeOrigin);return;
+    }
+    if(data.type==='forge-drive-error'){createStatus.textContent='Kunne ikke bygge den valgte wiki: '+String(data.message||'Ukendt fejl');return;}
+    if(data.type!=='forge-drive-html'||sourceHtml)return;
+    try {
+      if(dockHtmlKind_(data.html)!=='tiddlywiki'||new Blob([data.html]).size>9500000)throw Error('Forge returnerede ikke en understøttet wiki (maks. 9,5 MB).');
+      sourceHtml=data.html;nameInput.value=String(data.name||forgeConfig.editionId).slice(0,100);
+      document.getElementById('createSource').textContent='Fra Forge: '+nameInput.value;
+      createStatus.textContent='Vælg mappen på Drev. Den valgte wiki oprettes og åbnes automatisk.';
+      updateCreate();maybeForgeFolder();
+    }catch(error){createStatus.textContent=String(error.message||error);}
+  });
+
   function dockHtmlKind_(html) {
   if(typeof html!=='string'||!/<(?:!doctype\s+html\b|html\b|head\b|body\b)/i.test(html)) {
     throw new Error('Vælg en HTML-fil. Intet er skrevet.');
@@ -121,8 +155,10 @@ window.__TIDDLYDOCK_BOOTSTRAP__ = <?!= bootstrapJson ?>;
   function saveTicket() {try {sessionStorage.setItem(createStorageKey,JSON.stringify(creationTicket));}catch(_) {}}
   function clearTicket() {creationTicket=null;try {sessionStorage.removeItem(createStorageKey);}catch(_) {}}
   function updateCreate() {
-    folderButton.disabled=creationBusy||!!creationTicket||!(pickerReady&&config);
-    nameInput.disabled=creationBusy||!!creationTicket;
+    folderButton.disabled=creationBusy||!!creationTicket||!(pickerReady&&config)||(forgeActive&&!sourceHtml);
+    nameInput.disabled=creationBusy||!!creationTicket||forgeActive;
+    document.getElementById('nameRow').hidden=forgeActive;
+    createButton.hidden=forgeActive&&!creationTicket;
     document.getElementById('cancelCreate').disabled=false;
     createButton.disabled=creationBusy||(!creationTicket&&(!sourceHtml||!folderId));
     createButton.textContent=creationTicket?'Genoptag oprettelsen':'Opret fil på Drev';
@@ -167,6 +203,7 @@ window.__TIDDLYDOCK_BOOTSTRAP__ = <?!= bootstrapJson ?>;
         if(!/^[A-Za-z0-9_-]{10,200}$/.test(id||'')){createStatus.textContent='Vælg en mappe på Drev.';return;}
         folderId=id;document.getElementById('folderName').textContent=String(doc.name||'Valgt mappe');
         createStatus.textContent='Klar til at oprette en ny HTML-fil i den valgte mappe. Filer i delte mapper får mappens deling.';updateCreate();
+        if(forgeActive&&sourceHtml&&!creationTicket)createButton.click();
       }).build().setVisible(true);
   });
   function showHtml(html,name,local) {
@@ -181,7 +218,8 @@ window.__TIDDLYDOCK_BOOTSTRAP__ = <?!= bootstrapJson ?>;
     var link=document.getElementById('htmlDownload');link.href=downloadUrl;link.download=name;link.target='_self';
   }
   function startOver() {
-    ++creationGeneration;creationBusy=false;
+    ++creationGeneration;creationBusy=false;forgeActive=false;
+    if(forgeFrame){forgeFrame.remove();forgeFrame=null;}
     ++loadGeneration;clearTicket();sourceHtml='';folderId='';selectedFileId='';fromPicker=false;attempt=0;
     document.getElementById('localWiki').value='';resumeInput.value='';
     if(downloadUrl){URL.revokeObjectURL(downloadUrl);downloadUrl='';}
@@ -369,7 +407,7 @@ window.__TIDDLYDOCK_BOOTSTRAP__ = <?!= bootstrapJson ?>;
   function enablePicker() {
     pickButton.disabled = !(pickerReady && config);
     if (!pickButton.disabled) setPickerStatus('Klar til at vælge filen.');
-    updateCreate();
+    updateCreate();maybeForgeFolder();
   }
   function showPicker() {
     ++loadGeneration;stopTimer();document.getElementById('htmlViewer').hidden=true;
@@ -438,7 +476,7 @@ window.__TIDDLYDOCK_BOOTSTRAP__ = <?!= bootstrapJson ?>;
     showError('Google Apps Script blev ikke indlæst. Åbn webappens normale adresse.');
   } else {
     // Browseren kan nå at tegne loaderen før det asynkrone Google-kald starter.
-    if(selectedFileId)setTimeout(loadWiki,0);else {showPicker();restoreCreate();}
+    if(selectedFileId)setTimeout(loadWiki,0);else {showPicker();if(!restoreCreate()&&forgeConfig)startForge();}
   }
 })();
 </script>

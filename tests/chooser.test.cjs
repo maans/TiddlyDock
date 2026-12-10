@@ -5,21 +5,21 @@ const vm=require('node:vm');
 const path=require('node:path');
 function chooser(options={}){
  const nodes={},opened=[],callbacks=[],views=[],created=[],creationHandlers=[],statusCalls=[],history=[],storage=options.storage||new Map();
- let openHandler;
+ let openHandler;const events={},frames=[];
  const node=id=>nodes[id]||(nodes[id]={hidden:false,disabled:false,value:'',textContent:'',classList:{add(){},remove(){}},addEventListener(event,fn){this[event]=fn;}});
- const document={getElementById:node,createElement:()=>({}),head:{appendChild(script){script.onload();}}};
+ const document={getElementById:node,createElement:()=>({setAttribute(){},remove(){},contentWindow:{postMessage(){}}}),body:{appendChild:frame=>frames.push(frame)},head:{appendChild(script){script.onload();}}};
  const run={withSuccessHandler(fn){this.success=fn;return this;},withFailureHandler(){return this;},dockPickerConfig(){this.success({projectNumber:'123',apiKey:'key',oauthToken:'test-token'});},dockOpenWiki(request){openHandler=this.success;opened.push(request);if(options.needsPicker)this.success({ok:false,needsPicker:true});},dockCreateWiki(request){created.push(request);creationHandlers.push(this.success);},dockCreateStatus(request){statusCalls.push(request);this.success(options.creationStatus||{ok:false,state:'pending'});}};
  const google={script:{run,history:{replace:(_,params)=>history.push(params)},host:{origin:'https://script.google.com'}},picker:{Action:{CANCEL:'cancel',PICKED:'picked'},Response:{DOCUMENTS:'docs'},Document:{ID:'id'},ViewId:{DOCS:'docs',FOLDERS:'folders'},DocsView:function(id){this.id=id;views.push(this);this.setIncludeFolders=()=>this;this.setSelectFolderEnabled=()=>this;this.setMimeTypes=()=>this;this.setFileIds=ids=>{assert.equal(typeof ids,'string');this.fileIds=ids;return this;};},PickerBuilder:function(){
   for(const name of ['addView','setOAuthToken','setDeveloperKey','setAppId','setOrigin'])this[name]=()=>this;
   this.setCallback=fn=>{callbacks.push(fn);return this;};this.build=()=>({setVisible(){}});
  }}};
  const context=vm.createContext({document,google,gapi:{load:(_,options)=>options.callback()},Date,URL,console,
-  Blob,TextDecoder,URL:Object.assign(class extends URL {},{createObjectURL:()=> 'blob:test',revokeObjectURL:()=>{}}),crypto:{randomUUID:()=> '12345678-1234-1234-1234-123456789abc'},sessionStorage:{getItem:key=>storage.get(key)||null,setItem:(key,value)=>storage.set(key,value),removeItem:key=>storage.delete(key)},
+  Blob,TextDecoder,addEventListener:(name,fn)=>{events[name]=fn;},URL:Object.assign(class extends URL {},{createObjectURL:()=> 'blob:test',revokeObjectURL:()=>{}}),crypto:{randomUUID:()=> '12345678-1234-1234-1234-123456789abc'},sessionStorage:{getItem:key=>storage.get(key)||null,setItem:(key,value)=>storage.set(key,value),removeItem:key=>storage.delete(key)},
   setInterval:()=>1,clearInterval(){},setTimeout:fn=>fn(),localStorage:{getItem:()=>null,setItem(){}},location:{origin:'https://example.invalid'}});
  context.window=context;
- const source=fs.readFileSync(path.join(__dirname,'../migration/Filvalg.html'),'utf8').match(/<script>([\s\S]*?)<\/script>/)[1].replace('<?!= bootstrapJson ?>','{"fileId":""}');
+ const source=fs.readFileSync(path.join(__dirname,'../migration/Filvalg.html'),'utf8').match(/<script>([\s\S]*?)<\/script>/)[1].replace('<?!= bootstrapJson ?>',JSON.stringify(options.bootstrap||{fileId:''}));
  node('fileLink');vm.runInContext(source,context);node('pick').click();
- return {nodes,opened,views,callbacks,created,creationHandlers,statusCalls,history,storage,respond:result=>openHandler(result),picked:callbacks[0]};
+ return {nodes,opened,views,callbacks,created,creationHandlers,statusCalls,history,storage,frames,message:event=>events.message(event),respond:result=>openHandler(result),picked:callbacks[0]};
 }
 test('Picker accepts any selected valid wiki, without the legacy expectedFileId setting',()=>{
  const c=chooser();c.picked({action:'picked',docs:[{id:'first-wiki-12345'}]});
@@ -100,4 +100,25 @@ test('start over abandons a pending import without a late ACK reopening it',asyn
 test('choosing another file invalidates an in-flight load and viewer can return to picker',()=>{
  const c=chooser();c.picked({action:'picked',docs:[{id:'first-wiki-12345'}]});c.nodes.chooseAnother.click();
  c.respond({ok:true,kind:'html',encoding:'plain',data:'<html>Late</html>'});assert.equal(c.nodes.pickerPanel.hidden,false);
+});
+
+test('Forge builds its preselected wiki and selecting a folder creates it without another click',async()=>{
+ const c=chooser({bootstrap:{fileId:'',forge:{editionId:'demo',language:'da-DK'}}});
+ assert.equal(c.nodes.createPanel.hidden,false);assert.equal(c.nodes.nameRow.hidden,true);assert.equal(c.nodes.createWiki.hidden,true);
+ assert.equal(c.nodes.folderPick.disabled,true);const frame=c.frames[0];assert.match(frame.src,/forge\.xn--mns-ula\.dk\/assembler\/drive-bridge\.html#/);
+ const nonce=frame.src.split('#')[1],origin='https://forge.xn--mns-ula.dk';
+ const data={type:'forge-drive-html',nonce,html:diskHtml,name:'Min valgte Edition'};
+ c.message({source:{},origin,data});c.message({source:frame.contentWindow,origin:'https://evil.example',data});
+ assert.equal(c.nodes.folderPick.disabled,true);
+ c.message({source:frame.contentWindow,origin,data});assert.equal(c.nodes.folderPick.disabled,false);
+ // The folder picker is already open. Its selection is the only user action.
+ c.callbacks.at(-1)({action:'picked',docs:[{id:'selected-folder-12345',name:'Mine wikier'}]});
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(c.created.length,1);assert.equal(c.created[0].name,'Min valgte Edition');assert.equal(c.created[0].data,diskHtml);
+ c.creationHandlers[0]({ok:true,fileId:'forge-created-wiki-12345'});assert.equal(c.opened.at(-1).fileId,'forge-created-wiki-12345');
+});
+test('starting over abandons Forge preparation and ignores its late build response',()=>{
+ const c=chooser({bootstrap:{fileId:'',forge:{editionId:'demo',language:'da-DK'}}}),frame=c.frames[0];
+ c.nodes.cancelCreate.click();c.message({source:frame.contentWindow,origin:'https://forge.xn--mns-ula.dk',data:{type:'forge-drive-html',nonce:frame.src.split('#')[1],html:diskHtml,name:'Late'}});
+ assert.equal(c.nodes.pickerPanel.hidden,false);assert.equal(c.created.length,0);
 });

@@ -6,7 +6,7 @@ const vm=require('node:vm');
 const {harness,fileId,html,hash}=require('./helpers/drive-harness.cjs');
 function app(options={}) {
  const h=harness(options);
- for(const name of ['src/Browser.js','src/App.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'..',name),'utf8'),h.context);
+ for(const name of ['src/Browser.js','src/App.js','src/Create.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'..',name),'utf8'),h.context);
  return h;
 }
 test('generic opening validates requested file and supplies a session-only controller',()=>{
@@ -116,4 +116,11 @@ test('HTML classification recognizes store class tokens and ignores raw style co
  assert.equal(h.context.dockHtmlKind_('<html><head></head><script class="extra tiddlywiki-tiddler-store" type="application/json">[]</script></html>'),'tiddlywiki');
  assert.equal(h.context.dockHtmlKind_('<html><style>/* <script class="tiddlywiki-tiddler-store"> */</style></html>'),'html');
  assert.throws(()=>h.context.dockCheckHtml_('<html><body>HTML, no wiki</body></html>'),/TiddlyWiki/);
+});
+
+test('Forge bootstrap keeps the already selected Edition and does not ask for a file',()=>{
+ const h=app();const config=h.context.dockForgeConfig_({create:'forge',edition:'music',lang:'en',url:'https://evil.example'});
+ assert.equal(config.editionId,'music');assert.equal(config.language,'en-GB');assert.equal(config.url,undefined);
+ assert.equal(h.context.dockForgeConfig_({edition:'music'}),null);
+ for(const edition of ['', '../secret', 'https://evil.example'])assert.throws(()=>h.context.dockForgeConfig_({create:'forge',edition}),/Edition/);
 });
