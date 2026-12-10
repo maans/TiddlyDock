@@ -31,7 +31,7 @@ function doGet(e) {
   const choose=params.choose==='1';
   const forge=dockForgeConfig_(params);
   const resume=forge?'create=forge&edition='+encodeURIComponent(forge.editionId)+'&lang='+(forge.language==='en-GB'?'en':'da'):requested&&!choose?'fileId='+encodeURIComponent(requested):'choose=1';
-  const initial={fileId:forge||choose?'':requested,account:dockUser_(),language:String(params.lang||''),forge,accountSwitchUrl:'https://accounts.google.com/AccountChooser?continue='+encodeURIComponent(olavWebAppUrl_()+'?'+resume)};
+  const initial={fileId:forge||choose?'':requested,account:dockUser_(),language:String(params.lang||''),forge,accountSwitchUrl:dockAccountSwitchUrl_(resume)};
   const template=HtmlService.createTemplateFromFile('Filvalg');
   template.bootstrapJson=JSON.stringify(initial).replace(/</g,'\\u003c');
   return template.evaluate()
@@ -40,3 +40,4 @@ function doGet(e) {
     .setFaviconUrl('https://raw.githubusercontent.com/maans/TiddlyDock/main/assets/tiddlydock-256.png')
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 }
+

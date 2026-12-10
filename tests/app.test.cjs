@@ -64,6 +64,26 @@ test('bootstrap uses fileId or Drive open state and safely escapes script delimi
  h.context.doGet({parameter:{fileId}});assert.match(output,new RegExp(fileId));
 });
 
+test('switch account removes domain and numeric account routing while preserving deployment and intent',()=>{
+ const deployment='AKfy-test-deployment-12345',resume='fileId=shared-wiki-12345';
+ for(const route of [
+  'macros/s/'+deployment+'/exec',
+  'macros/u/1/s/'+deployment+'/exec',
+  'a/school.example/macros/s/'+deployment+'/exec',
+  'a/macros/school.example/s/'+deployment+'/exec'
+ ]){
+  const h=app();h.context.ScriptApp.getService=()=>({getUrl:()=> 'https://script.google.com/'+route});
+  const chooser=new URL(h.context.dockAccountSwitchUrl_(resume));
+  assert.equal(chooser.origin,'https://accounts.google.com');
+  assert.equal(chooser.searchParams.get('continue'),'https://script.google.com/macros/s/'+deployment+'/exec?'+resume);
+  const current=new URL(h.context.dockAccountUrl_());
+  assert.equal(current.pathname,'/'+route);assert.equal(current.searchParams.get('authuser'),'user@example.invalid');
+ }
+ const h=app();h.context.ScriptApp.getService=()=>({getUrl:()=> 'https://script.google.com/a/school.example/macros/s/'+deployment+'/dev'});
+ const target=new URL(h.context.dockAccountSwitchUrl_('create=forge&edition=music&lang=en')).searchParams.get('continue');
+ assert.equal(target,'https://script.google.com/macros/s/'+deployment+'/dev?create=forge&edition=music&lang=en');
+});
+
 test('an inaccessible file asks for Picker rather than manufacturing a session',()=>{
  const h=app(),result=h.context.dockOpenWiki({fileId:'not-authorized-wiki-12345',plain:true});
  assert.equal(result.ok,false);assert.equal(result.needsPicker,true);assert.equal(result.data,undefined);
@@ -124,3 +144,4 @@ test('Forge bootstrap keeps the already selected Edition and does not ask for a 
  assert.equal(h.context.dockForgeConfig_({edition:'music'}),null);
  for(const edition of ['', '../secret', 'https://evil.example'])assert.throws(()=>h.context.dockForgeConfig_({create:'forge',edition}),/Edition/);
 });
+

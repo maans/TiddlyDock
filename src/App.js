@@ -8,6 +8,13 @@ function dockAccountUrl_(account) {
   const url=olavWebAppUrl_();
   return url+(url.indexOf('?')<0?'?':'&')+'authuser='+encodeURIComponent(account || dockUser_());
 }
+function dockAccountSwitchUrl_(resume) {
+  // The account chooser must return to the deployment without pinning a domain
+  // or a browser-specific numeric account slot. Keep session links unchanged.
+  const url=olavWebAppUrl_().replace(/^https:\/\/script\.google\.com\/.*?\/s\/([A-Za-z0-9_-]+)\/(exec|dev)(?:[?#].*)?$/,
+    'https://script.google.com/macros/s/$1/$2');
+  return 'https://accounts.google.com/AccountChooser?continue='+encodeURIComponent(url+'?'+resume);
+}
 function dockSessionSecret_() {
   const props=PropertiesService.getScriptProperties();
   let secret=props.getProperty('TIDDLYDOCK_SESSION_SECRET');
