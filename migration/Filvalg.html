@@ -174,10 +174,10 @@ window.__TIDDLYDOCK_BOOTSTRAP__ = <?!= bootstrapJson ?>;
     ++loadGeneration;stopTimer();loadPanel.hidden=true;pickerPanel.hidden=true;createPanel.hidden=true;
     document.getElementById('htmlViewer').hidden=false;
     document.getElementById('htmlName').textContent=name;
-    document.getElementById('htmlFrame').srcdoc=html;
     document.getElementById('viewerCopy').hidden=!local;
     if(downloadUrl)URL.revokeObjectURL(downloadUrl);
     downloadUrl=URL.createObjectURL(new Blob([html],{type:'text/html;charset=utf-8'}));
+    document.getElementById('htmlFrame').src=downloadUrl;
     var link=document.getElementById('htmlDownload');link.href=downloadUrl;link.download=name;link.target='_self';
   }
   function startOver() {
@@ -373,7 +373,7 @@ window.__TIDDLYDOCK_BOOTSTRAP__ = <?!= bootstrapJson ?>;
   }
   function showPicker() {
     ++loadGeneration;stopTimer();document.getElementById('htmlViewer').hidden=true;
-    document.getElementById('htmlFrame').srcdoc='';
+    document.getElementById('htmlFrame').src='about:blank';
     loadPanel.hidden = true;
     createPanel.hidden = true;
     pickerPanel.hidden = false;

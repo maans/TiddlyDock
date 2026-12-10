@@ -33,6 +33,6 @@ function doGet(e) {
   const template=HtmlService.createTemplateFromFile('Filvalg');
   template.bootstrapJson=JSON.stringify(initial).replace(/</g,'\\u003c');
   return template.evaluate()
-    .setTitle('Åbner TiddlyWiki …')
+    .setTitle('TiddlyDock · HTML og TiddlyWiki')
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 }

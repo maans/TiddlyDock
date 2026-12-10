@@ -83,7 +83,7 @@ test('invalid, oversized or lossy UTF-8 files cannot begin an upload',async()=>{
 
 test('ordinary local HTML is previewed in an isolated frame before any optional Drive copy',async()=>{
  const c=chooser(),html='<html><body><h1>Hej ÆØÅ 🎵</h1><script>document.body.dataset.ready="yes"</script></body></html>';
- await selectDisk(c,diskFile(html));assert.equal(c.nodes.htmlViewer.hidden,false);assert.equal(c.nodes.htmlFrame.srcdoc,html);
+ await selectDisk(c,diskFile(html));assert.equal(c.nodes.htmlViewer.hidden,false);assert.equal(c.nodes.htmlFrame.src,'blob:test');
  assert.equal(c.nodes.viewerCopy.hidden,false);assert.equal(c.created.length,0);assert.equal(c.opened.length,0);
  c.nodes.viewerCopy.click();selectFolder(c);await c.nodes.createWiki.click();assert.equal(c.created[0].data,html);
  const source=fs.readFileSync(path.join(__dirname,'../migration/Filvalg.html'),'utf8');
