@@ -1,5 +1,5 @@
 /** TiddlyDock Drive storage. Client download savers are deliberately independent. */
-const DOCK_MAX_WIKI_BYTES = 25000000;
+const DOCK_MAX_WIKI_BYTES = 40000000;
 const DOCK_SHA256_PATTERN = /^[0-9a-f]{64}$/;
 const DOCK_METADATA_FIELDS = 'id,name,mimeType,trashed,size,sha256Checksum,version,parents,capabilities(canEdit,canModifyContent)';
 
@@ -91,7 +91,7 @@ function dockReadWikiBlob_(fileId, metrics) {
 }
 
 function dockUnpack_(request) {
-  if (request.encoding === 'gzip-base64' && typeof request.data === 'string' && request.data.length <= 34000000) {
+  if (request.encoding === 'gzip-base64' && typeof request.data === 'string' && request.data.length <= 54000000) {
     return Utilities.ungzip(Utilities.newBlob(Utilities.base64Decode(request.data),
       'application/gzip')).getDataAsString('UTF-8');
   }
@@ -135,7 +135,7 @@ function dockSaveWiki(request) {
   const html = dockUnpack_(request);
   dockCheckHtml_(html);
   const size = dockUtf8Size_(html);
-  if (size > DOCK_MAX_WIKI_BYTES) throw new Error('Wikien er for stor til gemning (maks. 25 MB).');
+  if (size > DOCK_MAX_WIKI_BYTES) throw new Error('Wikien er for stor til gemning (maks. 40 MB).');
   const targetSha = dockHash_(html);
   const metrics = {driveRequests: 0, fullReads: 0, uploadedBytes: 0,
     timings: {prepareMs: Date.now() - startedAt}};

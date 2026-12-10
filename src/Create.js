@@ -40,7 +40,7 @@ function dockCreateStatus(request) {
 function dockCreateWiki(request) {
   const requestId=dockCreateRequestId_(request&&request.requestId),properties=dockCreateProperties_();
   const folderId=dockFileId_(request.folderId),html=dockUnpack_(request);dockHtmlKind_(html);
-  const size=dockUtf8Size_(html);if(size>DOCK_MAX_WIKI_BYTES)throw new Error('Wikien er for stor til oprettelse (maks. 25 MB).');
+  const size=dockUtf8Size_(html);if(size>DOCK_MAX_WIKI_BYTES)throw new Error('Wikien er for stor til oprettelse (maks. 40 MB).');
   const sha=dockHash_(html),name=String(request.name||'Min wiki').trim().replace(/[\u0000-\u001f/\\]/g,'-').slice(0,150).replace(/\.html?$/i,'')+'.html';
   const key='dock-create:'+requestId,lock=LockService.getScriptLock();
   if(!lock.tryLock(30000))throw new Error('Drev er optaget. Prøv igen.');

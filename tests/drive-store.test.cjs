@@ -214,15 +214,15 @@ test('UTF-8 size and string digest preserve exact Danish, emoji and replacement 
 
 test('UTF-8 byte limit rejects multibyte HTML before any Drive request', () => {
   const h=harness();
-  const tooLarge=html.replace('xxx','Æ'.repeat(12500000));
-  assert.ok(tooLarge.length<25000000);
+  const tooLarge=html.replace('xxx','Æ'.repeat(20000000));
+  assert.ok(tooLarge.length<40000000);
   assert.throws(()=>h.context.dockSaveWiki(h.request(tooLarge)),/for stor/);
   assert.equal(h.calls.length,0);
   assert.equal(h.current(),html);
 });
 
 test('a wiki above the old 9.5 MB limit saves and verifies exact bytes', () => {
-  const h=harness(),content=html+'Æ'.repeat(5000000);
+  const h=harness(),content=html+'Æ'.repeat(15000000);
   const result=h.context.dockSaveWiki(h.request(content));
   assert.equal(result.ok,true);
   assert.equal(result.size,Buffer.byteLength(content));

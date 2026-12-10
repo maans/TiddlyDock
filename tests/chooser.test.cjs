@@ -76,7 +76,7 @@ test('reload can resume an unfinished upload using the original creation ID',asy
  assert.equal(c.created[0].requestId,first.created[0].requestId);assert.equal(c.created[0].folderId,first.created[0].folderId);
 });
 test('invalid, oversized or lossy UTF-8 files cannot begin an upload',async()=>{
- for(const file of [diskFile('not a wiki'),{...diskFile(),size:25000001},{...diskFile(),arrayBuffer:async()=>new Uint8Array([255]).buffer}]){
+ for(const file of [diskFile('not a wiki'),{...diskFile(),size:40000001},{...diskFile(),arrayBuffer:async()=>new Uint8Array([255]).buffer}]){
   const c=chooser();await selectDisk(c,file);assert.equal(c.nodes.createPanel.hidden,true);assert.equal(c.created.length,0);assert.equal(c.nodes.createWiki.disabled,true);
  }
 });
@@ -104,7 +104,7 @@ test('choosing another file invalidates an in-flight load and viewer can return 
 test('Forge builds its preselected wiki and selecting a folder creates it without another click',async()=>{
  const c=chooser({bootstrap:{fileId:'',forge:{editionId:'demo',language:'da-DK'}}});
  assert.equal(c.nodes.createPanel.hidden,false);assert.equal(c.nodes.nameRow.hidden,true);assert.equal(c.nodes.createWiki.hidden,true);
- assert.equal(c.nodes.folderPick.disabled,true);const frame=c.frames[0];assert.match(frame.src,/forge\.xn--mns-ula\.dk\/assembler\/drive-bridge\.html\?v=20261210-2#/);
+ assert.equal(c.nodes.folderPick.disabled,true);const frame=c.frames[0];assert.match(frame.src,/forge\.xn--mns-ula\.dk\/assembler\/drive-bridge\.html\?v=20261210-3#/);
  const nonce=frame.src.split('#')[1],origin='https://forge.xn--mns-ula.dk';
  const data={type:'forge-drive-html',nonce,html:diskHtml,name:'Min valgte Edition'};
  c.message({source:{},origin,data});c.message({source:frame.contentWindow,origin:'https://evil.example',data});
