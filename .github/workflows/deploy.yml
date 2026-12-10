@@ -36,8 +36,8 @@ jobs:
       DEPLOY_ENVIRONMENT: ${{ inputs.environment }}
       DEPLOY_OPERATION: ${{ inputs.operation }}
       BROWSER_TESTED: ${{ inputs.browser_tested }}
-      RELEASE_ARTIFACT: ${{ runner.temp }}/release
-      INPUT_RECORD_DIR: ${{ runner.temp }}/input-record
+      RELEASE_ARTIFACT: ${{ github.workspace }}/build/release-input
+      INPUT_RECORD_DIR: ${{ github.workspace }}/build/input-record
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
