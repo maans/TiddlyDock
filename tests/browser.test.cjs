@@ -6,7 +6,7 @@ const path=require('node:path');
 function browser(options={}) {
  const pending=[],timers=new Map(),nodes=[],tiddlers={A:{fields:{title:'A',text:'original'}}};let counter=0,listener;
  const nativeSave=function nativeSave(){};
- const document={body:{appendChild:n=>nodes.push(n)},head:{appendChild:n=>nodes.push(n)},createElement:()=>({style:{},setAttribute(){}})};
+ const document={body:{appendChild:n=>nodes.push(n)},head:{appendChild:n=>nodes.push(n)},createElement:()=>({style:{},attributes:{},setAttribute(k,v){this.attributes[k]=v;}})};
  const wiki={each:fn=>Object.entries(tiddlers).forEach(([name,t])=>fn(t,name)),getTiddler:n=>tiddlers[n],
   addEventListener:(event,fn)=>{listener=fn;},renderTiddler:()=> '<!doctype html><html><script class="tiddlywiki-tiddler-store">'+JSON.stringify(tiddlers)+'</script></html>'};
  const run={withSuccessHandler(fn){this.success=fn;return this;},withFailureHandler(fn){this.failure=fn;return this;},dockSaveSession(payload){pending.push({payload,success:this.success,failure:this.failure});}};
@@ -27,6 +27,8 @@ test('generic controller works without embedded startup tiddlers and preserves n
  assert.equal(b.pending.length,1);assert.equal(b.pending[0].payload.session,'signed-session');assert.equal(b.pending[0].payload.baseSha,'a'.repeat(64));
  assert.doesNotMatch(b.pending[0].payload.data,/signed-session|__TIDDLYDOCK_CONTEXT__/);
  b.pending[0].success({ok:true,baseSha:'b'.repeat(64)});assert.equal(b.state().status,'saved');assert.equal(b.state().pending,false);
+ const timings=JSON.parse(b.nodes.find(n=>n.id==='tiddlydock-save-status').attributes['data-tiddlydock-timings']);
+ assert.ok(timings.totalMs>=0);assert.ok(timings.rpcMs>=0);assert.equal(JSON.stringify(timings).includes('signed-session'),false);
 });
 test('edits made during upload remain pending and save after the first acknowledgement',async()=>{
  const b=browser();b.edit('A','first');await b.idle();b.edit('A','second');await b.idle();assert.equal(b.pending.length,1);

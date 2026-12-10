@@ -46,7 +46,10 @@ function dockSessionFile_(token) {
 }
 function dockSaveSession(request) {
   if (!request) throw new Error('Mangler wiki-session.');
-  return dockSaveWiki(Object.assign({},request,{fileId:dockSessionFile_(request.session)}));
+  const started=Date.now(),fileId=dockSessionFile_(request.session),sessionMs=Date.now()-started;
+  const result=dockSaveWiki(Object.assign({},request,{fileId}));
+  if(result.metrics && result.metrics.timings) {result.metrics.timings.sessionMs=sessionMs;result.metrics.timings.applicationMs=Date.now()-started;}
+  return result;
 }
 function dockPickerConfig() {
   dockUser_();
@@ -70,18 +73,24 @@ function dockPrepareHtml_(blob,context) {
 }
 function dockOpenWiki(request) {
   dockUser_();
-  const fileId=dockFileId_(request && request.fileId);
+  const fileId=dockFileId_(request && request.fileId),started=Date.now(),timings={};
   try {
     const meta=dockMetadata_(dockDriveRequest_(fileId,'metadata'),fileId);
-    const blob=dockReadWikiBlob_(fileId);
+    timings.metadataMs=Date.now()-started;
+    const contentStarted=Date.now(),blob=dockReadWikiBlob_(fileId);
+    timings.contentMs=Date.now()-contentStarted;
+    const prepareStarted=Date.now();
     if (blob.getBytes().length>DOCK_MAX_WIKI_BYTES) throw new Error('Wikien er større end TiddlyDocks nuværende grænse på 9,5 MB.');
     const canEdit=!!(meta.capabilities && meta.capabilities.canEdit===true && meta.capabilities.canModifyContent===true);
     const context={session:dockIssueSession_(fileId),baseSha:dockHash_(blob.getBytes()),
       fileId,name:String(meta.name || 'wiki.html'),canEdit,waitMs:1000,appUrl:olavWebAppUrl_()};
     const html=dockPrepareHtml_(blob,context);
+    timings.prepareMs=Date.now()-prepareStarted;
+    const transportStarted=Date.now();
     const plain=request.plain===true;
     const packed=plain?null:Utilities.gzip(Utilities.newBlob(html,'text/html','wiki.html'),'wiki.html.gz').getBytes();
-    return {ok:true,encoding:plain?'plain':'gzip-base64',data:plain?html:Utilities.base64Encode(packed),
+    timings.compressMs=Date.now()-transportStarted;timings.totalMs=Date.now()-started;
+    return {ok:true,timings,encoding:plain?'plain':'gzip-base64',data:plain?html:Utilities.base64Encode(packed),
       sourceBytes:blob.getBytes().length,transportBytes:plain?Utilities.newBlob(html).getBytes().length:packed.length};
   } catch(error) {
     if(error.dockNeedsPicker)return {ok:false,needsPicker:true};
