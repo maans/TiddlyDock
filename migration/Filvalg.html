@@ -205,7 +205,7 @@ window.__TIDDLYDOCK_BOOTSTRAP__ = <?!= bootstrapJson ?>;
     ++loadGeneration;clearTicket();sourceHtml='';folderId='';selectedFileId='';fromPicker=false;attempt=0;
     document.getElementById('localWiki').value='';resumeInput.value='';
     if(downloadUrl){URL.revokeObjectURL(downloadUrl);downloadUrl='';}
-    if(google.script.history&&google.script.history.replace){var params={choose:'1'};if(account)params.authuser=account;google.script.history.replace({},params,'');}
+    if(google.script.history&&google.script.history.replace){var params={choose:'1',lang:uiLanguage};if(account)params.authuser=account;google.script.history.replace({},params,'');}
     showPicker();updateCreate();
   }
   document.getElementById('chooseAnother').addEventListener('click',startOver);
@@ -239,7 +239,7 @@ window.__TIDDLYDOCK_BOOTSTRAP__ = <?!= bootstrapJson ?>;
     creationBusy=false;
     if(!result||!result.ok||!/^[A-Za-z0-9_-]{10,200}$/.test(result.fileId||'')){createStatus.textContent=t("Afventer bekræftelse fra Drev. Genoptag for at kontrollere samme oprettelse.");updateCreate();return;}
     creationComplete=true;selectedFileId=result.fileId;
-    if(google.script.history&&google.script.history.replace){var params={fileId:selectedFileId};if(account)params.authuser=account;google.script.history.replace({},params,'');}
+    if(google.script.history&&google.script.history.replace){var params={fileId:selectedFileId,lang:uiLanguage};if(account)params.authuser=account;google.script.history.replace({},params,'');}
     clearTicket();sourceHtml='';fromPicker=true;loadWiki();
   }
   function createFailure(error,generation) {
@@ -383,7 +383,7 @@ window.__TIDDLYDOCK_BOOTSTRAP__ = <?!= bootstrapJson ?>;
         return;
       }
       if (google.script.history && google.script.history.replace) {
-        var historyParams={fileId:selectedFileId};if(account)historyParams.authuser=account;
+        var historyParams={fileId:selectedFileId,lang:uiLanguage};if(account)historyParams.authuser=account;
         google.script.history.replace({}, historyParams, '');
       }
       prepareCompanion(selectedFileId);
