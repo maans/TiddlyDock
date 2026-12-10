@@ -120,6 +120,7 @@ jobs:
           DEPLOY_OPERATION: ${{ inputs.operation }}
           BROWSER_TESTED: ${{ inputs.browser_tested }}
           ALLOW_PRODUCTION_RELEASE: ${{ vars.ALLOW_PRODUCTION_RELEASE }}
+          TEST_WEBAPP_ACCESS: ${{ vars.TEST_WEBAPP_ACCESS }}
           APPS_SCRIPT_ID: ${{ secrets.APPS_SCRIPT_ID }}
           APPS_SCRIPT_DEPLOYMENT_ID: ${{ secrets.APPS_SCRIPT_DEPLOYMENT_ID }}
           CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}

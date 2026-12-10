@@ -23,12 +23,14 @@ function verifyArtifact(directory, expectedCommit) {
   if (app.webapp || app.executionApi) throw Error('Artifact must not embed environment access settings.');
   return manifest;
 }
-function environmentFiles(directory, environment) {
+function environmentFiles(directory, environment, access) {
   if (!['test','production'].includes(environment)) throw Error('Unknown deployment environment.');
+  access=access || (environment==='test'?'MYSELF':'ANYONE');
+  if(!['MYSELF','ANYONE'].includes(access) || (environment==='production' && access!=='ANYONE')) throw Error('Invalid webapp access setting.');
   const allowed=Object.keys(verifyArtifact(directory).files).sort();
   const files = Object.fromEntries(allowed.map(name => [name, fs.readFileSync(path.join(directory,name),'utf8')]));
   const manifest = JSON.parse(files['appsscript.json']);
-  manifest.webapp = {executeAs:'USER_ACCESSING', access:environment === 'test' ? 'MYSELF' : 'ANYONE'};
+  manifest.webapp = {executeAs:'USER_ACCESSING', access:access};
   files['appsscript.json'] = JSON.stringify(manifest,null,2) + '\n';
   return files;
 }
@@ -54,6 +56,7 @@ function verifyRecord(record, manifest, environment, operation, browserConfirmed
       record.commit !== manifest.commit || record.artifactDigest !== manifest.digest ||
       !Number.isSafeInteger(record.version) || record.version < 1 ||
       !/^[0-9a-f]{64}$/.test(record.projectFingerprint || '')) throw Error('Invalid or mismatched deployment receipt.');
+  if(record.webappAccess && !['MYSELF','ANYONE'].includes(record.webappAccess)) throw Error('Invalid receipt webapp access.');
   const required = operation === 'rollback' ? environment : 'test';
   if (record.environment !== required) throw Error('Receipt is for the wrong environment.');
   if (operation === 'deploy' && environment === 'production' && browserConfirmed !== true) throw Error('Test browser approval is required.');

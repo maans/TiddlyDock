@@ -59,3 +59,8 @@ The deployment API listing can lag behind a successful update. Final confirmatio
 ## Generic-app release format
 
 Schema-2 artifacts contain nine application files, adding `App.js` and `Browser.js` to the original seven. The builder includes only this exact allowlist. The current deployment tooling also accepts the original schema-1 seven-file artifacts for rollback; each schema has a separate exact allowlist. Generic browser and session checks are documented in [UNIVERSAL_TEST_RESULT.md](UNIVERSAL_TEST_RESULT.md).
+
+
+### Signed-in test accounts
+
+The test webapp defaults to `MYSELF`. After explicit owner approval, set the **test environment variable** `TEST_WEBAPP_ACCESS=ANYONE` and run the test deployment workflow. This permits signed-in Google users at the webapp layer; Google Auth must remain in Testing with the intended test accounts configured. This is separate from sharing each Drive file. Do not select anonymous access. The release receipt records `webappAccess`; rollback restores that recorded policy, falling back to the original owner-only policy for older test receipts. Leaving the variable unset preserves owner-only access. Production access settings are unaffected by this test variable.

@@ -19,7 +19,9 @@ function fixture(t) {
 function fake(options, fault) {
   const calls=[],tempDirs=[];
   let published=7,lists=0,pushedFiles;
-  const files=environmentFiles(options.artifact,options.environment),names=Object.keys(files).sort();
+  const access=options.operation==='rollback' ? options.receipt.webappAccess || (options.environment==='test'?'MYSELF':'ANYONE') :
+    options.environment==='test' ? options.env.TEST_WEBAPP_ACCESS : undefined;
+  const files=environmentFiles(options.artifact,options.environment,access),names=Object.keys(files).sort();
   const runner=(args,cwd)=>{
     if(args[0]==='--version')return CLASP_VERSION;
     const cmd=args[7]; calls.push(cmd);tempDirs.push(cwd);
@@ -139,4 +141,26 @@ test('current tooling still accepts and restores the original seven-file release
  assert.equal(Object.keys(verifyArtifact(f.artifact).files).length,7);
  f.operation='rollback';f.receipt=receipt(f);const mock=fake(f);
  const record=await deploy(f,mock.runner);assert.equal(record.version,4);assert.equal(Object.keys(mock.pushedFiles).length,7);
+});
+
+
+test('test access remains owner-only unless explicitly configured',async t=>{
+ const f=fixture(t),mock=fake(f),record=await deploy(f,mock.runner);
+ assert.equal(record.webappAccess,'MYSELF');
+});
+test('approved signed-in test access is recorded in the verified release',async t=>{
+ const f=fixture(t);f.env.TEST_WEBAPP_ACCESS='ANYONE';const mock=fake(f),record=await deploy(f,mock.runner);
+ assert.equal(record.webappAccess,'ANYONE');
+ assert.equal(JSON.parse(mock.pushedFiles['appsscript.json']).webapp.access,'ANYONE');
+});
+for(const access of ['MYSELF','ANYONE'])test('rollback preserves recorded access '+access+' despite current configuration',async t=>{
+ const f=fixture(t);f.operation='rollback';f.receipt={...receipt(f),webappAccess:access};
+ f.env.TEST_WEBAPP_ACCESS=access==='ANYONE'?'MYSELF':'ANYONE';const mock=fake(f),record=await deploy(f,mock.runner);
+ assert.equal(record.webappAccess,access);
+ assert.equal(JSON.parse(mock.pushedFiles['appsscript.json']).webapp.access,access);
+});
+test('invalid or anonymous webapp access cannot reach the deployment command',async t=>{
+ const f=fixture(t);f.env.TEST_WEBAPP_ACCESS='ANYONE_ANONYMOUS';const mock=fake({...f,env:{...f.env,TEST_WEBAPP_ACCESS:'MYSELF'}});
+ await assert.rejects(deploy(f,mock.runner),/access/);assert.equal(mock.calls.length,0);
+ assert.throws(()=>environmentFiles(f.artifact,'production','MYSELF'),/access/);
 });

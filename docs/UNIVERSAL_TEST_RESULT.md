@@ -91,3 +91,21 @@ Version 12 adds RPC-to-controller-ready timing (it excludes the initial Apps Scr
 These profiles locate a further expensive full-byte conversion path. The following optimization keeps the HTTP response as a native Blob and hashes decoded UTF-8 directly. A matching raw Drive checksum proves the exact bytes without exporting a full Byte[]. Missing or stale metadata still hashes actual response bytes, and lossy UTF-8 input is rejected before creating an editable session. Three new regressions cover the fast path, fallback/race and invalid encoding (79 local tests). Live timing for that optimization is pending.
 
 The ordinary app URL now opens the chooser even when a legacy private default-file property is retained for old RPC compatibility; explicit `fileId` and Drive open-state links still open their selected file.
+
+
+## Version 14: verified native-Blob opening
+
+[Run 48573068935](https://github.com/maans/TiddlyDock/actions/runs/48573068935) published and read back version **14**, commit `6e1af854673dd489532ec3817317de799ca7e7eb`. Both real files opened successfully with matching content checksums. The second test tiddler survived reload, and the first fixture retained its own distinct text. One measured opening per file, from the loader RPC to the controller ready state (excluding the initial Google page/login):
+
+| Fixture | RPC | Server content/read | Server prepare | Server total | Wiki boot | Total |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 2.55 MB | 3,177 ms | 591 ms | 79 ms | 1,001 ms | 170 ms | 3,368 ms |
+| 7.03 MB | 6,782 ms | 2,219 ms | 208 ms | 3,775 ms | 263 ms | 7,082 ms |
+
+A further Unicode edit after the new opening path received **Gemt på Drev ✓** in **7,382 ms** including 1,002 ms idle. RPC was 6,210 ms, server application 3,205 ms, preparation 277 ms and upload 2,562 ms. No comparison to TiddlyDrive or full page-to-ready benchmark is inferred from these samples.
+
+## Next access test, awaiting approval
+
+The live test webapp remains **MYSELF**, executing as the accessing user. OAuth remains External/Testing with the private and school accounts configured as test users. School-account testing cannot proceed through an owner-only webapp.
+
+The release tooling now supports an explicit test-environment variable `TEST_WEBAPP_ACCESS=ANYONE` for signed-in Google users, with owner-only as the default. It records the access setting in the release receipt and preserves the recorded setting during rollback. Anonymous access and invalid values are rejected. This configuration has **not** been activated. Approval is required before broadening the test webapp's access. The prepared change has 84 passing local tests, including access-policy and rollback regressions.

@@ -36,11 +36,14 @@ async function deploy(options,runner=runClasp) {
   try {const value=JSON.parse(auth);if(!value || typeof value !== 'object' || Array.isArray(value))throw Error();}
   catch (_) {throw Error('Missing or invalid CLASPRC_JSON secret.');}
   if (runner(['--version'],process.cwd()) !== CLASP_VERSION) throw Error('Unexpected clasp version.');
-  const files = environmentFiles(artifact,environment);
+  const access=operation==='rollback' ? receipt.webappAccess || (environment==='test'?'MYSELF':'ANYONE') :
+    environment==='test' ? env.TEST_WEBAPP_ACCESS : undefined;
+  const files = environmentFiles(artifact,environment,access);
   fs.mkdirSync(recordDir,{recursive:true});
   const work = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(),'tiddlydock-deploy-')));
   let record = {schema:1,state:'not-published',environment,operation,commit:manifest.commit,
     artifactDigest:manifest.digest,projectFingerprint:fingerprint,browserVerification:'pending',
+    webappAccess:JSON.parse(files['appsscript.json']).webapp.access,
     runId:env.GITHUB_RUN_ID || null};
   const saveRecord = () => fs.writeFileSync(path.join(recordDir,'deployment-record.json'),JSON.stringify(record,null,2)+'\n');
   try {
