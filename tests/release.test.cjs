@@ -49,6 +49,7 @@ test('release artifact is deterministic, complete and free of private config',t=
   const f=fixture(t),other=path.join(f.work,'second');
   assert.deepEqual(build({root,output:other,commit}),f.manifest);
   assert.equal(FILES.length,7);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(other,'appsscript.json'))).timeZone,'Europe/Berlin');
   assert.match(fs.readFileSync(path.join(other,'Kode.js'),'utf8'),new RegExp('git:'+commit));
   assert.equal(JSON.parse(fs.readFileSync(path.join(other,'appsscript.json'))).webapp,undefined);
   assert.equal(environmentFiles(other,'test')['appsscript.json'].includes('MYSELF'),true);

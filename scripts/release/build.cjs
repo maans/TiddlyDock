@@ -18,7 +18,6 @@ function build({root,output,commit}) {
       const app = JSON.parse(content);
       delete app.webapp;
       delete app.executionApi;
-      app.timeZone = 'Europe/Copenhagen';
       content = JSON.stringify(app,null,2) + '\n';
     }
     fs.writeFileSync(path.join(output,path.basename(source)),content);
