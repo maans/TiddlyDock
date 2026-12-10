@@ -139,10 +139,12 @@ Samtidig skal en efterfølgende kodeændring kunne gå fra GitHub gennem test ti
 - [Google: versioner og deployments med bevaret adresse](https://developers.google.com/apps-script/concepts/deployments)
 - [Google: Drive UI-integration og drive.install](https://developers.google.com/workspace/drive/api/guides/enable-sdk)
 
-## Implementeringsstatus: udgivelsespipeline
+## Implementeringsstatus 10. december 2026
 
-Release-build, manuel GitHub Actions-udgivelse, kontrol ved genhentning af Google-version, test → produktion med samme artefakt og rollback er implementeret. 54 automatiserede tests består, inklusive fejlforløb. En offline kontrol med clasp 3.4.1 vælger de syv tilladte appfiler. Første reelle GitHub → Google-kørsel afventer miljøets credentials; browserkontrol og de øvrige planpunkter er fortsat åbne. Se [DEPLOYMENT.md](DEPLOYMENT.md).
+- **Pakke 1 bestået:** GitHub → Apps Script-udgivelse, genhentning/kontrol, samme webadresse og virkelig rollback version 6 → 4. [Resultat](PIPELINE_TEST_RESULT.md).
+- **Pakke 2 i gang:** generelt fileId/link-input, URL-genåbning og bruger-/filbundet session er implementeret. Allerede godkendt fil er åbnet i browseren. Google Picker kræver aktivering i det nye Cloud-projekt; vilkår og nødvendig adgang afventer ejerens godkendelse. Flere faktiske filer/konti mangler test.
+- **Pakke 3 bestået i Chrome/macOS:** appen leverer controlleren. Testwikiens gamle startup-modul er fjernet; genåbning, nye gemninger, konflikt og selvstændig lokal HTML er verificeret. [Resultat](UNIVERSAL_TEST_RESULT.md).
+- **Pakke 4 i gang:** idle-ventetiden er ændret fra 8 til 1 sekund. Foreløbige samlede gemmeobservationer er stadig ca. 12 sekunder; ydelsesmålet er ikke nået eller dokumenteret endnu.
+- **Pakke 5–9 åbne:** den fulde adgangs-/enhedsmatrix, Google-distribution, produktion, Forge og samlet 1.0 mangler.
 
-Første reelle GitHub → testprojekt er nu bestået: [kørsel 48559112770](https://github.com/maans/TiddlyDock/actions/runs/48559112770), Google-version 4. Versionsdiagnose, redigering, autogemning og genåbning er verificeret i Chrome/macOS. 55 tests består. Se [PIPELINE_TEST_RESULT.md](PIPELINE_TEST_RESULT.md). Pakke 1 er gennemført for normal testudgivelse; live-rollback dokumenteres særskilt.
-
-Pakke 1 er nu også verificeret med virkelig rollback: version 6 → 4 på samme testadresse, bestået [kørsel 48560690017](https://github.com/maans/TiddlyDock/actions/runs/48560690017). Browserens commitmærke skiftede tilbage, og wikiindhold var bevaret. 57 tests består. Testmiljøet står på version 4; main indeholder det nyere udgivelsesværktøj. Næste pakke er universel filvælger og filbundet session.
+71 automatiserede tests består lokalt og i GitHub. Testprojektet står på version 8. Eksisterende produktion er uændret.

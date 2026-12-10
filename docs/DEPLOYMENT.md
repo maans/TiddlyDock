@@ -55,3 +55,7 @@ This pipeline does not by itself complete universal file selection, improve the 
 Google reformats `appsscript.json` when storing a version. Readback therefore compares the complete parsed JSON with sorted object keys; array values, scopes and access settings must still match exactly. JavaScript and HTML retain byte-for-byte comparisons.
 
 The deployment API listing can lag behind a successful update. Final confirmation retries reads with bounded delays, and records the observed versions; an unconfirmed outcome remains failed. The first live publication, subsequent version and rollback to the first version now pass. See [PIPELINE_TEST_RESULT.md](PIPELINE_TEST_RESULT.md).
+
+## Generic-app release format
+
+Schema-2 artifacts contain nine application files, adding `App.js` and `Browser.js` to the original seven. The builder includes only this exact allowlist. The current deployment tooling also accepts the original schema-1 seven-file artifacts for rollback; each schema has a separate exact allowlist. Generic browser and session checks are documented in [UNIVERSAL_TEST_RESULT.md](UNIVERSAL_TEST_RESULT.md).

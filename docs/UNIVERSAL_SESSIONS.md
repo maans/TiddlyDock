@@ -14,6 +14,6 @@ The release manifest is now schema 2 with nine application files (adding `App.js
 
 ## Verification
 
-71 local tests cover existing storage, per-file/per-user sessions, signature tampering/expiry, read-only handling, generic browser behavior, bootstrap escaping and old release compatibility. These tests use simulated Google/DOM services. Live Apps Script/browser checks and the actual Picker configuration are recorded separately after publication; they are not established by unit tests alone.
+71 local tests cover existing storage, per-file/per-user sessions, signature tampering/expiry, read-only handling, generic browser behavior, bootstrap escaping and old release compatibility. These tests use simulated Google/DOM services. Live Apps Script/browser checks now pass for direct opening, generic autosave without an embedded module, stale-tab conflicts and full standalone downloads. See [UNIVERSAL_TEST_RESULT.md](UNIVERSAL_TEST_RESULT.md). Actual Picker configuration and live multi-file/account checks remain open.
 
 Primary API reference: [google.script.history](https://developers.google.com/apps-script/guides/html/reference/history).
