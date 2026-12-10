@@ -82,7 +82,7 @@ window.__TIDDLYDOCK_BOOTSTRAP__ = <?!= bootstrapJson ?>;
     forgeNonce=uuid();forgeFrame=document.createElement('iframe');forgeFrame.hidden=true;
     forgeFrame.setAttribute('title',t("Klargøring af den valgte Forge-wiki"));
     forgeFrame.setAttribute('referrerpolicy','no-referrer');
-    forgeFrame.src=forgeOrigin+'/assembler/drive-bridge.html#'+encodeURIComponent(forgeNonce);
+    forgeFrame.src=forgeOrigin+'/assembler/drive-bridge.html?v=20261210-2#'+encodeURIComponent(forgeNonce);
     document.body.appendChild(forgeFrame);
   }
   window.addEventListener('message',function(event){
