@@ -11,7 +11,9 @@ Dette repository er oprettet til versionsstyret udvikling af den eksisterende **
 
 **Reference importeret:** De fem lokale eksportfiler er sammenlignet med den tidligere VisTWSite-kilde. En offentlig reference med maskeret Drive-fil-ID ligger i `reference/2026-12-09`; originalerne er bevaret separat. Den aktuelle liveversion er endnu ikke verificeret.
 
-Se [kildegennemgang](docs/REFERENCE_AUDIT.md) og [hastighedsbaseline](docs/PERFORMANCE.md). Kør `npm test` for regressionstests. Referencen er ikke deploybar; `.claspignore` blokerer alle filer, indtil testkilden er klar.
+Se [kildegennemgang](docs/REFERENCE_AUDIT.md), [hastighedsbaseline](docs/PERFORMANCE.md) og [den første implementerede hastighedsforbedring](docs/PERFORMANCE_CHANGE.md).
+
+Den nye lagringskerne i `src/DriveStore.js` bruger Drive-leveret SHA-256 til at undgå fulde kontrolhentninger, med indholdskontrol som fallback. `migration/` bevarer den eksisterende browserkontrakt. Kør `npm test`, `npm run build:test` og `npm run measure:transfer`. Rodens `.claspignore` blokerer fortsat push; ingen live-deployment er ændret. Faktiske hastigheder og wikiens browseradfærd afventer testdeployment.
 
 ## Sikkerhed
 Repositoryet er **offentligt**. Kontrollér kildekoden for fil-ID'er, tokens, nøgler, e-mailadresser og andre private værdier, før den importeres. `.clasp.json` og `.clasprc.json` må ikke committes. Apps Script Script Properties opbevares i Google Apps Script, ikke her.

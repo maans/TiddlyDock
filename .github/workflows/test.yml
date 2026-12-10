@@ -1,4 +1,4 @@
-name: Reference regression tests
+name: Storage regression tests
 on: [push, pull_request]
 permissions:
   contents: read
@@ -11,3 +11,5 @@ jobs:
         with:
           node-version: '22'
       - run: npm test
+      - run: npm run build:test
+      - run: npm run measure:transfer

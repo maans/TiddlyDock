@@ -1,0 +1,160 @@
+/** TiddlyDock Drive storage. Client download savers are deliberately independent. */
+const DOCK_MAX_WIKI_BYTES = 9500000;
+const DOCK_SHA256_PATTERN = /^[0-9a-f]{64}$/;
+const DOCK_METADATA_FIELDS = 'id,name,mimeType,trashed,size,sha256Checksum,version,capabilities(canEdit,canModifyContent)';
+
+function dockFileId_(value) {
+  if (typeof value !== 'string' || !/^[A-Za-z0-9_-]{10,200}$/.test(value)) {
+    throw new Error('Ugyldigt Drive-fil-ID.');
+  }
+  return value;
+}
+
+function dockHash_(bytes) {
+  return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, bytes)
+    .map(function (b) { return ('0' + (b & 255).toString(16)).slice(-2); }).join('');
+}
+
+function dockDriveRequest_(fileId, kind, payload, metrics) {
+  dockFileId_(fileId);
+  const upload = kind === 'upload';
+  const media = kind === 'content';
+  const url = (upload ? 'https://www.googleapis.com/upload/drive/v3/files/' :
+    'https://www.googleapis.com/drive/v3/files/') + encodeURIComponent(fileId) +
+    '?supportsAllDrives=true' + (upload ? '&uploadType=media' : '') +
+    (media ? '&alt=media' : '&fields=' + encodeURIComponent(DOCK_METADATA_FIELDS));
+  const options = {
+    method: upload ? 'patch' : 'get',
+    muteHttpExceptions: true,
+    headers: {Authorization: 'Bearer ' + ScriptApp.getOAuthToken()}
+  };
+  if (upload) {
+    options.contentType = 'text/html; charset=utf-8';
+    options.payload = payload;
+  }
+  if (metrics) {
+    metrics.driveRequests++;
+    if (media) metrics.fullReads++;
+    if (upload) metrics.uploadedBytes += payload.length;
+  }
+  const response = UrlFetchApp.fetch(url, options);
+  const code = response.getResponseCode();
+  if (code === 403 || code === 404) {
+    const error = new Error('Google Drev afviste adgang til den valgte fil (HTTP ' + code + ').');
+    error.dockNeedsPicker = !upload;
+    throw error;
+  }
+  if (code < 200 || code >= 300) {
+    throw new Error('Google Drev afviste ' + (upload ? 'gemningen' : 'kontrollen') + ' (HTTP ' + code + ').');
+  }
+  return response;
+}
+
+function dockMetadata_(response, fileId) {
+  let meta;
+  try { meta = JSON.parse(response.getContentText('UTF-8')); }
+  catch (_) { throw new Error('Google Drev returnerede ugyldige filoplysninger.'); }
+  if (!meta || meta.id !== fileId || meta.trashed === true ||
+      ['text/html', 'application/xhtml+xml'].indexOf(meta.mimeType) === -1) {
+    throw new Error('Google Drev bekræftede ikke den valgte HTML-fil.');
+  }
+  return meta;
+}
+
+function dockMetadataSha_(meta) {
+  const sha = typeof meta.sha256Checksum === 'string' ? meta.sha256Checksum.toLowerCase() : '';
+  return DOCK_SHA256_PATTERN.test(sha) ? sha : null;
+}
+
+function dockReadWikiBlob_(fileId, metrics) {
+  const response = dockDriveRequest_(fileId, 'content', null, metrics);
+  const bytes = response.getContent();
+  if (!bytes || bytes.length < 2000) throw new Error('Google Drev returnerede en tom eller ufuldstændig wiki.');
+  return Utilities.newBlob(bytes, 'text/html', 'wiki.html');
+}
+
+function dockUnpack_(request) {
+  if (request.encoding === 'gzip-base64' && typeof request.data === 'string' && request.data.length <= 20000000) {
+    return Utilities.ungzip(Utilities.newBlob(Utilities.base64Decode(request.data),
+      'application/gzip')).getDataAsString('UTF-8');
+  }
+  if (request.encoding === 'plain' && typeof request.data === 'string') return request.data;
+  throw new Error('Ugyldigt wiki-dataformat.');
+}
+
+function dockCheckHtml_(html) {
+  if (!/<!doctype html/i.test(html.slice(0, 200)) ||
+      html.indexOf('tiddlywiki-tiddler-store') < 0) {
+    throw new Error('Dette ligner ikke en komplet TiddlyWiki. Intet er skrevet.');
+  }
+}
+
+/**
+ * SHA-256 metadata avoids full-file preflight/readback when Google supplies it.
+ * Missing checksum falls back to actual content, never a weaker hash.
+ * ScriptLock serializes this app's writers. As in the reference, external writes
+ * between preflight and PATCH are not atomic; do not claim an If-Match guarantee.
+ */
+function dockSaveWiki(request) {
+  const startedAt = Date.now();
+  if (!request || !DOCK_SHA256_PATTERN.test(String(request.baseSha || ''))) {
+    throw new Error('Ugyldig eller manglende åbningsversion. Genindlæs siden.');
+  }
+  const fileId = dockFileId_(request.fileId);
+  const html = dockUnpack_(request);
+  dockCheckHtml_(html);
+  const bytes = Utilities.newBlob(html, 'text/html', 'wiki.html').getBytes();
+  if (bytes.length > DOCK_MAX_WIKI_BYTES) throw new Error('Wikien er for stor til gemning (maks. 9,5 MB).');
+  const targetSha = dockHash_(bytes);
+  const metrics = {driveRequests: 0, fullReads: 0, uploadedBytes: 0,
+    timings: {prepareMs: Date.now() - startedAt}};
+  const lockStarted = Date.now();
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(30000)) throw new Error('Google Drev er optaget. Prøv igen senere.');
+  metrics.timings.lockWaitMs = Date.now() - lockStarted;
+  try {
+    const preflightStarted = Date.now();
+    const meta = dockMetadata_(dockDriveRequest_(fileId, 'metadata', null, metrics), fileId);
+    if (!meta.capabilities || meta.capabilities.canEdit !== true || meta.capabilities.canModifyContent !== true) {
+      throw new Error('Du har ikke skriveadgang til den valgte fil. Hent din egen kopi med Gem-knappen.');
+    }
+    let currentSha = dockMetadataSha_(meta);
+    const preflight = currentSha ? 'metadata-sha256' : 'content-sha256';
+    if (!currentSha) currentSha = dockHash_(dockReadWikiBlob_(fileId, metrics).getBytes());
+    metrics.timings.preflightMs = Date.now() - preflightStarted;
+    if (currentSha === targetSha) {
+      metrics.timings.totalMs = Date.now() - startedAt;
+      return {ok: true, baseSha: currentSha, size: bytes.length, alreadySaved: true,
+        savedAt: new Date().toISOString(), preflight: preflight, verification: preflight, metrics: metrics};
+    }
+    if (currentSha !== request.baseSha) {
+      metrics.timings.totalMs = Date.now() - startedAt;
+      return {ok: false, error: 'CONFLICT', message: 'Der ligger en nyere wiki på Drev. ' +
+        'Intet er overskrevet. Hent din egen kopi med Gem-knappen.', metrics: metrics};
+    }
+    const uploadStarted = Date.now();
+    const uploaded = dockMetadata_(dockDriveRequest_(fileId, 'upload', bytes, metrics), fileId);
+    metrics.timings.uploadMs = Date.now() - uploadStarted;
+    const verifyStarted = Date.now();
+    let confirmedSha = dockMetadataSha_(uploaded);
+    let verification = 'upload-response-sha256';
+    if (!confirmedSha) {
+      // Some Drive responses omit checksums; first ask for small metadata.
+      confirmedSha = dockMetadataSha_(dockMetadata_(dockDriveRequest_(fileId, 'metadata', null, metrics), fileId));
+      verification = 'metadata-sha256';
+    }
+    if (!confirmedSha) {
+      confirmedSha = dockHash_(dockReadWikiBlob_(fileId, metrics).getBytes());
+      verification = 'content-sha256';
+    }
+    if (confirmedSha !== targetSha) {
+      throw new Error('Google Drev har ikke bekræftet det gemte indhold. Behold siden åben og hent en lokal kopi.');
+    }
+    metrics.timings.verifyMs = Date.now() - verifyStarted;
+    metrics.timings.totalMs = Date.now() - startedAt;
+    return {ok: true, baseSha: confirmedSha, size: bytes.length, savedAt: new Date().toISOString(),
+      preflight: preflight, verification: verification, metrics: metrics};
+  } finally {
+    lock.releaseLock();
+  }
+}

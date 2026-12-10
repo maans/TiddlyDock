@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="da">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <base target="_top">
+  <title>Åbner TiddlyWiki …</title>
+  <style>
+    [hidden] {display:none!important}
+    :root {color-scheme:light}
+    body {font:16px/1.5 system-ui,-apple-system,sans-serif;background:#f6faf8;color:#184450;margin:0}
+    main {box-sizing:border-box;background:#fff;border:1px solid #d5e0dc;border-radius:16px;
+      max-width:620px;margin:9vh auto 24px;padding:26px;box-shadow:0 6px 25px #1232}
+    h1 {font-size:clamp(1.35rem,3vw,1.7rem);margin:0 0 12px}
+    p {line-height:1.55}
+    .subtle {color:#496d6e;font-size:0.91rem}
+    .track {height:7px;overflow:hidden;border-radius:20px;background:#d7e8e4;margin:22px 0 14px}
+    .track:before {content:"";display:block;width:35%;height:100%;border-radius:20px;background:#227875;
+      animation:travel 1.8s ease-in-out infinite alternate}
+    @keyframes travel {from {transform:translateX(-20%)}to{transform:translateX(230%)}}
+    .eta {font-size:1.16rem;font-weight:650;font-variant-numeric:tabular-nums;margin:0 0 5px}
+    #elapsed {font-variant-numeric:tabular-nums}
+    button {background:#235f62;color:white;border:0;border-radius:8px;font:inherit;
+      padding:11px 18px;cursor:pointer;margin-top:8px}
+    button:disabled {background:#9eafae;cursor:not-allowed}
+    #pickerStatus {background:#f2f5f2;padding:10px 12px;border-radius:6px;margin:15px 0}
+    .error {color:#8e261d!important}
+    @media(max-width:680px) {main {margin:24px 12px;padding:20px}}
+    @media(prefers-reduced-motion:reduce) {.track:before {animation:none;width:50%}}
+  </style>
+</head>
+<body>
+<main id="loadPanel" role="status" aria-live="polite">
+  <h1>Åbner TiddlyWiki</h1>
+  <p class="subtle">TiddlyDock · SHA-256-testversion</p>
+  <p id="phase">Forbinder til Google Drev …</p>
+  <div class="track" aria-label="Indlæsning i gang"></div>
+  <p id="eta" class="eta">Beregner tid …</p>
+  <p id="elapsed" class="subtle">Forløbet: 0 sek.</p>
+  <p class="subtle">Tidsangivelsen er et estimat; den faktiske tid afhænger af forbindelsen til Google Drev.</p>
+  <button id="retry" type="button" hidden>Prøv igen</button>
+</main>
+<main id="pickerPanel" hidden>
+  <h1>Giv TiddlyWiki adgang til én fil</h1>
+  <p class="subtle">TiddlyDock · filvælger</p>
+  <p>Vælg den konfigurerede TiddlyWiki på Google Drev. Kun den valgte fil er nødvendig.</p>
+  <p>Dette behøver du normalt kun gøre første gang med din Google-konto.</p>
+  <button id="pick" disabled type="button">Vælg wiki.html</button>
+  <p id="pickerStatus" role="status" aria-live="polite">Klargør filvælgeren …</p>
+  <p class="subtle">Ændringer gemmes automatisk efter 8 sekunders inaktivitet.
+    Den almindelige Gem-knap kan stadig hente en lokal HTML-kopi.</p>
+</main>
+<script>
+(function () {
+  'use strict';
+  var loadPanel = document.getElementById('loadPanel');
+  var pickerPanel = document.getElementById('pickerPanel');
+  var phase = document.getElementById('phase');
+  var eta = document.getElementById('eta');
+  var elapsedText = document.getElementById('elapsed');
+  var retryButton = document.getElementById('retry');
+  var pickButton = document.getElementById('pick');
+  var pickerStatus = document.getElementById('pickerStatus');
+  var config = null, pickerReady = false, pickerLoading = false, picker = null;
+  var startAt = 0, etaTimer = null, attempt = 0, fromPicker = false;
+  var loadSamplesKey = 'olav-musikwiki-load-samples-v4';
+  var initialEstimateMs = 20000; // Groft førstegangsskøn, efterfulgt af reelle målinger.
+  var estimateMs = initialEstimateMs;
+
+  function samples() {
+    try {
+      var parsed = JSON.parse(localStorage.getItem(loadSamplesKey) || '[]');
+      return Array.isArray(parsed) ? parsed.filter(function (x) {return typeof x === 'number' && x > 1000 && x < 180000;}).slice(-5) : [];
+    } catch (e) {return [];}
+  }
+  function updateEstimate() {
+    var values = samples().sort(function (a,b){return a-b;});
+    estimateMs = values.length ? values[Math.floor(values.length/2)] : initialEstimateMs;
+  }
+  function rememberLoad(ms) {
+    try {
+      var values = samples();
+      values.push(ms);
+      localStorage.setItem(loadSamplesKey, JSON.stringify(values.slice(-5)));
+    } catch (e) { /* Lager er valgfrit. */ }
+  }
+  function tick() {
+    var elapsed = Date.now() - startAt;
+    var remaining = Math.ceil((estimateMs - elapsed) / 1000);
+    elapsedText.textContent = 'Forløbet: ' + Math.floor(elapsed / 1000) + ' sek.';
+    if (remaining > 0) {
+      eta.textContent = 'Ca. ' + remaining + ' sek. tilbage' +
+        (samples().length ? '' : ' (første skøn)');
+    } else {
+      eta.textContent = 'Tager længere end skønnet – arbejder stadig …';
+    }
+  }
+  function showLoader(message, reuseTimer) {
+    pickerPanel.hidden = true;
+    loadPanel.hidden = false;
+    retryButton.hidden = true;
+    phase.textContent = message;
+    phase.classList.remove('error');
+    if (!reuseTimer) {startAt = Date.now(); updateEstimate();}
+    if (etaTimer !== null) clearInterval(etaTimer);
+    etaTimer = setInterval(tick, 250);
+    tick();
+  }
+  function stopTimer() {
+    if (etaTimer !== null) clearInterval(etaTimer);
+    etaTimer = null;
+  }
+  function showError(text) {
+    stopTimer();
+    loadPanel.hidden = false;
+    pickerPanel.hidden = true;
+    phase.textContent = text;
+    phase.classList.add('error');
+    eta.textContent = 'Indlæsningen blev ikke fuldført';
+    retryButton.hidden = false;
+  }
+  function loadWiki() {
+    showLoader(fromPicker ? 'Åbner den valgte fil på Google Drev …' :
+      'Henter den fælles wiki fra Google Drev …', attempt > 0 && !fromPicker);
+    var plain = !window.DecompressionStream;
+    var runner = google.script.run.withSuccessHandler(function (result) {
+      if (!result || !result.ok) {
+        if (result && result.needsPicker) {
+          stopTimer();
+          showPicker();
+        } else showError('Google Drev kunne ikke indlæse wikien.');
+        return;
+      }
+      phase.textContent = plain ? 'Starter wikien …' : 'Pakker wikiens indhold ud …';
+      decode(result).then(function (html) {
+        if (typeof html !== 'string' || html.indexOf('tiddlywiki-tiddler-store') < 0 ||
+            html.indexOf('__OLAV_AUTOSAVE_BASE__') < 0) {
+          throw new Error('Drev returnerede ikke en komplet TiddlyWiki.');
+        }
+        stopTimer();
+        rememberLoad(Date.now() - startAt);
+        phase.textContent = 'Starter TiddlyWiki …';
+        // document.open/write bevarer Window og Apps Scripts google.script.run.
+        // Den normale TiddlyWiki boot-kode køres i samme iframe.
+        document.open();
+        document.write(html);
+        document.close();
+      }).catch(function (error) {
+        showError('Kunne ikke starte TiddlyWiki: ' + String(error && error.message || error));
+      });
+    }).withFailureHandler(function (err) {
+      showError('Google Drev svarede ikke: ' + String(err && err.message || err));
+    });
+    if (plain) runner.olavDriveLoadWikiPlain();
+    else runner.olavDriveLoadWiki();
+  }
+  async function decode(result) {
+    if (result.encoding === 'plain') return result.data;
+    if (result.encoding !== 'gzip-base64' || typeof result.data !== 'string') {
+      throw new Error('Ukendt transportformat.');
+    }
+    var binary = atob(result.data), bytes = new Uint8Array(binary.length);
+    for (var i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+    var stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+    return new Response(stream).text();
+  }
+  function setPickerStatus(message) {pickerStatus.textContent = message;}
+  function enablePicker() {
+    pickButton.disabled = !(pickerReady && config);
+    if (!pickButton.disabled) setPickerStatus('Klar til at vælge filen.');
+  }
+  function showPicker() {
+    loadPanel.hidden = true;
+    pickerPanel.hidden = false;
+    if (pickerLoading) return;
+    pickerLoading = true;
+    setPickerStatus('Klargør Googles filvælger …');
+    var script = document.createElement('script');
+    script.src = 'https://apis.google.com/js/api.js';
+    script.onload = function () {
+      if (!window.gapi) {setPickerStatus('Kunne ikke indlæse Google Picker.');return;}
+      gapi.load('picker', {callback: function () {pickerReady = true;enablePicker();}});
+    };
+    script.onerror = function () {setPickerStatus('Kunne ikke hente Googles filvælger. Genindlæs siden.');};
+    document.head.appendChild(script);
+    google.script.run.withSuccessHandler(function (c) {config = c;enablePicker();})
+      .withFailureHandler(function (err) {setPickerStatus('Manglende opsætning: ' + String(err && err.message || err));})
+      .olavDrivePickerConfig();
+  }
+  function picked(data) {
+    if (data.action === google.picker.Action.CANCEL) return;
+    if (data.action !== google.picker.Action.PICKED) return;
+    var docs = data[google.picker.Response.DOCUMENTS] || data.docs || [];
+    var file = docs.length ? String(docs[0][google.picker.Document.ID] || docs[0].id || '') : '';
+    if (!config || file !== config.expectedFileId) {
+      setPickerStatus('Du valgte en anden fil. Vælg wiki.html i den fælles mappe.');
+      return;
+    }
+    pickButton.disabled = true;
+    setPickerStatus('Filen er valgt. Henter TiddlyWiki …');
+    // Ingen ekstra klik og ingen navigation til en anden /exec-version.
+    fromPicker = true;
+    attempt = 0;
+    loadWiki();
+  }
+  pickButton.addEventListener('click', function () {
+    if (!pickerReady || !config) return;
+    try {
+      var view = new google.picker.DocsView(google.picker.ViewId.DOCS);
+      view.setMimeTypes('text/html');
+      picker = new google.picker.PickerBuilder()
+        .addView(view).setOAuthToken(config.oauthToken)
+        .setDeveloperKey(config.apiKey).setAppId(config.projectNumber)
+        .setOrigin((google.script.host && google.script.host.origin) || window.location.origin)
+        .setCallback(picked).build();
+      picker.setVisible(true);
+    } catch (error) {setPickerStatus('Filvælgeren kunne ikke åbnes: ' + String(error.message || error));}
+  });
+  retryButton.addEventListener('click', function () {attempt = 0;fromPicker = false;loadWiki();});
+  if (!window.google || !google.script || !google.script.run) {
+    showError('Google Apps Script blev ikke indlæst. Åbn webappens normale adresse.');
+  } else {
+    // Browseren kan nå at tegne loaderen før det asynkrone Google-kald starter.
+    setTimeout(loadWiki, 0);
+  }
+})();
+</script>
+</body>
+</html>

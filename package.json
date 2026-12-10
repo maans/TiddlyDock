@@ -1,6 +1,10 @@
 {
   "name": "tiddlydock",
   "private": true,
-  "scripts": {"test": "node --test tests/*.test.cjs"},
+  "scripts": {
+    "test": "node --test tests/*.test.cjs",
+    "build:test": "node scripts/build-test.cjs",
+    "measure:transfer": "node scripts/measure-transfer.cjs"
+  },
   "engines": {"node": ">=22"}
 }
