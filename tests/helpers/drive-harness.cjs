@@ -14,16 +14,21 @@ function blob(value) {
 }
 function harness(options = {}) {
   let current = options.current || html;
+  const files={ [fileId]:current,...options.files};
   const calls = [];
   let released = 0;
   let wrote = false;
   const properties = {TIDDLYDOCK_FILE_ID: fileId, ...options.properties};
   const context = vm.createContext({
     ScriptApp: {getOAuthToken: () => 'test-only-token', getService: () => ({getUrl: () => 'https://example.invalid/exec'})},
-    Session: {getEffectiveUser: () => ({getEmail: () => 'user@example.invalid'})},
-    PropertiesService: {getScriptProperties: () => ({getProperty: key => properties[key] || null})},
+    Session: {getEffectiveUser: () => ({getEmail: () => options.email || 'user@example.invalid'})},
+    PropertiesService: {getScriptProperties: () => ({getProperty: key => properties[key] || null,setProperty:(key,value)=>{properties[key]=value;}})},
     LockService: {getScriptLock: () => ({tryLock: () => options.lock !== false, releaseLock: () => released++})},
     Utilities: {
+      getUuid:()=>crypto.randomUUID(),
+      computeHmacSha256Signature:(body,secret)=>[...crypto.createHmac('sha256',secret).update(body).digest()],
+      base64EncodeWebSafe:value=>Buffer.from(value).toString('base64url'),
+      base64DecodeWebSafe:value=>[...Buffer.from(value,'base64url')],
       DigestAlgorithm: {SHA_256: 'sha256'},
       computeDigest: (_, bytes) => [...crypto.createHash('sha256').update(Buffer.from(bytes)).digest()],
       newBlob: blob,
@@ -39,13 +44,16 @@ function harness(options = {}) {
         sentBytes: opts.payload ? opts.payload.length : 0, receivedBytes: 0, url, headers: opts.headers};
       calls.push(call);
       if (options.fetchThrows === kind) throw Error('Simulated network failure');
-      const code = options[kind + 'Code'] || 200;
+      current=files[call.fileId];
+      const code = options[kind + 'Code'] || (current?200:404);
       if (kind === 'upload' && code === 200) {
         current = options.uploadMismatch ? html : Buffer.from(opts.payload).toString('utf8');
+        files[call.fileId]=current;
         wrote = true;
       }
+      if (!current) current=html;
       const missingSha = kind === 'upload' ? options.noUploadSha : wrote ? options.noPostSha : options.noPreSha;
-      const meta = {id: options.wrongId ? 'wrong-file-12345' : fileId,
+      const meta = {id: options.wrongId ? 'wrong-file-12345' : call.fileId,
         name: 'wiki.html', mimeType: options.mimeType || 'text/html', size: String(Buffer.byteLength(current)),
         version: wrote ? '2' : '1', trashed: options.trashed || false,
         capabilities: {canEdit: !options.readOnly, canModifyContent: !options.contentRestricted},
@@ -59,7 +67,7 @@ function harness(options = {}) {
   for (const name of ['src/DriveStore.js', 'migration/LegacyStatus.js', 'migration/LegacyApi.js']) {
     vm.runInContext(fs.readFileSync(path.join(root, name), 'utf8'), context, {filename: name});
   }
-  return {context, calls, current: () => current, released: () => released,
+  return {context, calls, current: (id=fileId) => files[id], released: () => released,
     request: data => ({fileId, baseSha: hash(options.current || html), encoding: 'plain', data})};
 }
 module.exports = {harness, fileId, html, hash};

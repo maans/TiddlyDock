@@ -32,7 +32,7 @@
 <body>
 <main id="loadPanel" role="status" aria-live="polite">
   <h1>Åbner TiddlyWiki</h1>
-  <p class="subtle">TiddlyDock · SHA-256-testversion</p>
+  <p class="subtle">TiddlyDock</p>
   <p id="phase">Forbinder til Google Drev …</p>
   <div class="track" aria-label="Indlæsning i gang"></div>
   <p id="eta" class="eta">Beregner tid …</p>
@@ -41,16 +41,18 @@
   <button id="retry" type="button" hidden>Prøv igen</button>
 </main>
 <main id="pickerPanel" hidden>
-  <h1>Giv TiddlyWiki adgang til én fil</h1>
+  <h1>Åbn en TiddlyWiki</h1>
   <p class="subtle">TiddlyDock · filvælger</p>
-  <p>Vælg den konfigurerede TiddlyWiki på Google Drev. Kun den valgte fil er nødvendig.</p>
-  <p>Dette behøver du normalt kun gøre første gang med din Google-konto.</p>
-  <button id="pick" disabled type="button">Vælg wiki.html</button>
+  <p>Vælg en TiddlyWiki på Google Drev, eller indsæt dens link.</p>
+  <p>TiddlyDock beder kun om adgang til de filer, du vælger.</p>
+  <button id="pick" disabled type="button">Vælg fra Google Drev</button>
+  <p><label for="fileLink">Link eller Drive-fil-ID</label><br><input id="fileLink" type="text" style="font:inherit;width:100%;box-sizing:border-box;padding:9px"><button id="openLink" type="button">Åbn link</button></p>
   <p id="pickerStatus" role="status" aria-live="polite">Klargør filvælgeren …</p>
-  <p class="subtle">Ændringer gemmes automatisk efter 8 sekunders inaktivitet.
+  <p class="subtle">Ændringer gemmes automatisk efter 1 sekund uden nye ændringer.
     Den almindelige Gem-knap kan stadig hente en lokal HTML-kopi.</p>
 </main>
 <script>
+/*TIDDLYDOCK_BOOTSTRAP*/
 (function () {
   'use strict';
   var loadPanel = document.getElementById('loadPanel');
@@ -61,9 +63,10 @@
   var retryButton = document.getElementById('retry');
   var pickButton = document.getElementById('pick');
   var pickerStatus = document.getElementById('pickerStatus');
+  var selectedFileId=String((window.__TIDDLYDOCK_BOOTSTRAP__ || {}).fileId || '');
   var config = null, pickerReady = false, pickerLoading = false, picker = null;
   var startAt = 0, etaTimer = null, attempt = 0, fromPicker = false;
-  var loadSamplesKey = 'olav-musikwiki-load-samples-v4';
+  var loadSamplesKey = 'tiddlydock-load-samples-v1';
   var initialEstimateMs = 20000; // Groft førstegangsskøn, efterfulgt af reelle målinger.
   var estimateMs = initialEstimateMs;
 
@@ -121,7 +124,7 @@
   }
   function loadWiki() {
     showLoader(fromPicker ? 'Åbner den valgte fil på Google Drev …' :
-      'Henter den fælles wiki fra Google Drev …', attempt > 0 && !fromPicker);
+      'Henter wikien fra Google Drev …', attempt > 0 && !fromPicker);
     var plain = !window.DecompressionStream;
     var runner = google.script.run.withSuccessHandler(function (result) {
       if (!result || !result.ok) {
@@ -131,10 +134,13 @@
         } else showError('Google Drev kunne ikke indlæse wikien.');
         return;
       }
+      if (google.script.history && google.script.history.replace) {
+        google.script.history.replace({}, {fileId:selectedFileId}, '');
+      }
       phase.textContent = plain ? 'Starter wikien …' : 'Pakker wikiens indhold ud …';
       decode(result).then(function (html) {
         if (typeof html !== 'string' || html.indexOf('tiddlywiki-tiddler-store') < 0 ||
-            html.indexOf('__OLAV_AUTOSAVE_BASE__') < 0) {
+            html.indexOf('__TIDDLYDOCK_CONTEXT__') < 0) {
           throw new Error('Drev returnerede ikke en komplet TiddlyWiki.');
         }
         stopTimer();
@@ -151,8 +157,7 @@
     }).withFailureHandler(function (err) {
       showError('Google Drev svarede ikke: ' + String(err && err.message || err));
     });
-    if (plain) runner.olavDriveLoadWikiPlain();
-    else runner.olavDriveLoadWiki();
+    runner.dockOpenWiki({fileId:selectedFileId,plain:plain});
   }
   async function decode(result) {
     if (result.encoding === 'plain') return result.data;
@@ -185,7 +190,7 @@
     document.head.appendChild(script);
     google.script.run.withSuccessHandler(function (c) {config = c;enablePicker();})
       .withFailureHandler(function (err) {setPickerStatus('Manglende opsætning: ' + String(err && err.message || err));})
-      .olavDrivePickerConfig();
+      .dockPickerConfig();
   }
   function picked(data) {
     if (data.action === google.picker.Action.CANCEL) return;
@@ -193,7 +198,7 @@
     var docs = data[google.picker.Response.DOCUMENTS] || data.docs || [];
     var file = docs.length ? String(docs[0][google.picker.Document.ID] || docs[0].id || '') : '';
     if (!config || file !== config.expectedFileId) {
-      setPickerStatus('Du valgte en anden fil. Vælg wiki.html i den fælles mappe.');
+      setPickerStatus('Du valgte en anden fil. Vælg fra Google Drev i den fælles mappe.');
       return;
     }
     pickButton.disabled = true;
@@ -216,12 +221,25 @@
       picker.setVisible(true);
     } catch (error) {setPickerStatus('Filvælgeren kunne ikke åbnes: ' + String(error.message || error));}
   });
+  document.getElementById('openLink').addEventListener('click',function () {
+    var value=document.getElementById('fileLink').value.trim(), id=value;
+    if (/^https:\/\//i.test(value)) {
+      try {
+        var url=new URL(value);
+        if (!/^(drive|docs)\.google\.com$/.test(url.hostname)) throw Error();
+        var match=url.pathname.match(/\/d\/([A-Za-z0-9_-]+)/);
+        id=match?match[1]:url.searchParams.get('id');
+      } catch (_) {id='';}
+    }
+    if (!/^[A-Za-z0-9_-]{10,200}$/.test(id || '')) {setPickerStatus('Indsæt et gyldigt Google Drev-link eller fil-ID.');return;}
+    selectedFileId=id;fromPicker=true;loadWiki();
+  });
   retryButton.addEventListener('click', function () {attempt = 0;fromPicker = false;loadWiki();});
   if (!window.google || !google.script || !google.script.run) {
     showError('Google Apps Script blev ikke indlæst. Åbn webappens normale adresse.');
   } else {
     // Browseren kan nå at tegne loaderen før det asynkrone Google-kald starter.
-    setTimeout(loadWiki, 0);
+    if(selectedFileId)setTimeout(loadWiki,0);else showPicker();
   }
 })();
 </script>

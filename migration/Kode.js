@@ -23,7 +23,16 @@ function doGet(e) {
       .setTitle('TiddlyDock – loader-kontrol')
       .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
   }
-  return HtmlService.createHtmlOutputFromFile('Filvalg')
+  const params=e && e.parameter || {};
+  let requested=String(params.fileId || '');
+  if (!requested && params.state) {
+    try {const state=JSON.parse(params.state);if(state.action==='open' && Array.isArray(state.ids))requested=String(state.ids[0] || '');}catch (_) {}
+  }
+  const choose=params.choose==='1';
+  const initial={fileId:choose?'':requested || String(PropertiesService.getScriptProperties().getProperty('TIDDLYDOCK_FILE_ID') || '')};
+  const html=HtmlService.createHtmlOutputFromFile('Filvalg').getContent().replace('/*TIDDLYDOCK_BOOTSTRAP*/',
+    'window.__TIDDLYDOCK_BOOTSTRAP__='+JSON.stringify(initial).replace(/</g,'\\u003c')+';');
+  return HtmlService.createHtmlOutput(html)
     .setTitle('Åbner TiddlyWiki …')
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 }
