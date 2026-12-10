@@ -4,20 +4,21 @@ const fs=require('node:fs');
 const vm=require('node:vm');
 const path=require('node:path');
 function chooser(options={}){
- const nodes={},opened=[],callbacks=[],views=[];
+ const nodes={},opened=[],callbacks=[],views=[],created=[],creationHandlers=[],statusCalls=[],history=[],storage=options.storage||new Map();
  const node=id=>nodes[id]||(nodes[id]={hidden:false,disabled:false,value:'',textContent:'',classList:{add(){},remove(){}},addEventListener(event,fn){this[event]=fn;}});
  const document={getElementById:node,createElement:()=>({}),head:{appendChild(script){script.onload();}}};
- const run={withSuccessHandler(fn){this.success=fn;return this;},withFailureHandler(){return this;},dockPickerConfig(){this.success({projectNumber:'123',apiKey:'key',oauthToken:'test-token'});},dockOpenWiki(request){opened.push(request);if(options.needsPicker)this.success({ok:false,needsPicker:true});}};
- const google={script:{run,host:{origin:'https://script.google.com'}},picker:{Action:{CANCEL:'cancel',PICKED:'picked'},Response:{DOCUMENTS:'docs'},Document:{ID:'id'},ViewId:{DOCS:'docs'},DocsView:function(){views.push(this);this.setMimeTypes=()=>this;this.setFileIds=ids=>{assert.equal(typeof ids,'string');this.fileIds=ids;return this;};},PickerBuilder:function(){
+ const run={withSuccessHandler(fn){this.success=fn;return this;},withFailureHandler(){return this;},dockPickerConfig(){this.success({projectNumber:'123',apiKey:'key',oauthToken:'test-token'});},dockOpenWiki(request){opened.push(request);if(options.needsPicker)this.success({ok:false,needsPicker:true});},dockCreateWiki(request){created.push(request);creationHandlers.push(this.success);},dockCreateStatus(request){statusCalls.push(request);this.success(options.creationStatus||{ok:false,state:'pending'});}};
+ const google={script:{run,history:{replace:(_,params)=>history.push(params)},host:{origin:'https://script.google.com'}},picker:{Action:{CANCEL:'cancel',PICKED:'picked'},Response:{DOCUMENTS:'docs'},Document:{ID:'id'},ViewId:{DOCS:'docs',FOLDERS:'folders'},DocsView:function(id){this.id=id;views.push(this);this.setIncludeFolders=()=>this;this.setSelectFolderEnabled=()=>this;this.setMimeTypes=()=>this;this.setFileIds=ids=>{assert.equal(typeof ids,'string');this.fileIds=ids;return this;};},PickerBuilder:function(){
   for(const name of ['addView','setOAuthToken','setDeveloperKey','setAppId','setOrigin'])this[name]=()=>this;
   this.setCallback=fn=>{callbacks.push(fn);return this;};this.build=()=>({setVisible(){}});
  }}};
  const context=vm.createContext({document,google,gapi:{load:(_,options)=>options.callback()},Date,URL,console,
+  TextDecoder,crypto:{randomUUID:()=> '12345678-1234-1234-1234-123456789abc'},sessionStorage:{getItem:key=>storage.get(key)||null,setItem:(key,value)=>storage.set(key,value),removeItem:key=>storage.delete(key)},
   setInterval:()=>1,clearInterval(){},setTimeout:fn=>fn(),localStorage:{getItem:()=>null,setItem(){}},location:{origin:'https://example.invalid'}});
  context.window=context;
  const source=fs.readFileSync(path.join(__dirname,'../migration/Filvalg.html'),'utf8').match(/<script>([\s\S]*?)<\/script>/)[1].replace('<?!= bootstrapJson ?>','{"fileId":""}');
  node('fileLink');vm.runInContext(source,context);node('pick').click();
- return {nodes,opened,views,picked:callbacks[0]};
+ return {nodes,opened,views,callbacks,created,creationHandlers,statusCalls,history,storage,picked:callbacks[0]};
 }
 test('Picker accepts any selected valid wiki, without the legacy expectedFileId setting',()=>{
  const c=chooser();c.picked({action:'picked',docs:[{id:'first-wiki-12345'}]});
@@ -40,4 +41,41 @@ test('direct-link authorization presents the exact requested file in Picker',()=
  const c=chooser({needsPicker:true});
  c.nodes.fileLink.value='https://drive.google.com/file/d/read-only-wiki-12345/view';c.nodes.openLink.click();
  c.nodes.pick.click();assert.equal(c.views.at(-1).fileIds,'read-only-wiki-12345');
+});
+
+
+const diskHtml='<!doctype html><html><head></head><body><script class="tiddlywiki-tiddler-store">ÆØÅ 🎵</script></body></html>';
+const diskFile=(text=diskHtml)=>({name:'Min wiki.html',size:Buffer.byteLength(text),arrayBuffer:async()=>new TextEncoder().encode(text).buffer});
+async function selectDisk(c,file=diskFile()) {c.nodes.localWiki.files=[file];await c.nodes.localWiki.change.call(c.nodes.localWiki);}
+function selectFolder(c){c.nodes.folderPick.click();c.callbacks.at(-1)({action:'picked',docs:[{id:'selected-folder-12345',name:'Mine testwikier'}]});}
+test('disk input reads a wiki, requires folder choice and preserves source bytes',async()=>{
+ const c=chooser();await selectDisk(c);
+ assert.equal(c.nodes.createPanel.hidden,false);assert.equal(c.nodes.createName.value,'Min wiki');
+ assert.equal(c.nodes.createWiki.disabled,true);selectFolder(c);assert.equal(c.nodes.createWiki.disabled,false);
+ await c.nodes.createWiki.click();assert.equal(c.created.length,1);assert.equal(c.created[0].data,diskHtml);
+ assert.equal(c.created[0].folderId,'selected-folder-12345');assert.equal(c.created[0].name,'Min wiki');
+});
+test('double create clicks issue one call and verified creation opens that new file',async()=>{
+ const c=chooser();await selectDisk(c);selectFolder(c);
+ await c.nodes.createWiki.click();await c.nodes.createWiki.click();assert.equal(c.created.length,1);
+ c.creationHandlers[0]({ok:true,fileId:'new-created-wiki-12345'});
+ assert.equal(c.opened.at(-1).fileId,'new-created-wiki-12345');assert.equal(c.storage.size,0);
+ assert.equal(c.history.at(-1).fileId,'new-created-wiki-12345');
+});
+test('reload recovers a confirmed creation without needing to upload the file again',async()=>{
+ const first=chooser();await selectDisk(first);selectFolder(first);await first.nodes.createWiki.click();
+ const c=chooser({storage:first.storage,creationStatus:{ok:true,fileId:'already-created-12345'}});
+ assert.equal(c.nodes.createPanel.hidden,false);await c.nodes.createWiki.click();
+ assert.equal(c.created.length,0);assert.equal(c.opened.at(-1).fileId,'already-created-12345');
+});
+test('reload can resume an unfinished upload using the original creation ID',async()=>{
+ const first=chooser();await selectDisk(first);selectFolder(first);await first.nodes.createWiki.click();
+ const c=chooser({storage:first.storage});await c.nodes.createWiki.click();assert.equal(c.nodes.resumeFile.hidden,false);
+ c.nodes.resumeFile.files=[diskFile()];await c.nodes.resumeFile.change.call(c.nodes.resumeFile);await c.nodes.createWiki.click();
+ assert.equal(c.created[0].requestId,first.created[0].requestId);assert.equal(c.created[0].folderId,first.created[0].folderId);
+});
+test('invalid, oversized or lossy UTF-8 files cannot begin an upload',async()=>{
+ for(const file of [diskFile('not a wiki'),{...diskFile(),size:9500001},{...diskFile(),arrayBuffer:async()=>new Uint8Array([255]).buffer}]){
+  const c=chooser();await selectDisk(c,file);assert.equal(c.nodes.createPanel.hidden,true);assert.equal(c.created.length,0);assert.equal(c.nodes.createWiki.disabled,true);
+ }
 });

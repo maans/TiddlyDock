@@ -9,7 +9,8 @@ const sources = ['src/App.js','src/Browser.js','src/DriveStore.js', 'migration/L
 fs.rmSync(out, {recursive: true, force: true});
 fs.mkdirSync(out, {recursive: true});
 for (const source of sources) {
-  const content = fs.readFileSync(path.join(root, source), 'utf8');
+  let content = fs.readFileSync(path.join(root, source), 'utf8');
+  if(source==='src/App.js')content+='\n'+fs.readFileSync(path.join(root,'src/Create.js'),'utf8');
   if (source.endsWith('.js')) new vm.Script(content, {filename: source});
   if (source.endsWith('.html')) {
     for (const match of content.matchAll(/<script>([\s\S]*?)<\/script>/g)) new vm.Script(match[1].replace('<?!= bootstrapJson ?>','{"fileId":""}'));
