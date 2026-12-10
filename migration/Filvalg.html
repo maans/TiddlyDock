@@ -19,6 +19,32 @@ main{max-width:1056px;margin:0 auto;padding:32px 28px 48px}h1{font-family:Georgi
 window.__TIDDLYDOCK_BOOTSTRAP__ = <?!= bootstrapJson ?>;
 (function () {
   'use strict';
+
+  var localeConfig=window.__TIDDLYDOCK_BOOTSTRAP__||{};
+  var uiLanguage=String(localeConfig.language||(localeConfig.forge&&localeConfig.forge.language)||(window.navigator&&navigator.language)||'en');
+  window.__TIDDLYDOCK_LANGUAGE__=/^da(?:-|$)/i.test(uiLanguage)?'da':'en';
+  var english={"Et hjem til dine filer":"A home for your files","Google-konto":"Google account","Skift konto ↗":"Switch account ↗","Åbner din fil":"Opening your file","Forbinder til Google Drev …":"Connecting to Google Drive …","Indlæsning i gang":"Loading","Beregner tid …":"Estimating time …","Forløbet: 0 sek.":"Elapsed: 0 s","Prøv igen":"Try again","Vælg en anden fil":"Choose another file","Dit personlige arbejdsrum":"Your personal workspace","Plads til dine idéer.":"Room for your ideas.","Åbn en wiki eller HTML-fil. Arbejd videre, og find den igen, når du vender tilbage.":"Open a wiki or HTML file. Keep working and find it again when you return.","Fra din enhed":"From your device","Vælg en HTML-fil fra disk":"Choose an HTML file from your device","Vælg HTML-fil fra disk":"Choose an HTML file from your device","Fra Google Drev":"From Google Drive","Åbn en fil på din konto":"Open a file in your account","Klargør filvælgeren …":"Preparing the file picker …","Har du et link til filen?":"Have a link to the file?","Link eller Drive-fil-ID":"Link or Drive file ID","Indsæt et link fra Google Drev":"Paste a Google Drive link","Åbn fil":"Open file","Dine filer":"Your files","Seneste":"Recent","Oprettet her":"Created here","Henter din oversigt …":"Loading your files …","TiddlyWiki genkendes automatisk · Andre HTML-filer åbnes til visning.":"TiddlyWiki is detected automatically · Other HTML files open for viewing.","Kun adgang til de filer, du vælger.":"Access only to the files you select.","Din fil på Google Drev":"Your file on Google Drive","Gem og åbn":"Save and open","Filnavn":"Filename","Vælg mappe på Drev":"Choose a Drive folder","Ingen mappe valgt":"No folder selected","Filen får et":"The file gets an","Åbn-dokument":"Open document","i Drev med et enkelt link til at vende tilbage.":"in Drive with a simple link to return.","Vælg den oprindelige HTML-fil igen":"Select the original HTML file again","Start forfra":"Start over","Din lokale original bevares. Start forfra sletter ingen filer på Drev.":"Your local original is preserved. Starting over does not delete any Drive files.","HTML · visning uden automatisk gemning":"HTML · viewing without autosave","Filhandlinger":"File actions","Opret kopi på Drev":"Create a Drive copy","Hent HTML-fil":"Download HTML file","Opretter genvej …":"Creating shortcut …","HTML-fil":"HTML file","Vælg en Google-konto":"Choose a Google account","Forbereder den valgte wiki fra Forge":"Preparing the selected Forge wiki","TiddlyWiki · automatisk gemning på Drev":"TiddlyWiki · autosave to Drive","Bygger den valgte wiki fra Forge …":"Building the selected Forge wiki …","Klargøring af den valgte Forge-wiki":"Preparing the selected Forge wiki","Kunne ikke bygge den valgte wiki: ":"Could not build the selected wiki: ","Ukendt fejl":"Unknown error","Forge returnerede ikke en understøttet wiki (maks. 9,5 MB).":"Forge did not return a supported wiki (maximum 9.5 MB).","Fra Forge: ":"From Forge: ","Vælg mappen på Drev. Den valgte wiki oprettes og åbnes automatisk.":"Choose a Drive folder. The selected wiki will be created and opened automatically.","Vælg en HTML-fil. Intet er skrevet.":"Choose an HTML file. Nothing has been written.","Gemmer filen …":"Saving the file …","Vælg en mappe":"Choose a folder","Google-konto: ":"Google account: ","HTML-filen er større end 9,5 MB.":"The HTML file exceeds 9.5 MB.","Fra disk: ":"From your device: ","Vælg en mappe på Drev. Den lokale original bevares.":"Choose a Drive folder. Your local original is preserved.","Vælg en mappe på Drev.":"Choose a Drive folder.","Valgt mappe":"Selected folder","Klar til at oprette en ny HTML-fil i den valgte mappe. Filer i delte mapper får mappens deling.":"Ready to create a new HTML file in the selected folder. Files in shared folders inherit the folder's sharing.","Åbn-dokument ↗":"Open document ↗","Genvej: prøv igen":"Shortcut: try again","Et dokument på Drev med et pænt link til denne fil":"A Drive document with a readable link to this file","Drev kunne ikke bekræfte Åbn-dokumentet.":"Drive could not confirm the Open document.","Afventer bekræftelse fra Drev. Genoptag for at kontrollere samme oprettelse.":"Awaiting confirmation from Drive. Resume to check the same creation.","Oprettelsen er ikke bekræftet: ":"Creation is not confirmed: ",". Genoptag for at kontrollere samme fil.":". Resume to check the same file.","Kontrollerer oprettelsen …":"Checking creation …","Vælg den oprindelige HTML-fil igen for at fortsætte samme oprettelse.":"Select the original HTML file again to resume the same creation.","Opretter en ny HTML-fil på Drev …":"Creating a new HTML file on Drive …","En tidligere valgt wiki":"A previously selected wiki","Tidligere valgt mappe":"Previously selected folder","En tidligere oprettelse afventer bekræftelse. Genoptag for at kontrollere samme fil, eller start forfra. En eventuelt oprettet fil på Drev bevares.":"A previous creation is awaiting confirmation. Resume to check the same file, or start over. Any file already created on Drive is preserved.","Dine nye filer fra disk og Forge vises her.":"Your new files from your device and Forge will appear here.","De filer, du åbner med denne konto, vises her.":"Files opened with this account will appear here.","Oprettet med TiddlyDock":"Created with TiddlyDock","Senest åbnet med TiddlyDock":"Recently opened with TiddlyDock","Oversigten kunne ikke hentes. Du kan stadig vælge en fil.":"Could not load your files. You can still select a file.","Forløbet: ":"Elapsed: "," sek.":" s","Ca. ":"About "," sek. tilbage":" s remaining"," (første skøn)":" (initial estimate)","Tager længere end skønnet – arbejder stadig …":"Taking longer than estimated — still working …","Indlæsningen blev ikke fuldført":"Loading did not complete","Åbner den valgte fil på Google Drev …":"Opening the selected file on Google Drive …","Henter HTML-filen fra Google Drev …":"Loading the HTML file from Google Drive …","Google Drev kunne ikke indlæse HTML-filen.":"Google Drive could not load the HTML file.","Viser HTML …":"Displaying HTML …","Starter TiddlyWiki …":"Starting TiddlyWiki …","Pakker TiddlyWiki ud …":"Unpacking TiddlyWiki …","Drev returnerede ikke en komplet TiddlyWiki.":"Drive did not return a complete TiddlyWiki.","Kunne ikke åbne HTML-filen: ":"Could not open the HTML file: ","Google Drev svarede ikke: ":"Google Drive did not respond: ","Ukendt transportformat.":"Unknown transfer format.","Klar til at vælge filen.":"Ready to choose a file.","Klargør Googles filvælger …":"Preparing Google's file picker …","Kunne ikke indlæse Google Picker.":"Could not load Google Picker.","Kunne ikke hente Googles filvælger. Genindlæs siden.":"Could not load Google's file picker. Reload the page.","Manglende opsætning: ":"Missing configuration: ","Vælg én HTML-fil.":"Select one HTML file.","Filen er valgt. Henter HTML …":"File selected. Loading HTML …","Filvælgeren kunne ikke åbnes: ":"Could not open the file picker: ","Indsæt et gyldigt Google Drev-link eller fil-ID.":"Paste a valid Google Drive link or file ID.","Google Apps Script blev ikke indlæst. Åbn webappens normale adresse.":"Google Apps Script did not load. Open the normal web app address.","Ugyldig oprettelse.":"Invalid creation request.","Drev har ikke bekræftet den oprettede wiki. Intet eksisterende indhold er overskrevet.":"Drive has not confirmed the created wiki. No existing content has been overwritten.","Drev har ikke bekræftet wikiens indhold. Genoptag oprettelsen.":"Drive has not confirmed the wiki content. Resume creation.","Drev kunne ikke bekræfte oprettelsen. Prøv igen (HTTP ":"Drive could not confirm creation. Try again (HTTP ","Wikien er for stor til oprettelse (maks. 9,5 MB).":"The wiki exceeds the creation limit (9.5 MB).","Drev er optaget. Prøv igen.":"Drive is busy. Try again.","Denne oprettelse har andre valg. Genoptag den oprindelige oprettelse.":"This creation has different choices. Resume the original creation.","Drev kunne ikke kontrollere oprettelsen (HTTP ":"Drive could not check creation (HTTP ","Du kan ikke oprette filer i den valgte mappe. Vælg en mappe med skriveadgang.":"You cannot create files in this folder. Choose a folder with write access.","Drev kunne ikke reservere en ny fil.":"Drive could not reserve a new file.","Drev har ikke bekræftet oprettelsen. Genoptag for at kontrollere samme fil (HTTP ":"Drive has not confirmed creation. Resume to check the same file (HTTP ","Vælg en Edition på Forge.":"Choose an Edition on Forge.","Ugyldigt Drive-fil-ID.":"Invalid Drive file ID.","Google Drev returnerede ugyldige filoplysninger.":"Google Drive returned invalid file metadata.","Google Drev bekræftede ikke den valgte HTML-fil.":"Google Drive did not confirm the selected HTML file.","Google Drev returnerede en tom HTML-fil.":"Google Drive returned an empty HTML file.","Ugyldigt wiki-dataformat.":"Invalid wiki data format.","Dette ligner ikke en komplet TiddlyWiki. Intet er skrevet.":"This does not look like a complete TiddlyWiki. Nothing has been written.","Ugyldig eller manglende åbningsversion. Genindlæs siden.":"Invalid or missing opening version. Reload the page.","Wikien er for stor til gemning (maks. 9,5 MB).":"The wiki exceeds the save limit (9.5 MB).","Google Drev er optaget. Prøv igen senere.":"Google Drive is busy. Try again later.","Du har ikke skriveadgang til den valgte fil. Hent din egen kopi med Gem-knappen.":"You do not have write access to this file. Download your own copy with Save.","Der ligger en nyere wiki på Drev. Intet er overskrevet. Hent din egen kopi med Gem-knappen.":"There is a newer wiki on Drive. Nothing has been overwritten. Download your own copy with Save.","Google Drev har ikke bekræftet det gemte indhold. Behold siden åben og hent en lokal kopi.":"Google Drive has not confirmed the saved content. Keep this page open and download a local copy.","Log ind med den Google-konto, der skal åbne wikien.":"Sign in with the Google account that should open the wiki.","Forbindelsen er optaget. Prøv igen.":"The connection is busy. Try again.","Ugyldig wiki-session. Genindlæs siden.":"Invalid wiki session. Reload the page.","Wiki-sessionen kunne ikke bekræftes. Genindlæs siden.":"The wiki session could not be verified. Reload the page.","Wiki-sessionen er udløbet eller tilhører en anden konto. Hent en lokal kopi, og genindlæs siden.":"The wiki session has expired or belongs to another account. Download a local copy and reload the page.","Mangler wiki-session.":"Missing wiki session.","Google-filvælgeren mangler opsætning. Du kan åbne en fil via dens link, hvis TiddlyDock allerede har adgang.":"Google Picker is not configured. You can open a file by its link if TiddlyDock already has access.","Wikien mangler et afsluttet head-element.":"The wiki is missing a closing head element.","HTML-filen er ikke gyldig UTF-8. Hent og konvertér en kopi før redigering.":"The HTML file is not valid UTF-8. Download and convert a copy before editing.","HTML-filen er større end TiddlyDocks nuværende grænse på 9,5 MB.":"The HTML file exceeds TiddlyDock's current 9.5 MB limit.","Drev har ikke bekræftet Åbn-dokumentet.":"Drive has not confirmed the Open document.","Drev kunne ikke kontrollere Åbn-dokumentet. Prøv igen.":"Drive could not check the Open document. Try again.","Drev kunne ikke afslutte kontrollen af Åbn-dokumentet.":"Drive could not finish checking the Open document.","Drev er optaget. Prøv genvejen igen.":"Drive is busy. Try the shortcut again.","Drev kunne ikke kontrollere Åbn-dokumentet.":"Drive could not check the Open document.","Åbn-dokumentet afventer bekræftelse fra Drev. Prøv genvejen igen.":"The Open document is awaiting confirmation from Drive. Try the shortcut again.","Drev kunne ikke oprette Åbn-dokumentet. Prøv genvejen igen.":"Drive could not create the Open document. Try the shortcut again."};
+  function t(text) {
+    var language=window.__TIDDLYDOCK_LANGUAGE__;
+    if(window.$tw&&$tw.wiki&&$tw.wiki.getTiddlerText)language=/^\$:\/languages\/da(?:-|$)/i.test($tw.wiki.getTiddlerText('$:/language')||'')?'da':'en';
+    if(language==='da')return text;
+    if(english[text])return english[text];
+    var key=Object.keys(english).find(function(key){return text.indexOf(key)===0;});
+    return key?english[key]+text.slice(key.length):text;
+  }
+  // Translate only the initial app shell, before any user HTML or filenames are loaded.
+  if(document.documentElement)document.documentElement.lang=window.__TIDDLYDOCK_LANGUAGE__;
+  if(document.createTreeWalker){
+    var walker=document.createTreeWalker(document.body,4),node;
+    while((node=walker.nextNode()))if(!/^(SCRIPT|STYLE)$/.test(node.parentNode.nodeName)){
+      var raw=node.nodeValue,trimmed=raw.trim();
+      if(english[trimmed])node.nodeValue=raw.replace(trimmed,t(trimmed));
+    }
+    document.querySelectorAll('[aria-label],[placeholder],[title]').forEach(function(el){
+      ['aria-label','placeholder','title'].forEach(function(attr){var value=el.getAttribute(attr);if(value&&english[value])el.setAttribute(attr,t(value));});
+    });
+  }
+
   var loadPanel = document.getElementById('loadPanel');
   var pickerPanel = document.getElementById('pickerPanel');
   var phase = document.getElementById('phase');
@@ -29,7 +55,7 @@ window.__TIDDLYDOCK_BOOTSTRAP__ = <?!= bootstrapJson ?>;
   var pickerStatus = document.getElementById('pickerStatus');
   var selectedFileId=String((window.__TIDDLYDOCK_BOOTSTRAP__ || {}).fileId || '');
   var account=String((window.__TIDDLYDOCK_BOOTSTRAP__ || {}).account || '');
-  document.getElementById('account').textContent=account||'Vælg en Google-konto';
+  document.getElementById('account').textContent=account||t("Vælg en Google-konto");
   document.getElementById('accountSwitch').href=(window.__TIDDLYDOCK_BOOTSTRAP__||{}).accountSwitchUrl||'https://accounts.google.com/AccountChooser';
   var config = null, pickerReady = false, pickerLoading = false, picker = null;
   var startAt = 0, etaTimer = null, attempt = 0, fromPicker = false, loadGeneration=0, downloadUrl='';
@@ -50,11 +76,11 @@ window.__TIDDLYDOCK_BOOTSTRAP__ = <?!= bootstrapJson ?>;
   }
   function startForge() {
     forgeActive=true;sourceHtml='';folderId='';creationComplete=false;
-    document.getElementById('createSource').textContent='Forbereder den valgte wiki fra Forge';
-    document.getElementById('createType').textContent='TiddlyWiki · automatisk gemning på Drev';
-    createStatus.textContent='Bygger den valgte wiki fra Forge …';showCreate();
+    document.getElementById('createSource').textContent=t("Forbereder den valgte wiki fra Forge");
+    document.getElementById('createType').textContent=t("TiddlyWiki · automatisk gemning på Drev");
+    createStatus.textContent=t("Bygger den valgte wiki fra Forge …");showCreate();
     forgeNonce=uuid();forgeFrame=document.createElement('iframe');forgeFrame.hidden=true;
-    forgeFrame.setAttribute('title','Klargøring af den valgte Forge-wiki');
+    forgeFrame.setAttribute('title',t("Klargøring af den valgte Forge-wiki"));
     forgeFrame.setAttribute('referrerpolicy','no-referrer');
     forgeFrame.src=forgeOrigin+'/assembler/drive-bridge.html#'+encodeURIComponent(forgeNonce);
     document.body.appendChild(forgeFrame);
@@ -65,20 +91,20 @@ window.__TIDDLYDOCK_BOOTSTRAP__ = <?!= bootstrapJson ?>;
     if(data.type==='forge-drive-ready'){
       forgeFrame.contentWindow.postMessage({type:'forge-drive-build',nonce:forgeNonce,config:forgeConfig},forgeOrigin);return;
     }
-    if(data.type==='forge-drive-error'){createStatus.textContent='Kunne ikke bygge den valgte wiki: '+String(data.message||'Ukendt fejl');return;}
+    if(data.type==='forge-drive-error'){createStatus.textContent=t("Kunne ikke bygge den valgte wiki: ")+String(data.message||t("Ukendt fejl"));return;}
     if(data.type!=='forge-drive-html'||sourceHtml)return;
     try {
-      if(dockHtmlKind_(data.html)!=='tiddlywiki'||new Blob([data.html]).size>9500000)throw Error('Forge returnerede ikke en understøttet wiki (maks. 9,5 MB).');
+      if(dockHtmlKind_(data.html)!=='tiddlywiki'||new Blob([data.html]).size>9500000)throw Error(t("Forge returnerede ikke en understøttet wiki (maks. 9,5 MB)."));
       sourceHtml=data.html;nameInput.value=String(data.name||forgeConfig.editionId).slice(0,100);
-      document.getElementById('createSource').textContent='Fra Forge: '+nameInput.value;
-      createStatus.textContent='Vælg mappen på Drev. Den valgte wiki oprettes og åbnes automatisk.';
+      document.getElementById('createSource').textContent=t("Fra Forge: ")+nameInput.value;
+      createStatus.textContent=t("Vælg mappen på Drev. Den valgte wiki oprettes og åbnes automatisk.");
       updateCreate();maybeForgeFolder();
-    }catch(error){createStatus.textContent=String(error.message||error);}
+    }catch(error){createStatus.textContent=t(String(error.message||error));}
   });
 
   function dockHtmlKind_(html) {
   if(typeof html!=='string'||!/<(?:!doctype\s+html\b|html\b|head\b|body\b)/i.test(html)) {
-    throw new Error('Vælg en HTML-fil. Intet er skrevet.');
+    throw new Error(t("Vælg en HTML-fil. Intet er skrevet."));
   }
   const tags=html.match(/<!--[\s\S]*?-->|<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>|<[^>]+>/gi)||[];
   for(const tag of tags) {
@@ -99,29 +125,29 @@ window.__TIDDLYDOCK_BOOTSTRAP__ = <?!= bootstrapJson ?>;
     createButton.hidden=forgeActive&&(creationBusy||!creationTicket);
     document.getElementById('cancelCreate').disabled=false;
     createButton.disabled=creationBusy||(!creationTicket&&(!sourceHtml||!folderId));
-    createButton.textContent=creationBusy?'Gemmer filen …':creationTicket?'Prøv igen':'Gem og åbn';
+    createButton.textContent=creationBusy?t("Gemmer filen …"):creationTicket?t("Prøv igen"):t("Gem og åbn");
     resumeInput.hidden=!!sourceHtml||!creationTicket;
     document.getElementById('resumeLabel').hidden=resumeInput.hidden;
   }
   function showCreate() {
     stopTimer();document.getElementById('appHeader').hidden=false;document.getElementById('htmlViewer').hidden=true;pickerPanel.hidden=true;loadPanel.hidden=true;createPanel.hidden=false;
-    document.getElementById('createTitle').textContent=forgeActive?'Vælg en mappe':'Gem og åbn';
-    document.getElementById('createAccount').textContent=account?'Google-konto: '+account:'';
+    document.getElementById('createTitle').textContent=forgeActive?t("Vælg en mappe"):t("Gem og åbn");
+    document.getElementById('createAccount').textContent=account?t("Google-konto: ")+account:'';
     updateCreate();
   }
   async function localFile(file,resume) {
     if(!file)return;
     try {
-      if(file.size>9500000)throw Error('HTML-filen er større end 9,5 MB.');
+      if(file.size>9500000)throw Error(t("HTML-filen er større end 9,5 MB."));
       var html=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer());
       var kind=dockHtmlKind_(html);
       sourceHtml=html;
-      document.getElementById('createType').textContent=kind==='tiddlywiki'?'TiddlyWiki · automatisk gemning på Drev':'HTML · visning uden automatisk gemning';
-      if(!resume){creationComplete=false;clearTicket();folderId='';nameInput.value=file.name.replace(/\.html?$/i,'');document.getElementById('folderName').textContent='Ingen mappe valgt';}
-      document.getElementById('createSource').textContent='Fra disk: '+file.name+' · '+(file.size/1000000).toFixed(2)+' MB';
-      createStatus.textContent='Vælg en mappe på Drev. Den lokale original bevares.';
+      document.getElementById('createType').textContent=kind==='tiddlywiki'?t("TiddlyWiki · automatisk gemning på Drev"):t("HTML · visning uden automatisk gemning");
+      if(!resume){creationComplete=false;clearTicket();folderId='';nameInput.value=file.name.replace(/\.html?$/i,'');document.getElementById('folderName').textContent=t("Ingen mappe valgt");}
+      document.getElementById('createSource').textContent=t("Fra disk: ")+file.name+' · '+(file.size/1000000).toFixed(2)+' MB';
+      createStatus.textContent=t("Vælg en mappe på Drev. Den lokale original bevares.");
       showCreate();
-    } catch(error) {sourceHtml='';(createPanel.hidden?pickerStatus:createStatus).textContent=String(error.message||error);updateCreate();}
+    } catch(error) {sourceHtml='';(createPanel.hidden?pickerStatus:createStatus).textContent=t(String(error.message||error));updateCreate();}
   }
   document.getElementById('localWiki').addEventListener('change',function(){return localFile(this.files[0],false);});
   resumeInput.addEventListener('change',function(){return localFile(this.files[0],true);});
@@ -134,14 +160,15 @@ window.__TIDDLYDOCK_BOOTSTRAP__ = <?!= bootstrapJson ?>;
     view.setIncludeFolders(true).setSelectFolderEnabled(true);
     new google.picker.PickerBuilder().addView(view).setOAuthToken(config.oauthToken)
       .setDeveloperKey(config.apiKey).setAppId(config.projectNumber)
+      .setLocale(window.__TIDDLYDOCK_LANGUAGE__)
       .setOrigin((google.script.host&&google.script.host.origin)||window.location.origin)
       .setCallback(function(data){
         if(data.action!==google.picker.Action.PICKED)return;
         var docs=data[google.picker.Response.DOCUMENTS]||data.docs||[],doc=docs[0];
         var id=doc&&String(doc[google.picker.Document.ID]||doc.id||'');
-        if(!/^[A-Za-z0-9_-]{10,200}$/.test(id||'')){createStatus.textContent='Vælg en mappe på Drev.';return;}
-        folderId=id;document.getElementById('folderName').textContent=String(doc.name||'Valgt mappe');
-        createStatus.textContent='Klar til at oprette en ny HTML-fil i den valgte mappe. Filer i delte mapper får mappens deling.';updateCreate();
+        if(!/^[A-Za-z0-9_-]{10,200}$/.test(id||'')){createStatus.textContent=t("Vælg en mappe på Drev.");return;}
+        folderId=id;document.getElementById('folderName').textContent=String(doc.name||t("Valgt mappe"));
+        createStatus.textContent=t("Klar til at oprette en ny HTML-fil i den valgte mappe. Filer i delte mapper får mappens deling.");updateCreate();
         if(forgeActive&&sourceHtml&&!creationTicket)createButton.click();
       }).build().setVisible(true);
   });
@@ -172,9 +199,9 @@ window.__TIDDLYDOCK_BOOTSTRAP__ = <?!= bootstrapJson ?>;
   function companionUi(value) {
     window.__TIDDLYDOCK_COMPANION__=value;
     var link=document.getElementById('dockCompanionLink');if(!link)return;
-    link.textContent=value&&value.ok?'Åbn-dokument ↗':value&&value.error?'Genvej: prøv igen':'Opretter genvej …';
+    link.textContent=value&&value.ok?t("Åbn-dokument ↗"):value&&value.error?t("Genvej: prøv igen"):t("Opretter genvej …");
     link.href=value&&value.ok?value.url:'#';link.target=value&&value.ok?'_blank':'_self';link.rel='noopener noreferrer';
-    link.title=value&&value.error||'Et dokument på Drev med et pænt link til denne fil';
+    link.title=value&&value.error||t("Et dokument på Drev med et pænt link til denne fil");
     link.onclick=function(event){if(!value||!value.ok){event.preventDefault();if(value&&value.error)window.__TIDDLYDOCK_COMPANION_REFRESH__();}};
   }
   window.__TIDDLYDOCK_UPDATE_COMPANION__=companionUi;
@@ -183,8 +210,8 @@ window.__TIDDLYDOCK_BOOTSTRAP__ = <?!= bootstrapJson ?>;
     window.__TIDDLYDOCK_COMPANION_REFRESH__=function(){prepareCompanion(fileId);};
     google.script.run.withSuccessHandler(function(result){
       if(selectedFileId!==fileId)return;
-      companionUi(result&&result.ok?result:{error:String(result&&result.message||'Drev kunne ikke bekræfte Åbn-dokumentet.')});
-    }).withFailureHandler(function(error){if(selectedFileId===fileId)companionUi({error:String(error&&error.message||error)});}).dockEnsureCompanion({fileId:fileId});
+      companionUi(result&&result.ok?result:{error:String(result&&result.message||t("Drev kunne ikke bekræfte Åbn-dokumentet."))});
+    }).withFailureHandler(function(error){if(selectedFileId===fileId)companionUi({error:t(String(error&&error.message||error))});}).dockEnsureCompanion({fileId:fileId});
   }
   async function packCreate(html) {
     if(!window.CompressionStream)return {encoding:'plain',data:html};
@@ -195,31 +222,31 @@ window.__TIDDLYDOCK_BOOTSTRAP__ = <?!= bootstrapJson ?>;
   function created(result,generation) {
     if(generation!==creationGeneration||creationComplete)return;
     creationBusy=false;
-    if(!result||!result.ok||!/^[A-Za-z0-9_-]{10,200}$/.test(result.fileId||'')){createStatus.textContent='Afventer bekræftelse fra Drev. Genoptag for at kontrollere samme oprettelse.';updateCreate();return;}
+    if(!result||!result.ok||!/^[A-Za-z0-9_-]{10,200}$/.test(result.fileId||'')){createStatus.textContent=t("Afventer bekræftelse fra Drev. Genoptag for at kontrollere samme oprettelse.");updateCreate();return;}
     creationComplete=true;selectedFileId=result.fileId;
     if(google.script.history&&google.script.history.replace){var params={fileId:selectedFileId};if(account)params.authuser=account;google.script.history.replace({},params,'');}
     clearTicket();sourceHtml='';fromPicker=true;loadWiki();
   }
   function createFailure(error,generation) {
     if(generation!==creationGeneration)return;
-    creationBusy=true;createStatus.textContent='Oprettelsen er ikke bekræftet: '+String(error&&error.message||error)+'. Genoptag for at kontrollere samme fil.';updateCreate();
+    creationBusy=true;createStatus.textContent=t("Oprettelsen er ikke bekræftet: ")+t(String(error&&error.message||error))+t(". Genoptag for at kontrollere samme fil.");updateCreate();
     // A rejected folder/invalid input has no reserved ID and is safe to correct.
     google.script.run.withSuccessHandler(function(result){
       if(generation!==creationGeneration)return;
       if(result&&result.ok){created(result,generation);return;}
-      creationBusy=false;if(result&&result.state==='not-started'){clearTicket();createStatus.textContent=String(error&&error.message||error);}updateCreate();
+      creationBusy=false;if(result&&result.state==='not-started'){clearTicket();createStatus.textContent=t(String(error&&error.message||error));}updateCreate();
     }).withFailureHandler(function(){if(generation!==creationGeneration)return;creationBusy=false;updateCreate();}).dockCreateStatus({requestId:creationTicket.requestId});
   }
   createButton.addEventListener('click',async function(){
     if(creationBusy)return;
     var generation=creationGeneration;
-    creationBusy=true;updateCreate();createStatus.textContent='Kontrollerer oprettelsen …';
+    creationBusy=true;updateCreate();createStatus.textContent=t("Kontrollerer oprettelsen …");
     if(creationTicket&&!sourceHtml){
       google.script.run.withSuccessHandler(function(result){
         if(generation!==creationGeneration)return;
       if(result&&result.ok){created(result,generation);return;}
-        creationBusy=false;createStatus.textContent='Vælg den oprindelige HTML-fil igen for at fortsætte samme oprettelse.';updateCreate();
-      }).withFailureHandler(function(error){if(generation!==creationGeneration)return;creationBusy=false;createStatus.textContent=String(error&&error.message||error);updateCreate();}).dockCreateStatus({requestId:creationTicket.requestId});
+        creationBusy=false;createStatus.textContent=t("Vælg den oprindelige HTML-fil igen for at fortsætte samme oprettelse.");updateCreate();
+      }).withFailureHandler(function(error){if(generation!==creationGeneration)return;creationBusy=false;createStatus.textContent=t(String(error&&error.message||error));updateCreate();}).dockCreateStatus({requestId:creationTicket.requestId});
       return;
     }
     if(!sourceHtml||!folderId){creationBusy=false;updateCreate();return;}
@@ -227,18 +254,18 @@ window.__TIDDLYDOCK_BOOTSTRAP__ = <?!= bootstrapJson ?>;
       var payload=await packCreate(sourceHtml);if(generation!==creationGeneration)return;
       if(!creationTicket)creationTicket={requestId:uuid(),folderId:folderId,name:nameInput.value,source:document.getElementById('createSource').textContent};
       saveTicket();payload.requestId=creationTicket.requestId;payload.folderId=creationTicket.folderId;payload.name=creationTicket.name;
-      updateCreate();createStatus.textContent='Opretter en ny HTML-fil på Drev …';
+      updateCreate();createStatus.textContent=t("Opretter en ny HTML-fil på Drev …");
       google.script.run.withSuccessHandler(function(result){created(result,generation);}).withFailureHandler(function(error){createFailure(error,generation);}).dockCreateWiki(payload);
-    } catch(error) {if(generation!==creationGeneration)return;creationBusy=false;createStatus.textContent=String(error.message||error);updateCreate();}
+    } catch(error) {if(generation!==creationGeneration)return;creationBusy=false;createStatus.textContent=t(String(error.message||error));updateCreate();}
   });
   if(window.addEventListener)window.addEventListener('beforeunload',function(event){if(creationBusy||creationTicket){event.preventDefault();event.returnValue='';}});
   function restoreCreate() {
     try {var saved=JSON.parse(sessionStorage.getItem(createStorageKey)||'null');
       if(saved&&/^[a-f0-9-]{36}$/i.test(saved.requestId)&&/^[A-Za-z0-9_-]{10,200}$/.test(saved.folderId)){
         creationTicket=saved;folderId=saved.folderId;nameInput.value=saved.name||'';
-        document.getElementById('createSource').textContent=saved.source||'En tidligere valgt wiki';
-        document.getElementById('folderName').textContent='Tidligere valgt mappe';
-        createStatus.textContent='En tidligere oprettelse afventer bekræftelse. Genoptag for at kontrollere samme fil, eller start forfra. En eventuelt oprettet fil på Drev bevares.';showCreate();return true;
+        document.getElementById('createSource').textContent=saved.source||t("En tidligere valgt wiki");
+        document.getElementById('folderName').textContent=t("Tidligere valgt mappe");
+        createStatus.textContent=t("En tidligere oprettelse afventer bekræftelse. Genoptag for at kontrollere samme fil, eller start forfra. En eventuelt oprettet fil på Drev bevares.");showCreate();return true;
       }
     } catch(_){}
     return false;
@@ -248,14 +275,14 @@ window.__TIDDLYDOCK_BOOTSTRAP__ = <?!= bootstrapJson ?>;
   function renderRecent() {
     var list=document.getElementById('recentList'),status=document.getElementById('recentStatus');list.innerHTML='';
     var items=recentItems.filter(function(item){return !recentCreatedOnly||item.created;});
-    status.textContent=items.length?'':recentCreatedOnly?'Dine nye filer fra disk og Forge vises her.':'De filer, du åbner med denne konto, vises her.';
+    status.textContent=items.length?'':recentCreatedOnly?t("Dine nye filer fra disk og Forge vises her."):t("De filer, du åbner med denne konto, vises her.");
     list.hidden=!items.length;
     items.forEach(function(item){
       var row=document.createElement('a');row.className='file-row';row.href=item.url;row.target='_top';
       var kind=document.createElement('span');kind.className='file-kind';kind.textContent=item.kind==='tiddlywiki'?'WIKI':'HTML';
       var detail=document.createElement('span');detail.className='file-details';
       var name=document.createElement('span');name.className='file-name';name.textContent=item.name;
-      var meta=document.createElement('span');meta.className='file-meta';meta.textContent=item.created?'Oprettet med TiddlyDock':'Senest åbnet med TiddlyDock';
+      var meta=document.createElement('span');meta.className='file-meta';meta.textContent=item.created?t("Oprettet med TiddlyDock"):t("Senest åbnet med TiddlyDock");
       var arrow=document.createElement('span');arrow.textContent='↗';arrow.setAttribute('aria-hidden','true');
       detail.appendChild(name);detail.appendChild(meta);row.appendChild(kind);row.appendChild(detail);row.appendChild(arrow);list.appendChild(row);
     });
@@ -266,7 +293,7 @@ window.__TIDDLYDOCK_BOOTSTRAP__ = <?!= bootstrapJson ?>;
     google.script.run.withSuccessHandler(function(result){
       if(!result||result.account!==account||!Array.isArray(result.items))return;
       recentItems=result.items;renderRecent();
-    }).withFailureHandler(function(){document.getElementById('recentStatus').textContent='Oversigten kunne ikke hentes. Du kan stadig vælge en fil.';}).dockRecentFiles();
+    }).withFailureHandler(function(){document.getElementById('recentStatus').textContent=t("Oversigten kunne ikke hentes. Du kan stadig vælge en fil.");}).dockRecentFiles();
   }
   document.getElementById('recentAll').addEventListener('click',function(){recentCreatedOnly=false;renderRecent();});
   document.getElementById('recentCreated').addEventListener('click',function(){recentCreatedOnly=true;renderRecent();});
@@ -290,12 +317,12 @@ window.__TIDDLYDOCK_BOOTSTRAP__ = <?!= bootstrapJson ?>;
   function tick() {
     var elapsed = Date.now() - startAt;
     var remaining = Math.ceil((estimateMs - elapsed) / 1000);
-    elapsedText.textContent = 'Forløbet: ' + Math.floor(elapsed / 1000) + ' sek.';
+    elapsedText.textContent = t("Forløbet: ") + Math.floor(elapsed / 1000) + t(" sek.");
     if (remaining > 0) {
-      eta.textContent = 'Ca. ' + remaining + ' sek. tilbage' +
-        (samples().length ? '' : ' (første skøn)');
+      eta.textContent = t("Ca. ") + remaining + t(" sek. tilbage") +
+        (samples().length ? '' : t(" (første skøn)"));
     } else {
-      eta.textContent = 'Tager længere end skønnet – arbejder stadig …';
+      eta.textContent = t("Tager længere end skønnet – arbejder stadig …");
     }
   }
   function showLoader(message, reuseTimer) {
@@ -322,13 +349,13 @@ window.__TIDDLYDOCK_BOOTSTRAP__ = <?!= bootstrapJson ?>;
     pickerPanel.hidden = true;
     phase.textContent = text;
     phase.classList.add('error');
-    eta.textContent = 'Indlæsningen blev ikke fuldført';
+    eta.textContent = t("Indlæsningen blev ikke fuldført");
     retryButton.hidden = false;
   }
   function loadWiki() {
     var generation=++loadGeneration;
-    showLoader(fromPicker ? 'Åbner den valgte fil på Google Drev …' :
-      'Henter HTML-filen fra Google Drev …', attempt > 0 && !fromPicker);
+    showLoader(fromPicker ? t("Åbner den valgte fil på Google Drev …") :
+      t("Henter HTML-filen fra Google Drev …"), attempt > 0 && !fromPicker);
     var plain = !window.DecompressionStream;
     var loadTimings={startedAt:Date.now()};
     var runner = google.script.run.withSuccessHandler(function (result) {
@@ -337,7 +364,7 @@ window.__TIDDLYDOCK_BOOTSTRAP__ = <?!= bootstrapJson ?>;
         if (result && result.needsPicker) {
           stopTimer();
           showPicker();
-        } else showError('Google Drev kunne ikke indlæse HTML-filen.');
+        } else showError(t("Google Drev kunne ikke indlæse HTML-filen."));
         return;
       }
       if (google.script.history && google.script.history.replace) {
@@ -348,17 +375,17 @@ window.__TIDDLYDOCK_BOOTSTRAP__ = <?!= bootstrapJson ?>;
       loadTimings.rpcMs=Date.now()-loadTimings.startedAt;
       loadTimings.server=result.timings || null;
       var decodeStarted=Date.now();
-      phase.textContent = result.kind==='html'?'Viser HTML …':(plain?'Starter TiddlyWiki …':'Pakker TiddlyWiki ud …');
+      phase.textContent = result.kind==='html'?t("Viser HTML …"):(plain?t("Starter TiddlyWiki …"):t("Pakker TiddlyWiki ud …"));
       decode(result).then(function (html) {
         if(generation!==loadGeneration)return;
         if(result.kind==='html'){stopTimer();showHtml(html,result.name||'fil.html',false);return;}
         if (typeof html !== 'string' || dockHtmlKind_(html)!=='tiddlywiki' ||
             html.indexOf('__TIDDLYDOCK_CONTEXT__') < 0) {
-          throw new Error('Drev returnerede ikke en komplet TiddlyWiki.');
+          throw new Error(t("Drev returnerede ikke en komplet TiddlyWiki."));
         }
         stopTimer();
         rememberLoad(Date.now() - startAt);
-        phase.textContent = 'Starter TiddlyWiki …';
+        phase.textContent = t("Starter TiddlyWiki …");
         // document.open/write bevarer Window og Apps Scripts google.script.run.
         // Den normale TiddlyWiki boot-kode køres i samme iframe.
         loadTimings.decodeMs=Date.now()-decodeStarted;
@@ -369,18 +396,18 @@ window.__TIDDLYDOCK_BOOTSTRAP__ = <?!= bootstrapJson ?>;
         document.close();
       }).catch(function (error) {
         if(generation!==loadGeneration)return;
-        showError('Kunne ikke åbne HTML-filen: ' + String(error && error.message || error));
+        showError(t("Kunne ikke åbne HTML-filen: ") + t(String(error && error.message || error)));
       });
     }).withFailureHandler(function (err) {
       if(generation!==loadGeneration)return;
-      showError('Google Drev svarede ikke: ' + String(err && err.message || err));
+      showError(t("Google Drev svarede ikke: ") + t(String(err && err.message || err)));
     });
     runner.dockOpenWiki({fileId:selectedFileId,plain:plain});
   }
   async function decode(result) {
     if (result.encoding === 'plain') return result.data;
     if (result.encoding !== 'gzip-base64' || typeof result.data !== 'string') {
-      throw new Error('Ukendt transportformat.');
+      throw new Error(t("Ukendt transportformat."));
     }
     var binary = atob(result.data), bytes = new Uint8Array(binary.length);
     for (var i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
@@ -390,7 +417,7 @@ window.__TIDDLYDOCK_BOOTSTRAP__ = <?!= bootstrapJson ?>;
   function setPickerStatus(message) {pickerStatus.textContent = message;if(!createPanel.hidden&&!config)createStatus.textContent=message;}
   function enablePicker() {
     pickButton.disabled = !(pickerReady && config);
-    if (!pickButton.disabled) setPickerStatus('Klar til at vælge filen.');
+    if (!pickButton.disabled) setPickerStatus(t("Klar til at vælge filen."));
     updateCreate();maybeForgeFolder();
   }
   function showPicker() {
@@ -402,17 +429,17 @@ window.__TIDDLYDOCK_BOOTSTRAP__ = <?!= bootstrapJson ?>;
     pickerPanel.hidden = false;
     if (pickerLoading) return;
     pickerLoading = true;
-    setPickerStatus('Klargør Googles filvælger …');
+    setPickerStatus(t("Klargør Googles filvælger …"));
     var script = document.createElement('script');
     script.src = 'https://apis.google.com/js/api.js';
     script.onload = function () {
-      if (!window.gapi) {setPickerStatus('Kunne ikke indlæse Google Picker.');return;}
+      if (!window.gapi) {setPickerStatus(t("Kunne ikke indlæse Google Picker."));return;}
       gapi.load('picker', {callback: function () {pickerReady = true;enablePicker();}});
     };
-    script.onerror = function () {setPickerStatus('Kunne ikke hente Googles filvælger. Genindlæs siden.');};
+    script.onerror = function () {setPickerStatus(t("Kunne ikke hente Googles filvælger. Genindlæs siden."));};
     document.head.appendChild(script);
     google.script.run.withSuccessHandler(function (c) {config = c;enablePicker();})
-      .withFailureHandler(function (err) {setPickerStatus('Manglende opsætning: ' + String(err && err.message || err));})
+      .withFailureHandler(function (err) {setPickerStatus(t("Manglende opsætning: ") + t(String(err && err.message || err)));})
       .dockPickerConfig();
   }
   function picked(data) {
@@ -420,10 +447,10 @@ window.__TIDDLYDOCK_BOOTSTRAP__ = <?!= bootstrapJson ?>;
     if (data.action !== google.picker.Action.PICKED) return;
     var docs = data[google.picker.Response.DOCUMENTS] || data.docs || [];
     var file = docs.length ? String(docs[0][google.picker.Document.ID] || docs[0].id || '') : '';
-    if (!/^[A-Za-z0-9_-]{10,200}$/.test(file)) {setPickerStatus('Vælg én HTML-fil.');return;}
+    if (!/^[A-Za-z0-9_-]{10,200}$/.test(file)) {setPickerStatus(t("Vælg én HTML-fil."));return;}
     selectedFileId=file;
     pickButton.disabled = true;
-    setPickerStatus('Filen er valgt. Henter HTML …');
+    setPickerStatus(t("Filen er valgt. Henter HTML …"));
     // Ingen ekstra klik og ingen navigation til en anden /exec-version.
     fromPicker = true;
     attempt = 0;
@@ -438,10 +465,11 @@ window.__TIDDLYDOCK_BOOTSTRAP__ = <?!= bootstrapJson ?>;
       picker = new google.picker.PickerBuilder()
         .addView(view).setOAuthToken(config.oauthToken)
         .setDeveloperKey(config.apiKey).setAppId(config.projectNumber)
-        .setOrigin((google.script.host && google.script.host.origin) || window.location.origin)
+        .setLocale(window.__TIDDLYDOCK_LANGUAGE__)
+      .setOrigin((google.script.host && google.script.host.origin) || window.location.origin)
         .setCallback(picked).build();
       picker.setVisible(true);
-    } catch (error) {setPickerStatus('Filvælgeren kunne ikke åbnes: ' + String(error.message || error));}
+    } catch (error) {setPickerStatus(t("Filvælgeren kunne ikke åbnes: ") + t(String(error.message || error)));}
   });
   document.getElementById('openLink').addEventListener('click',function () {
     var value=document.getElementById('fileLink').value.trim(), id=value;
@@ -453,12 +481,12 @@ window.__TIDDLYDOCK_BOOTSTRAP__ = <?!= bootstrapJson ?>;
         id=match?match[1]:url.searchParams.get('id');
       } catch (_) {id='';}
     }
-    if (!/^[A-Za-z0-9_-]{10,200}$/.test(id || '')) {setPickerStatus('Indsæt et gyldigt Google Drev-link eller fil-ID.');return;}
+    if (!/^[A-Za-z0-9_-]{10,200}$/.test(id || '')) {setPickerStatus(t("Indsæt et gyldigt Google Drev-link eller fil-ID."));return;}
     selectedFileId=id;fromPicker=true;loadWiki();
   });
   retryButton.addEventListener('click', function () {attempt = 0;fromPicker = false;loadWiki();});
   if (!window.google || !google.script || !google.script.run) {
-    showError('Google Apps Script blev ikke indlæst. Åbn webappens normale adresse.');
+    showError(t("Google Apps Script blev ikke indlæst. Åbn webappens normale adresse."));
   } else {
     // Browseren kan nå at tegne loaderen før det asynkrone Google-kald starter.
     if(selectedFileId)setTimeout(loadWiki,0);else {showPicker();if(!restoreCreate()&&forgeConfig)startForge();}

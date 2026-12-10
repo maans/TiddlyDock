@@ -7,7 +7,7 @@ function browser(options={}) {
  const pending=[],timers=new Map(),nodes=[],tiddlers={A:{fields:{title:'A',text:'original'}}};let counter=0,listener;
  const nativeSave=function nativeSave(){};
  const document={body:{appendChild:n=>nodes.push(n)},head:{appendChild:n=>nodes.push(n)},createElement:()=>({appendChild:n=>nodes.push(n),style:{},attributes:{},setAttribute(k,v){this.attributes[k]=v;}})};
- const wiki={each:fn=>Object.entries(tiddlers).forEach(([name,t])=>fn(t,name)),getTiddler:n=>tiddlers[n],
+ const wiki={each:fn=>Object.entries(tiddlers).forEach(([name,t])=>fn(t,name)),getTiddler:n=>tiddlers[n],getTiddlerText:()=>options.language||'$:/languages/da-DK',
   addEventListener:(event,fn)=>{listener=fn;},renderTiddler:()=> '<!doctype html><html><script class="tiddlywiki-tiddler-store">'+JSON.stringify(tiddlers)+'</script></html>'};
  const run={withSuccessHandler(fn){this.success=fn;return this;},withFailureHandler(fn){this.failure=fn;return this;},dockSaveSession(payload){pending.push({payload,success:this.success,failure:this.failure});}};
  const context=vm.createContext({document,console,Date,JSON,Promise,btoa:s=>Buffer.from(s,'binary').toString('base64'),
@@ -47,4 +47,18 @@ test('draft and navigation changes do not start autosave; read-only mode never u
 test('unconfirmed response keeps dirty content; installing twice does not add another controller',async()=>{
  const b=browser(),count=b.nodes.length;b.context.dockBrowserRuntime_();assert.equal(b.nodes.length,count);
  b.edit('A','local');await b.idle();b.pending[0].success({ok:true,baseSha:'bad'});assert.equal(b.state().pending,true);assert.equal(b.state().status,'error');
+});
+
+test('autosave messages follow native wiki language and fall back to English for other languages',()=>{
+ for(const language of ['$:/languages/en-GB','$:/languages/de-DE','$:/languages/fr-FR','']){
+  const b=browser({language:language||'$:/languages/unknown'});
+  assert.equal(b.nodes.find(n=>n.id==='tiddlydock-save-status').textContent,'No changes to save');
+  b.edit('A','changed');
+  assert.equal(b.nodes.find(n=>n.id==='tiddlydock-save-status').textContent,'Changes waiting to save');
+ }
+ const options={language:'$:/languages/da-DK'},b=browser(options);
+ assert.equal(b.nodes.find(n=>n.id==='tiddlydock-save-status').textContent,'Ingen ændringer at gemme');
+ options.language='$:/languages/de-DE';b.edit('$:/language',options.language);
+ assert.equal(b.nodes.find(n=>n.id==='tiddlydock-save-status').textContent,'Changes waiting to save');
+ assert.ok(b.nodes.some(n=>n.textContent==='Files'));
 });
