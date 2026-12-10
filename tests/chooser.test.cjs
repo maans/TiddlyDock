@@ -8,7 +8,7 @@ function chooser(options={}){
  const node=id=>nodes[id]||(nodes[id]={hidden:false,disabled:false,value:'',textContent:'',classList:{add(){},remove(){}},addEventListener(event,fn){this[event]=fn;}});
  const document={getElementById:node,createElement:()=>({}),head:{appendChild(script){script.onload();}}};
  const run={withSuccessHandler(fn){this.success=fn;return this;},withFailureHandler(){return this;},dockPickerConfig(){this.success({projectNumber:'123',apiKey:'key',oauthToken:'test-token'});},dockOpenWiki(request){opened.push(request);if(options.needsPicker)this.success({ok:false,needsPicker:true});}};
- const google={script:{run,host:{origin:'https://script.google.com'}},picker:{Action:{CANCEL:'cancel',PICKED:'picked'},Response:{DOCUMENTS:'docs'},Document:{ID:'id'},ViewId:{DOCS:'docs'},DocsView:function(){views.push(this);this.setMimeTypes=()=>this;this.setFileIds=ids=>{this.fileIds=ids;return this;};},PickerBuilder:function(){
+ const google={script:{run,host:{origin:'https://script.google.com'}},picker:{Action:{CANCEL:'cancel',PICKED:'picked'},Response:{DOCUMENTS:'docs'},Document:{ID:'id'},ViewId:{DOCS:'docs'},DocsView:function(){views.push(this);this.setMimeTypes=()=>this;this.setFileIds=ids=>{assert.equal(typeof ids,'string');this.fileIds=ids;return this;};},PickerBuilder:function(){
   for(const name of ['addView','setOAuthToken','setDeveloperKey','setAppId','setOrigin'])this[name]=()=>this;
   this.setCallback=fn=>{callbacks.push(fn);return this;};this.build=()=>({setVisible(){}});
  }}};
@@ -39,5 +39,5 @@ test('direct Drive link uses its selected ID and rejects an unrelated website',(
 test('direct-link authorization presents the exact requested file in Picker',()=>{
  const c=chooser({needsPicker:true});
  c.nodes.fileLink.value='https://drive.google.com/file/d/read-only-wiki-12345/view';c.nodes.openLink.click();
- c.nodes.pick.click();assert.deepEqual(Array.from(c.views.at(-1).fileIds),['read-only-wiki-12345']);
+ c.nodes.pick.click();assert.equal(c.views.at(-1).fileIds,'read-only-wiki-12345');
 });

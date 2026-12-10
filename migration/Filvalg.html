@@ -222,7 +222,7 @@ window.__TIDDLYDOCK_BOOTSTRAP__ = <?!= bootstrapJson ?>;
     try {
       var view = new google.picker.DocsView(google.picker.ViewId.DOCS);
       view.setMimeTypes('text/html');
-      if(selectedFileId)view.setFileIds([selectedFileId]);
+      if(selectedFileId)view.setFileIds(selectedFileId);
       picker = new google.picker.PickerBuilder()
         .addView(view).setOAuthToken(config.oauthToken)
         .setDeveloperKey(config.apiKey).setAppId(config.projectNumber)
