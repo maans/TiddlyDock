@@ -59,6 +59,8 @@ test('bootstrap uses fileId or Drive open state and safely escapes script delimi
  h.context.doGet({parameter:{fileId:'</script><script>bad()'}});assert.equal((output.match(/<script>/g)||[]).length,1);assert.match(output,/\\u003c/);
  h.context.doGet({parameter:{state:JSON.stringify({action:'open',ids:['other-wiki-12345']})}});assert.match(output,/other-wiki-12345/);
  h.context.doGet({parameter:{choose:'1',fileId}});assert.match(output,/"fileId":""/);
+ h.context.doGet({parameter:{}});assert.match(output,/"fileId":""/);
+ h.context.doGet({parameter:{fileId}});assert.match(output,new RegExp(fileId));
 });
 
 test('an inaccessible file asks for Picker rather than manufacturing a session',()=>{
