@@ -93,6 +93,7 @@ function dockOpenWiki(request) {
     if (sourceBytes>DOCK_MAX_WIKI_BYTES) throw new Error('HTML-filen er større end TiddlyDocks nuværende grænse på 9,5 MB.');
     const canEdit=!!(meta.capabilities && meta.capabilities.canEdit===true && meta.capabilities.canModifyContent===true);
     const kind=dockHtmlKind_(source);
+    try {dockRememberFile_(fileId,meta.name,kind,false);}catch(_){}
     const context=kind==='tiddlywiki'?{session:dockIssueSession_(fileId),baseSha:baseSha,
       fileId,name:String(meta.name || 'wiki.html'),canEdit,waitMs:1000,account:dockUser_(),appUrl:dockAccountUrl_()}:null;
     const html=kind==='tiddlywiki'?dockPrepareHtml_(blob,context):source;

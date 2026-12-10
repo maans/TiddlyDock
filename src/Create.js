@@ -26,6 +26,7 @@ function dockCreationReceipt_(meta,ticket) {
     if(confirmedSha!==ticket.sha)throw new Error('Drev har ikke bekræftet wikiens indhold. Genoptag oprettelsen.');
     ticket.confirmedAt=Date.now();dockCreateProperties_().setProperty('dock-create:'+ticket.requestId,JSON.stringify(ticket));
   }
+  try {dockRememberFile_(meta.id,meta.name||ticket.name,'',true);}catch(_){}
   return {ok:true,fileId:meta.id,name:String(meta.name||ticket.name),url:dockAccountUrl_()+'&fileId='+encodeURIComponent(meta.id)};
 }
 function dockCreateStatus(request) {

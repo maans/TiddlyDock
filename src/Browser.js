@@ -18,11 +18,14 @@ function dockBrowserRuntime_() {
   }
   function start() {
     var baseSha=context.baseSha;
-    var link=document.createElement('a');link.textContent='Åbn anden wiki';
+    var toolbar=document.createElement('div');
+    toolbar.style.cssText='position:fixed;top:8px;right:8px;z-index:2147483640;display:flex;gap:12px;padding:8px 12px;border:1px solid #d5e0dc;border-radius:12px;background:#fffffff2;box-shadow:0 3px 16px #163c3312;font:12px system-ui';
+    var link=document.createElement('a');link.textContent='Filer';link.title='Åbn en anden fil';
     link.href=context.appUrl+(context.appUrl.indexOf('?')<0?'?':'&')+'choose=1';link.target='_top';
-    if(context.account)link.title='Google-konto: '+context.account;
-    link.style.cssText='position:fixed;top:3px;right:4px;z-index:2147483640;font:12px system-ui;background:white;color:#184450;border:1px solid #ccd;padding:5px 8px;border-radius:5px';
-    document.body.appendChild(link);
+    link.style.cssText='color:#184450;text-decoration:none';toolbar.appendChild(link);
+    var entry=document.createElement('a');entry.id='dockCompanionLink';entry.textContent='Opretter genvej …';entry.style.cssText=link.style.cssText;
+    toolbar.appendChild(entry);document.body.appendChild(toolbar);
+    if(window.__TIDDLYDOCK_UPDATE_COMPANION__)window.__TIDDLYDOCK_UPDATE_COMPANION__(window.__TIDDLYDOCK_COMPANION__);
     var wiki = $tw.wiki;
     // Do NOT touch TiddlyWiki's manual Save button (method="save" -> disk).
     // Prevent its *own* autosave from triggering a download after every edit.

@@ -6,9 +6,9 @@ const path=require('node:path');
 function chooser(options={}){
  const nodes={},opened=[],callbacks=[],views=[],created=[],creationHandlers=[],statusCalls=[],history=[],storage=options.storage||new Map();
  let openHandler;const events={},frames=[];
- const node=id=>nodes[id]||(nodes[id]={hidden:false,disabled:false,value:'',textContent:'',classList:{add(){},remove(){}},addEventListener(event,fn){this[event]=fn;}});
+ const node=id=>nodes[id]||(nodes[id]={hidden:false,disabled:false,value:'',textContent:'',classList:{add(){},remove(){}},setAttribute(){},appendChild(){},addEventListener(event,fn){this[event]=fn;}});
  const document={getElementById:node,createElement:()=>({setAttribute(){},remove(){},contentWindow:{postMessage(){}}}),body:{appendChild:frame=>frames.push(frame)},head:{appendChild(script){script.onload();}}};
- const run={withSuccessHandler(fn){this.success=fn;return this;},withFailureHandler(){return this;},dockPickerConfig(){this.success({projectNumber:'123',apiKey:'key',oauthToken:'test-token'});},dockOpenWiki(request){openHandler=this.success;opened.push(request);if(options.needsPicker)this.success({ok:false,needsPicker:true});},dockCreateWiki(request){created.push(request);creationHandlers.push(this.success);},dockCreateStatus(request){statusCalls.push(request);this.success(options.creationStatus||{ok:false,state:'pending'});}};
+ const run={withSuccessHandler(fn){this.success=fn;return this;},withFailureHandler(){return this;},dockRecentFiles(){this.success({account:'',items:[]});},dockEnsureCompanion(){},dockPickerConfig(){this.success({projectNumber:'123',apiKey:'key',oauthToken:'test-token'});},dockOpenWiki(request){openHandler=this.success;opened.push(request);if(options.needsPicker)this.success({ok:false,needsPicker:true});},dockCreateWiki(request){created.push(request);creationHandlers.push(this.success);},dockCreateStatus(request){statusCalls.push(request);this.success(options.creationStatus||{ok:false,state:'pending'});}};
  const google={script:{run,history:{replace:(_,params)=>history.push(params)},host:{origin:'https://script.google.com'}},picker:{Action:{CANCEL:'cancel',PICKED:'picked'},Response:{DOCUMENTS:'docs'},Document:{ID:'id'},ViewId:{DOCS:'docs',FOLDERS:'folders'},DocsView:function(id){this.id=id;views.push(this);this.setIncludeFolders=()=>this;this.setSelectFolderEnabled=()=>this;this.setMimeTypes=()=>this;this.setFileIds=ids=>{assert.equal(typeof ids,'string');this.fileIds=ids;return this;};},PickerBuilder:function(){
   for(const name of ['addView','setOAuthToken','setDeveloperKey','setAppId','setOrigin'])this[name]=()=>this;
   this.setCallback=fn=>{callbacks.push(fn);return this;};this.build=()=>({setVisible(){}});
@@ -81,11 +81,10 @@ test('invalid, oversized or lossy UTF-8 files cannot begin an upload',async()=>{
  }
 });
 
-test('ordinary local HTML is previewed in an isolated frame before any optional Drive copy',async()=>{
+test('ordinary local HTML requires a persistent Drive copy for its companion link',async()=>{
  const c=chooser(),html='<html><body><h1>Hej ÆØÅ 🎵</h1><script>document.body.dataset.ready="yes"</script></body></html>';
- await selectDisk(c,diskFile(html));assert.equal(c.nodes.htmlViewer.hidden,false);assert.equal(c.nodes.htmlFrame.src,'blob:test');
- assert.equal(c.nodes.viewerCopy.hidden,false);assert.equal(c.created.length,0);assert.equal(c.opened.length,0);
- c.nodes.viewerCopy.click();selectFolder(c);await c.nodes.createWiki.click();assert.equal(c.created[0].data,html);
+ await selectDisk(c,diskFile(html));assert.equal(c.nodes.createPanel.hidden,false);assert.equal(c.nodes.createType.textContent,'HTML · visning uden automatisk gemning');assert.equal(c.created.length,0);assert.equal(c.opened.length,0);
+ selectFolder(c);await c.nodes.createWiki.click();assert.equal(c.created[0].data,html);
  const source=fs.readFileSync(path.join(__dirname,'../migration/Filvalg.html'),'utf8');
  assert.match(source,/<iframe[^>]+id="htmlFrame"[^>]+sandbox="allow-scripts"/);
  assert.doesNotMatch(source,/<iframe[^>]+sandbox="[^"]*allow-same-origin/);

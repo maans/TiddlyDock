@@ -53,7 +53,7 @@ test('release artifact is deterministic, complete and free of private config',t=
   assert.deepEqual(build({root,output:other,commit}),f.manifest);
   assert.equal(FILES.length,9);
   const runtime={};vm.runInNewContext(fs.readFileSync(path.join(other,'App.js'),'utf8'),runtime);
-  assert.equal(typeof runtime.dockCreateWiki,'function');assert.equal(typeof runtime.dockCreateStatus,'function');
+  assert.equal(typeof runtime.dockEnsureCompanion,'function');assert.equal(typeof runtime.dockCreateWiki,'function');assert.equal(typeof runtime.dockCreateStatus,'function');
   assert.equal(JSON.parse(fs.readFileSync(path.join(other,'appsscript.json'))).timeZone,'Europe/Berlin');
   assert.match(fs.readFileSync(path.join(other,'Kode.js'),'utf8'),new RegExp('git:'+commit));
   assert.equal(JSON.parse(fs.readFileSync(path.join(other,'appsscript.json'))).webapp,undefined);

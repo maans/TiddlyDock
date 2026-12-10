@@ -6,7 +6,7 @@ const vm=require('node:vm');
 const {harness,fileId,html,hash}=require('./helpers/drive-harness.cjs');
 function app(options={}) {
  const h=harness(options);
- for(const name of ['src/Browser.js','src/App.js','src/Create.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'..',name),'utf8'),h.context);
+ for(const name of ['src/Browser.js','src/App.js','src/Create.js','src/Companion.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'..',name),'utf8'),h.context);
  return h;
 }
 test('generic opening validates requested file and supplies a session-only controller',()=>{
@@ -54,8 +54,8 @@ test('ordinary HTML opens unchanged without a session; unsafe IDs remain rejecte
 });
 test('bootstrap uses fileId or Drive open state and safely escapes script delimiters',()=>{
  const h=app();let output;
- h.context.HtmlService={createTemplateFromFile:()=>({evaluate(){output='<script>window.__TIDDLYDOCK_BOOTSTRAP__='+this.bootstrapJson+';</script>';return {setTitle(){return this;},setXFrameOptionsMode(){return this;}};}}),
-  createHtmlOutput:text=>{output=text;return {setTitle(){return this;},setXFrameOptionsMode(){return this;}};},XFrameOptionsMode:{ALLOWALL:1}};
+ h.context.HtmlService={createTemplateFromFile:()=>({evaluate(){output='<script>window.__TIDDLYDOCK_BOOTSTRAP__='+this.bootstrapJson+';</script>';return {setTitle(){return this;},setFaviconUrl(){return this;},setXFrameOptionsMode(){return this;}};}}),
+  createHtmlOutput:text=>{output=text;return {setTitle(){return this;},setFaviconUrl(){return this;},setXFrameOptionsMode(){return this;}};},XFrameOptionsMode:{ALLOWALL:1}};
  vm.runInContext(fs.readFileSync(path.join(__dirname,'../migration/Kode.js'),'utf8'),h.context);
  h.context.doGet({parameter:{fileId:'</script><script>bad()'}});assert.equal((output.match(/<script>/g)||[]).length,1);assert.match(output,/\\u003c/);
  h.context.doGet({parameter:{state:JSON.stringify({action:'open',ids:['other-wiki-12345']})}});assert.match(output,/other-wiki-12345/);

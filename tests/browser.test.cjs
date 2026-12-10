@@ -6,7 +6,7 @@ const path=require('node:path');
 function browser(options={}) {
  const pending=[],timers=new Map(),nodes=[],tiddlers={A:{fields:{title:'A',text:'original'}}};let counter=0,listener;
  const nativeSave=function nativeSave(){};
- const document={body:{appendChild:n=>nodes.push(n)},head:{appendChild:n=>nodes.push(n)},createElement:()=>({style:{},attributes:{},setAttribute(k,v){this.attributes[k]=v;}})};
+ const document={body:{appendChild:n=>nodes.push(n)},head:{appendChild:n=>nodes.push(n)},createElement:()=>({appendChild:n=>nodes.push(n),style:{},attributes:{},setAttribute(k,v){this.attributes[k]=v;}})};
  const wiki={each:fn=>Object.entries(tiddlers).forEach(([name,t])=>fn(t,name)),getTiddler:n=>tiddlers[n],
   addEventListener:(event,fn)=>{listener=fn;},renderTiddler:()=> '<!doctype html><html><script class="tiddlywiki-tiddler-store">'+JSON.stringify(tiddlers)+'</script></html>'};
  const run={withSuccessHandler(fn){this.success=fn;return this;},withFailureHandler(fn){this.failure=fn;return this;},dockSaveSession(payload){pending.push({payload,success:this.success,failure:this.failure});}};
