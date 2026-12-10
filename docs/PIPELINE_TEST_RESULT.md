@@ -14,10 +14,18 @@ In the actual wiki, a test tiddler was edited with Danish characters, emoji and 
 
 The initial workflow definition used a runner context where GitHub did not accept it. Workspace paths fixed workflow validation. Two initial Google attempts stopped before updating the deployment because the returned manifest differed. JSON formatting is now compared semantically while all keys, values and array contents remain checked. The build had also unnecessarily changed the reference timezone from Europe/Berlin to Europe/Copenhagen; Google returned Europe/Berlin. Preserving the original manifest timezone resolved the mismatch. Application JavaScript and HTML retained strict byte comparisons throughout.
 
-55 automated tests pass locally and in GitHub CI after these corrections. An offline check with the actual clasp 3.4.1 also verifies the seven selected files.
+57 automated tests pass locally and in GitHub CI after these corrections. An offline check with the actual clasp 3.4.1 also verifies the seven selected files.
 
 ## Limits and remaining acceptance
 
 This establishes the GitHub-to-Google connection and an authenticated basic browser save/reload. It does not establish a speed improvement from the pipeline itself. The application still has its original eight-second autosave delay and a fixed privately configured wiki target. Full performance comparison, universal selection, physical iPad/Safari and other-account access remain open in [COMPLETION_PLAN.md](COMPLETION_PLAN.md).
 
-A live rollback check is being performed separately and will be recorded below once verified. Production remains disabled and unchanged.
+## Live rollback and delayed deployment confirmation
+
+A second release exposed a delayed deployment listing after a successful update. The original immediate confirmation correctly refused to report success, although Google had accepted the update. Confirmation now retries **reads only**, bounded to five delays of 1, 2, 4, 8 and 15 seconds. It never repeats the update mutation. Observed version numbers are recorded; a persistently different version still fails. Two additional regression tests cover both outcomes.
+
+[Release run 48560355846](https://github.com/maans/TiddlyDock/actions/runs/48560355846) successfully published Google version **6**, built from commit `a62a1a7acc9c18e9761340630da283a40704b402`. The authenticated diagnostic page displayed this newer commit.
+
+[Rollback run 48560690017](https://github.com/maans/TiddlyDock/actions/runs/48560690017) selected the retained artifact and receipt from run 48559112770. It verified the old Google version, restored project HEAD and repointed the same deployment from **6 → 4**, without creating a new version. Both workflow jobs passed. The authenticated diagnostic page, opened with a fresh check query to avoid a cached page, displayed `git:3c7ddc57bd780b82787d819d4fbf80490fc00074` again. The wiki reloaded with the saved Danish/emoji test text intact.
+
+The test environment is intentionally left on verified version 4 after the rollback proof. Main contains the newer deployment tooling. Future application releases use the manual workflow as usual. Production remains disabled and unchanged.

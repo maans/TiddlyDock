@@ -53,3 +53,5 @@ Each build embeds its full Git commit in `TIDDLYDOCK_BUILD` and `dockReleaseInfo
 This pipeline does not by itself complete universal file selection, improve the eight-second autosave delay, make Drive writes atomic against external clients, or validate school/iPad access. Those remain tracked in [COMPLETION_PLAN.md](COMPLETION_PLAN.md).
 
 Google reformats `appsscript.json` when storing a version. Readback therefore compares the complete parsed JSON with sorted object keys; array values, scopes and access settings must still match exactly. JavaScript and HTML retain byte-for-byte comparisons.
+
+The deployment API listing can lag behind a successful update. Final confirmation retries reads with bounded delays, and records the observed versions; an unconfirmed outcome remains failed. The first live publication, subsequent version and rollback to the first version now pass. See [PIPELINE_TEST_RESULT.md](PIPELINE_TEST_RESULT.md).
