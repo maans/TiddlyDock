@@ -30,9 +30,9 @@ function doGet(e) {
   }
   const choose=params.choose==='1';
   const initial={fileId:choose?'':requested || String(PropertiesService.getScriptProperties().getProperty('TIDDLYDOCK_FILE_ID') || '')};
-  const html=HtmlService.createHtmlOutputFromFile('Filvalg').getContent().replace('/*TIDDLYDOCK_BOOTSTRAP*/',
-    'window.__TIDDLYDOCK_BOOTSTRAP__='+JSON.stringify(initial).replace(/</g,'\\u003c')+';');
-  return HtmlService.createHtmlOutput(html)
+  const template=HtmlService.createTemplateFromFile('Filvalg');
+  template.bootstrapJson=JSON.stringify(initial).replace(/</g,'\\u003c');
+  return template.evaluate()
     .setTitle('Åbner TiddlyWiki …')
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 }

@@ -12,7 +12,7 @@ for (const source of sources) {
   const content = fs.readFileSync(path.join(root, source), 'utf8');
   if (source.endsWith('.js')) new vm.Script(content, {filename: source});
   if (source.endsWith('.html')) {
-    for (const match of content.matchAll(/<script>([\s\S]*?)<\/script>/g)) new vm.Script(match[1]);
+    for (const match of content.matchAll(/<script>([\s\S]*?)<\/script>/g)) new vm.Script(match[1].replace('<?!= bootstrapJson ?>','{"fileId":""}'));
   }
   if (source.endsWith('.json')) JSON.parse(content);
   fs.writeFileSync(path.join(out, path.basename(source)), content);

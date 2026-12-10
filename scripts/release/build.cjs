@@ -29,7 +29,7 @@ function build({root,output,commit}) {
     const content = fs.readFileSync(path.join(output,name),'utf8');
     if (name.endsWith('.js')) new vm.Script(content,{filename:name});
     if (name.endsWith('.html')) {
-      for (const match of content.matchAll(/<script>([\s\S]*?)<\/script>/g)) new vm.Script(match[1]);
+      for (const match of content.matchAll(/<script>([\s\S]*?)<\/script>/g)) new vm.Script(match[1].replace('<?!= bootstrapJson ?>','{"fileId":""}'));
     }
     hashes[name] = sha256(content);
   }

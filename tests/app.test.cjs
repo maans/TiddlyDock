@@ -53,7 +53,7 @@ test('non-wiki HTML and unsafe IDs cannot produce a session page',()=>{
 });
 test('bootstrap uses fileId or Drive open state and safely escapes script delimiters',()=>{
  const h=app();let output;
- h.context.HtmlService={createHtmlOutputFromFile:()=>({getContent:()=>'<script>/*TIDDLYDOCK_BOOTSTRAP*/</script>'}),
+ h.context.HtmlService={createTemplateFromFile:()=>({evaluate(){output='<script>window.__TIDDLYDOCK_BOOTSTRAP__='+this.bootstrapJson+';</script>';return {setTitle(){return this;},setXFrameOptionsMode(){return this;}};}}),
   createHtmlOutput:text=>{output=text;return {setTitle(){return this;},setXFrameOptionsMode(){return this;}};},XFrameOptionsMode:{ALLOWALL:1}};
  vm.runInContext(fs.readFileSync(path.join(__dirname,'../migration/Kode.js'),'utf8'),h.context);
  h.context.doGet({parameter:{fileId:'</script><script>bad()'}});assert.equal((output.match(/<script>/g)||[]).length,1);assert.match(output,/\\u003c/);
