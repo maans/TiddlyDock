@@ -104,7 +104,7 @@ test('choosing another file invalidates an in-flight load and viewer can return 
 test('Forge builds its preselected wiki and selecting a folder creates it without another click',async()=>{
  const c=chooser({bootstrap:{fileId:'',forge:{editionId:'demo',language:'da-DK'}}});
  assert.equal(c.nodes.createPanel.hidden,false);assert.equal(c.nodes.nameRow.hidden,true);assert.equal(c.nodes.createWiki.hidden,true);
- assert.equal(c.nodes.folderPick.disabled,true);const frame=c.frames[0];assert.match(frame.src,/forge\.xn--mns-ula\.dk\/assembler\/drive-bridge\.html#/);
+ assert.equal(c.nodes.folderPick.disabled,true);const frame=c.frames[0];assert.match(frame.src,/forge\.xn--mns-ula\.dk\/assembler\/drive-bridge\.html\?v=20261210-2#/);
  const nonce=frame.src.split('#')[1],origin='https://forge.xn--mns-ula.dk';
  const data={type:'forge-drive-html',nonce,html:diskHtml,name:'Min valgte Edition'};
  c.message({source:{},origin,data});c.message({source:frame.contentWindow,origin:'https://evil.example',data});
