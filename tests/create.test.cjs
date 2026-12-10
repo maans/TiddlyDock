@@ -94,7 +94,7 @@ test('failed id persistence stops before file creation',()=>{
 });
 test('invalid payload and byte limit never write',()=>{
  const h=creation();
- for(const change of [{requestId:'bad'},{folderId:'../../bad'},{data:'not a wiki'},{data:html+'Æ'.repeat(4750000)}])assert.throws(()=>h.context.dockCreateWiki({...h.request,...change}));
+ for(const change of [{requestId:'bad'},{folderId:'../../bad'},{data:'not a wiki'},{data:html+'Æ'.repeat(12500000)}])assert.throws(()=>h.context.dockCreateWiki({...h.request,...change}));
  assert.equal(h.posts(),0);assert.equal(h.ids(),0);
 });
 
@@ -103,3 +103,11 @@ test('ordinary HTML creates an exact new file without requiring a wiki store',()
  const result=h.context.dockCreateWiki({...h.request,data:source,name:'Min HTML'});
  assert.equal(h.files.get(result.fileId).content,source);assert.equal(h.posts(),1);
 });
+
+test('a wiki above the old 9.5 MB limit creates with its exact content',()=>{
+ const h=creation(),source=html+'Æ'.repeat(5000000);
+ const result=h.context.dockCreateWiki({...h.request,data:source});
+ assert.equal(h.files.get(result.fileId).content,source);
+ assert.equal(h.posts(),1);
+});
+

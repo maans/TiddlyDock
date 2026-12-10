@@ -76,7 +76,7 @@ test('reload can resume an unfinished upload using the original creation ID',asy
  assert.equal(c.created[0].requestId,first.created[0].requestId);assert.equal(c.created[0].folderId,first.created[0].folderId);
 });
 test('invalid, oversized or lossy UTF-8 files cannot begin an upload',async()=>{
- for(const file of [diskFile('not a wiki'),{...diskFile(),size:9500001},{...diskFile(),arrayBuffer:async()=>new Uint8Array([255]).buffer}]){
+ for(const file of [diskFile('not a wiki'),{...diskFile(),size:25000001},{...diskFile(),arrayBuffer:async()=>new Uint8Array([255]).buffer}]){
   const c=chooser();await selectDisk(c,file);assert.equal(c.nodes.createPanel.hidden,true);assert.equal(c.created.length,0);assert.equal(c.nodes.createWiki.disabled,true);
  }
 });
@@ -138,3 +138,4 @@ test('Forge language overrides the browser without adding another language selec
  const danish=chooser({language:'fr-FR',bootstrap:{fileId:'',forge:{editionId:'demo',language:'da-DK'}}});
  assert.equal(danish.nodes.createStatus.textContent,'Bygger den valgte wiki fra Forge …');
 });
+
