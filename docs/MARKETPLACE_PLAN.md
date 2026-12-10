@@ -17,6 +17,8 @@ Denne plan gælder Marketplace-udgivelsen. Den supplerer [den overordnede færdi
 - Ejerens eksisterende TiddlyDock-adgang blev efter udtrykkelig godkendelse tilbagekaldt og genoprettet til optagelsen. Appen åbnede efterfølgende igen med demoens gemte notat.
 - Fysisk iPad/Safari privat: ejeren har bekræftet åbning (ca. 3 s), Drive-gemning (ca. 5 s), genåbning med ændringen bevaret samt lokal HTML-download med wikiens aktuelle titel. Downloadnavnet blev rettet i [PR #9](https://github.com/maans/TiddlyDock/pull/9), udgivet som Google-version 30 i [run 48662740489](https://github.com/maans/TiddlyDock/actions/runs/48662740489). Det er brugerens observationer, ikke en ny automatisk benchmark.
 
+- Sprogvalget bevares nu i adressen ved åbning, oprettelse og retur til filvælgeren ([PR #10](https://github.com/maans/TiddlyDock/pull/10)). Google-version 31 blev udgivet og API-kontrolleret i [run 48669610872](https://github.com/maans/TiddlyDock/actions/runs/48669610872). Logget ind som ejeren er engelsk loader og bevaret `lang=en` ved genindlæsning bekræftet. Dansk browsersprog er stadig standard, når intet sprog er valgt; wikien har sit eget sprog.
+
 **Næste trin:** Afvent og følg op på Googles to reviews; gennemfør derefter installation via det offentlige opslag med en ny ekstern bruger og afprøv Drive-»Åbn med«. Marketplace-klienten optræder særskilt fra Apps Script-klienten; dens installationsforløb er endnu ikke afprøvet via et offentliggjort opslag.
 
 ## 1. Udgangspunkt (historisk planbaseline)
