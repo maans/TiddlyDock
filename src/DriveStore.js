@@ -85,7 +85,7 @@ function dockMetadataSha_(meta) {
 function dockReadWikiBlob_(fileId, metrics) {
   const response = dockDriveRequest_(fileId, 'content', null, metrics);
   const blob = response.getBlob();
-  if (blob.getDataAsString('UTF-8').length < 2000) throw new Error('Google Drev returnerede en tom eller ufuldstændig wiki.');
+  if (!blob.getDataAsString('UTF-8').trim()) throw new Error('Google Drev returnerede en tom HTML-fil.');
   return blob;
 }
 
@@ -98,9 +98,23 @@ function dockUnpack_(request) {
   throw new Error('Ugyldigt wiki-dataformat.');
 }
 
+// Inspect actual start tags, ignoring comments and raw script/style contents.
+// A mention of the store name in prose or JavaScript is not a wiki store.
+function dockHtmlKind_(html) {
+  if(typeof html!=='string'||!/<(?:!doctype\s+html\b|html\b|head\b|body\b)/i.test(html)) {
+    throw new Error('Vælg en HTML-fil. Intet er skrevet.');
+  }
+  const tags=html.match(/<!--[\s\S]*?-->|<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>|<[^>]+>/gi)||[];
+  for(const tag of tags) {
+    if(!/^<script\b/i.test(tag))continue;
+    const start=tag.slice(0,tag.indexOf('>')+1);
+    const cls=start.match(/\sclass\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i);
+    if(cls&&/(?:^|\s)tiddlywiki-tiddler-store(?:\s|$)/.test(cls[1]||cls[2]||cls[3]||''))return 'tiddlywiki';
+  }
+  return 'html';
+}
 function dockCheckHtml_(html) {
-  if (!/<!doctype html/i.test(html.slice(0, 200)) ||
-      html.indexOf('tiddlywiki-tiddler-store') < 0) {
+  if (dockHtmlKind_(html)!=='tiddlywiki'||!/<\/head\s*>/i.test(html)) {
     throw new Error('Dette ligner ikke en komplet TiddlyWiki. Intet er skrevet.');
   }
 }

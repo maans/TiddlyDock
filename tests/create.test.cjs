@@ -97,3 +97,9 @@ test('invalid payload and byte limit never write',()=>{
  for(const change of [{requestId:'bad'},{folderId:'../../bad'},{data:'not a wiki'},{data:html+'Æ'.repeat(4750000)}])assert.throws(()=>h.context.dockCreateWiki({...h.request,...change}));
  assert.equal(h.posts(),0);assert.equal(h.ids(),0);
 });
+
+test('ordinary HTML creates an exact new file without requiring a wiki store',()=>{
+ const h=creation(),source='<html><head><title>Min HTML</title></head><body>ÆØÅ 🎵</body></html>';
+ const result=h.context.dockCreateWiki({...h.request,data:source,name:'Min HTML'});
+ assert.equal(h.files.get(result.fileId).content,source);assert.equal(h.posts(),1);
+});

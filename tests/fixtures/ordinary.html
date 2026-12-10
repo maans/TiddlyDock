@@ -1,0 +1,8 @@
+<!doctype html>
+<html lang="da"><head><meta charset="utf-8"><title>TiddlyDock HTML-test</title></head>
+<body><h1>Almindelig HTML · ÆØÅ æøå 🎵</h1><p id="status">Script afventer</p>
+<button onclick="this.textContent='Klik virker'">Prøv knappen</button>
+<script>
+document.getElementById('status').textContent='Script kører · google.script: '+(typeof google==='undefined'?'utilgængelig':'tilgængelig');
+try { parent.document.title; document.body.dataset.isolation='failed'; } catch (_) { document.body.dataset.isolation='isolated'; }
+</script></body></html>
