@@ -146,3 +146,24 @@ The local copy contains 12 tiddlers, the TiddlyWiki core and the reader's exact 
 Google's account routing can still show its unavailable-file page for a non-default account when several accounts share a browser profile. The school account succeeded after explicit `authuser` selection; the private account succeeded in its own browser profile. Account retention in app navigation is verified, but a general Google multi-login fix is not claimed. Use the corresponding browser profile when Google's account selection fails; OAuth remains in testing mode.
 
 Remaining acceptance: physical iPad/Safari, connection-loss behavior on actual devices, a paired TiddlyDrive benchmark, external-writer atomic conflict behavior, distribution/production and the Forge create/open integration. These results establish the private/school reader/writer desktop flows, not completion of the entire 1.0 plan.
+
+
+## 2026-12-10: account routing investigation and targeted switch fix
+
+Google documents that simultaneous Google account sign-ins are not fully supported by Apps Script web apps: https://developers.google.com/apps-script/guides/support/troubleshooting#issues_with_multiple_google_accounts
+
+This investigation separated two observed behaviors in the same Chrome profile with a private and a school account:
+
+| Check | Observed result |
+| --- | --- |
+| Neutral deployment URL, diagnostic and normal chooser | Started successfully on the private account |
+| Previously observed numeric account route `/macros/u/1/s/…/exec?diagnostic=1` | Google displayed its unavailable-file page instead of the diagnostic page |
+| School-domain deployment route, diagnostic and normal chooser | Started the same application commit successfully |
+| Before the fix: school → account chooser → private | Returned to the school-domain URL and still showed the school account |
+| After the fix: school → private → school | Each step showed the selected account in the application's account header |
+
+The application-level defect was the account switch continuation: ScriptApp.getService().getUrl() can include the current Workspace domain. Keeping that domain in the chooser's return URL can force the old Workspace account even after another account is selected.
+
+Commit `bdd6fe7ee23d40d77442ebd3c4ab157469b6f7a2` canonicalizes only that continuation to the deployment's neutral `/macros/s/…/exec` URL. Current-session navigation keeps its account-specific route and email hint. File, Edition, language and chooser intent continue through the existing resume parameters. The fix passed all 138 automated tests, then [release run 48643590671](https://github.com/maans/TiddlyDock/actions/runs/48643590671) and the authenticated two-way account-switch check above.
+
+This is a verified fix for the reproduced application defect, not a general resolution of Google's multi-login limitations. The numeric-route failure occurs before TiddlyDock's diagnostic handler returns; application code cannot render recovery UI on that Google error page. Do not promise that Marketplace approval will eliminate the platform behavior. Google's documented fallback is a session with only the intended Google account.
