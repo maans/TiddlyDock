@@ -26,7 +26,7 @@ Leave the production environment variable `ALLOW_PRODUCTION_RELEASE` unset until
 
 1. Open Actions → **Publish Apps Script** → **Run workflow** on `main`.
 2. Select environment `test`, operation `deploy`. Leave the source run ID empty.
-3. The workflow tests and builds that exact main commit, uploads the seven files, creates an immutable Google version, downloads it again and compares every file before changing the existing webapp deployment.
+3. The workflow tests and builds that exact main commit, uploads the seven files, creates an immutable Google version, downloads it again and compares application files byte for byte and manifest JSON semantically before changing the existing webapp deployment.
 4. Check the run summary and `tiddlydock-deployment` artifact. `published-api-verified` means the code and deployment version were checked through the API. It does **not** mean the private browser page was opened successfully.
 5. Open the private test URL while signed in. Verify opening, edit/autosave/reload, stale-tab conflict recovery, native local HTML download and the diagnostic Git commit. Record actual opening and saving times separately from idle delay.
 
@@ -51,3 +51,5 @@ The release contains only `DriveStore.js`, `Filvalg.html`, `Kode.js`, `LegacyApi
 Each build embeds its full Git commit in `TIDDLYDOCK_BUILD` and `dockReleaseInfo()`. A manifest hashes all seven files; the uploaded environment-specific manifest hash is recorded separately. Product code has no npm dependencies and builds with Node 22 built-ins. The deployment CLI is pinned directly to clasp 3.4.1; its npm transitive dependencies are not vendored or lockfile-pinned. Credentials exist only in a private temporary directory and are deleted on normal completion or handled failure. Deployment artifacts contain hashes and version numbers, not credentials or private project/deployment IDs.
 
 This pipeline does not by itself complete universal file selection, improve the eight-second autosave delay, make Drive writes atomic against external clients, or validate school/iPad access. Those remain tracked in [COMPLETION_PLAN.md](COMPLETION_PLAN.md).
+
+Google reformats `appsscript.json` when storing a version. Readback therefore compares the complete parsed JSON with sorted object keys; array values, scopes and access settings must still match exactly. JavaScript and HTML retain byte-for-byte comparisons.

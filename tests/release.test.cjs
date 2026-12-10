@@ -5,7 +5,7 @@ const os=require('node:os');
 const path=require('node:path');
 const {build}=require('../scripts/release/build.cjs');
 const {deploy,CLASP_VERSION}=require('../scripts/release/deploy.cjs');
-const {FILES,sha256,verifyArtifact,environmentFiles,verifyRecord}=require('../scripts/release/artifact.cjs');
+const {FILES,sha256,verifyArtifact,environmentFiles,verifyRecord,verifyRemote}=require('../scripts/release/artifact.cjs');
 const {validateRun}=require('../scripts/release/input.cjs');
 const root=path.resolve(__dirname,'..'), commit='a'.repeat(40);
 function fixture(t) {
@@ -105,4 +105,15 @@ test('source artifact run must be successful, manual, main and from this workflo
   assert.equal(validateRun(good,'maans/TiddlyDock'),good);
   for(const patch of [{event:'pull_request'},{head_branch:'feature'},{conclusion:'failure'},{path:'.github/workflows/test.yml'},{repository:{full_name:'other/repo'}}])
     assert.throws(()=>validateRun({...good,...patch},'maans/TiddlyDock'));
+});
+
+test('Google manifest formatting may vary; scopes and access may not',t=>{
+  const f=fixture(t),files=environmentFiles(f.artifact,'test'),remote=path.join(f.work,'remote');fs.mkdirSync(remote);
+  for(const [name,content]of Object.entries(files))fs.writeFileSync(path.join(remote,name),content);
+  const manifest=JSON.parse(files['appsscript.json']);
+  fs.writeFileSync(path.join(remote,'appsscript.json'),JSON.stringify(Object.fromEntries(Object.entries(manifest).reverse())));
+  verifyRemote(remote,files);
+  manifest.webapp.access='ANYONE';
+  fs.writeFileSync(path.join(remote,'appsscript.json'),JSON.stringify(manifest));
+  assert.throws(()=>verifyRemote(remote,files),/content mismatch/);
 });

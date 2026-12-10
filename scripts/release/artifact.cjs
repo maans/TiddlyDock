@@ -29,11 +29,20 @@ function environmentFiles(directory, environment) {
   files['appsscript.json'] = JSON.stringify(manifest,null,2) + '\n';
   return files;
 }
+function canonicalJson(value) {
+  if (Array.isArray(value)) return value.map(canonicalJson);
+  if (value && typeof value === 'object') return Object.fromEntries(Object.keys(value).sort().map(key=>[key,canonicalJson(value[key])]));
+  return value;
+}
 function verifyRemote(directory, files) {
   const names = fs.readdirSync(directory).filter(name => !name.startsWith('.')).sort();
   if (JSON.stringify(names) !== JSON.stringify(FILES)) throw Error('Google version file allowlist mismatch.');
   for (const name of FILES) {
-    if (fs.readFileSync(path.join(directory,name),'utf8') !== files[name]) throw Error('Google version content mismatch: ' + name);
+    const actual=fs.readFileSync(path.join(directory,name),'utf8');
+    const same=name==='appsscript.json'
+      ? JSON.stringify(canonicalJson(JSON.parse(actual)))===JSON.stringify(canonicalJson(JSON.parse(files[name])))
+      : actual===files[name];
+    if (!same) throw Error('Google version content mismatch: ' + name);
   }
 }
 function verifyRecord(record, manifest, environment, operation, browserConfirmed) {
