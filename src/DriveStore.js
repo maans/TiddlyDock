@@ -1,7 +1,7 @@
 /** TiddlyDock Drive storage. Client download savers are deliberately independent. */
 const DOCK_MAX_WIKI_BYTES = 9500000;
 const DOCK_SHA256_PATTERN = /^[0-9a-f]{64}$/;
-const DOCK_METADATA_FIELDS = 'id,name,mimeType,trashed,size,sha256Checksum,version,capabilities(canEdit,canModifyContent)';
+const DOCK_METADATA_FIELDS = 'id,name,mimeType,trashed,size,sha256Checksum,version,parents,capabilities(canEdit,canModifyContent)';
 
 function dockFileId_(value) {
   if (typeof value !== 'string' || !/^[A-Za-z0-9_-]{10,200}$/.test(value)) {
@@ -71,7 +71,8 @@ function dockMetadata_(response, fileId) {
   try { meta = JSON.parse(response.getContentText('UTF-8')); }
   catch (_) { throw new Error('Google Drev returnerede ugyldige filoplysninger.'); }
   if (!meta || meta.id !== fileId || meta.trashed === true ||
-      ['text/html', 'application/xhtml+xml'].indexOf(meta.mimeType) === -1) {
+      (['text/html', 'application/xhtml+xml'].indexOf(meta.mimeType) === -1 &&
+       !(['application/octet-stream','text/plain'].includes(meta.mimeType)&&/\.(?:html?|xhtml)$/i.test(meta.name||'')))) {
     throw new Error('Google Drev bekræftede ikke den valgte HTML-fil.');
   }
   return meta;
