@@ -84,3 +84,11 @@ function dockCreateWiki(request) {
     return dockCreationReceipt_(confirmed,ticket);
   } finally {lock.releaseLock();}
 }
+
+/** Forge carries an Edition choice, never arbitrary fetch URLs or credentials. */
+function dockForgeConfig_(params) {
+  if(params.create!=='forge')return null;
+  const editionId=String(params.edition||'');
+  if(!/^[a-z0-9][a-z0-9-]{0,99}$/.test(editionId))throw new Error('Vælg en Edition på Forge.');
+  return {editionId,language:params.lang==='en'?'en-GB':'da-DK'};
+}
