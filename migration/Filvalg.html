@@ -43,6 +43,7 @@
 <main id="pickerPanel" hidden>
   <h1>Åbn en TiddlyWiki</h1>
   <p class="subtle">TiddlyDock · filvælger</p>
+  <p id="account" class="subtle"></p>
   <p>Vælg en TiddlyWiki på Google Drev, eller indsæt dens link.</p>
   <p>TiddlyDock beder kun om adgang til de filer, du vælger.</p>
   <button id="pick" disabled type="button">Vælg fra Google Drev</button>
@@ -64,6 +65,8 @@ window.__TIDDLYDOCK_BOOTSTRAP__ = <?!= bootstrapJson ?>;
   var pickButton = document.getElementById('pick');
   var pickerStatus = document.getElementById('pickerStatus');
   var selectedFileId=String((window.__TIDDLYDOCK_BOOTSTRAP__ || {}).fileId || '');
+  var account=String((window.__TIDDLYDOCK_BOOTSTRAP__ || {}).account || '');
+  document.getElementById('account').textContent=account?'Google-konto: '+account:'';
   var config = null, pickerReady = false, pickerLoading = false, picker = null;
   var startAt = 0, etaTimer = null, attempt = 0, fromPicker = false;
   var loadSamplesKey = 'tiddlydock-load-samples-v1';
@@ -136,7 +139,8 @@ window.__TIDDLYDOCK_BOOTSTRAP__ = <?!= bootstrapJson ?>;
         return;
       }
       if (google.script.history && google.script.history.replace) {
-        google.script.history.replace({}, {fileId:selectedFileId}, '');
+        var historyParams={fileId:selectedFileId};if(account)historyParams.authuser=account;
+        google.script.history.replace({}, historyParams, '');
       }
       loadTimings.rpcMs=Date.now()-loadTimings.startedAt;
       loadTimings.server=result.timings || null;
@@ -218,6 +222,7 @@ window.__TIDDLYDOCK_BOOTSTRAP__ = <?!= bootstrapJson ?>;
     try {
       var view = new google.picker.DocsView(google.picker.ViewId.DOCS);
       view.setMimeTypes('text/html');
+      if(selectedFileId)view.setFileIds([selectedFileId]);
       picker = new google.picker.PickerBuilder()
         .addView(view).setOAuthToken(config.oauthToken)
         .setDeveloperKey(config.apiKey).setAppId(config.projectNumber)

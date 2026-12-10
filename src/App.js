@@ -4,6 +4,10 @@ function dockUser_() {
   if (!email) throw new Error('Log ind med den Google-konto, der skal åbne wikien.');
   return email;
 }
+function dockAccountUrl_(account) {
+  const url=olavWebAppUrl_();
+  return url+(url.indexOf('?')<0?'?':'&')+'authuser='+encodeURIComponent(account || dockUser_());
+}
 function dockSessionSecret_() {
   const props=PropertiesService.getScriptProperties();
   let secret=props.getProperty('TIDDLYDOCK_SESSION_SECRET');
@@ -89,7 +93,7 @@ function dockOpenWiki(request) {
     if (sourceBytes>DOCK_MAX_WIKI_BYTES) throw new Error('Wikien er større end TiddlyDocks nuværende grænse på 9,5 MB.');
     const canEdit=!!(meta.capabilities && meta.capabilities.canEdit===true && meta.capabilities.canModifyContent===true);
     const context={session:dockIssueSession_(fileId),baseSha:baseSha,
-      fileId,name:String(meta.name || 'wiki.html'),canEdit,waitMs:1000,appUrl:olavWebAppUrl_()};
+      fileId,name:String(meta.name || 'wiki.html'),canEdit,waitMs:1000,account:dockUser_(),appUrl:dockAccountUrl_()};
     const html=dockPrepareHtml_(blob,context);
     timings.prepareMs=Date.now()-prepareStarted;
     const transportStarted=Date.now();

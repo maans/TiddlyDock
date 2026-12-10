@@ -19,7 +19,8 @@ function dockBrowserRuntime_() {
   function start() {
     var baseSha=context.baseSha;
     var link=document.createElement('a');link.textContent='Åbn anden wiki';
-    link.href=context.appUrl+'?choose=1';link.target='_top';
+    link.href=context.appUrl+(context.appUrl.indexOf('?')<0?'?':'&')+'choose=1';link.target='_top';
+    if(context.account)link.title='Google-konto: '+context.account;
     link.style.cssText='position:fixed;top:3px;right:4px;z-index:2147483640;font:12px system-ui;background:white;color:#184450;border:1px solid #ccd;padding:5px 8px;border-radius:5px';
     document.body.appendChild(link);
     var wiki = $tw.wiki;

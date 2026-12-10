@@ -29,7 +29,7 @@ function doGet(e) {
     try {const state=JSON.parse(params.state);if(state.action==='open' && Array.isArray(state.ids))requested=String(state.ids[0] || '');}catch (_) {}
   }
   const choose=params.choose==='1';
-  const initial={fileId:choose?'':requested};
+  const initial={fileId:choose?'':requested,account:dockUser_()};
   const template=HtmlService.createTemplateFromFile('Filvalg');
   template.bootstrapJson=JSON.stringify(initial).replace(/</g,'\\u003c');
   return template.evaluate()

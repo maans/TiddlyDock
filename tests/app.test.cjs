@@ -93,3 +93,12 @@ test('opening rejects a lossy UTF-8 decode instead of silently corrupting bytes'
  assert.throws(()=>h.context.dockOpenWiki({fileId,plain:true}),/UTF-8/);
  assert.equal(h.calls.some(c=>c.kind==='upload'),false);
 });
+
+
+test('session navigation retains its signed-in account without writing it into tiddlers',()=>{
+ const h=app({email:'school@example.invalid'}),result=h.context.dockOpenWiki({fileId,plain:true});
+ const context=JSON.parse(result.data.match(/window.__TIDDLYDOCK_CONTEXT__=(.*?);/)[1]);
+ assert.equal(context.account,'school@example.invalid');
+ assert.equal(context.appUrl,'https://example.invalid/exec?authuser=school%40example.invalid');
+ assert.equal(h.current(),html);
+});
