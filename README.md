@@ -23,6 +23,9 @@ Den nye lagringskerne i `src/DriveStore.js` bruger Drive-leveret SHA-256 til at 
 Repositoryet er **offentligt**. Kontrollér kildekoden for fil-ID'er, tokens, nøgler, e-mailadresser og andre private værdier, før den importeres. `.clasp.json` og `.clasprc.json` må ikke committes. Apps Script Script Properties opbevares i Google Apps Script, ikke her.
 
 ## Planlagt udvikling
+
+Den prioriterede plan frem til færdig udgivelse og GitHub → Apps Script-drift findes i [færdiggørelsesplanen](docs/COMPLETION_PLAN.md).
+
 - Benchmark af indlæsning og gemning mod TiddlyDrive.
 - Direkte Drive API-overførsel, hvor det er muligt, uden unødvendige Apps Script-rundture.
 - Åbn enhver autoriseret TiddlyWiki ved fil-ID og respekter læse-/skriverettigheder.
