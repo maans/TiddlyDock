@@ -15,7 +15,9 @@ Se [kildegennemgang](docs/REFERENCE_AUDIT.md), [hastighedsbaseline](docs/PERFORM
 
 Den nye lagringskerne i `src/DriveStore.js` bruger Drive-leveret SHA-256 til at undgå fulde kontrolhentninger, med indholdskontrol som fallback. `migration/` bevarer den eksisterende browserkontrakt. Kør `npm test`, `npm run build:test` og `npm run measure:transfer`. Rodens `.claspignore` blokerer fortsat push; ingen live-deployment er ændret.
 
-**Google-test bestået:** På en syntetisk fil på 1 MB faldt medianen fra 5,970 til 2,386 sekunder for serverens gemmekald. Konflikt, identisk retry og fremtvunget checksum-fallback bestod. [Se resultater og afgrænsning](docs/GOOGLE_TEST_RESULT.md). Browseradfærd, iPad og større wikier mangler fortsat praktisk afprøvning.
+**Google-test bestået:** På en syntetisk fil på 1 MB faldt medianen fra 5,970 til 2,386 sekunder for serverens gemmekald. Konflikt, identisk retry og fremtvunget checksum-fallback bestod. [Se resultater og afgrænsning](docs/GOOGLE_TEST_RESULT.md). Den efterfølgende browsertest er beskrevet nedenfor.
+
+**Browsertest bestået:** En rigtig TiddlyWiki 5.4.1 på cirka 2,57 MB er afprøvet i Chrome/macOS gennem en privat testudgivelse. Redigering, Drive-autogemning, lokal Gem, genåbning og konflikt mellem to faner bestod. Den normale lokale download er byteidentisk med Drive-filen; konfliktudgaven kan reddes som sin egen lokale HTML. [Se browserresultatet](docs/BROWSER_TEST_RESULT.md). Fysisk iPad/Safari, fuld musik-wiki og en anden konto med læseadgang mangler stadig.
 
 ## Sikkerhed
 Repositoryet er **offentligt**. Kontrollér kildekoden for fil-ID'er, tokens, nøgler, e-mailadresser og andre private værdier, før den importeres. `.clasp.json` og `.clasprc.json` må ikke committes. Apps Script Script Properties opbevares i Google Apps Script, ikke her.

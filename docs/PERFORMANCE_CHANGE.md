@@ -61,7 +61,7 @@ Brug et særskilt Apps Script-testprojekt, der kører som den besøgende bruger,
 3. To faner med forskellig åbningsversion, en konto med læseadgang og afbrudt forbindelse.
 4. Sammenlign faktisk load/save med samme wiki i Tiddly Drive 2 på desktop og iPad.
 
-Ingen eksisterende Apps Script-filer eller live-deployments er ændret af denne udvikling. Det isolerede serverforsøg er nu gennemført; se [Google-resultatet](GOOGLE_TEST_RESULT.md). Den rigtige wikis browserforløb, større filer, iPad og sammenligningen med Tiddly Drive 2 skal fortsat verificeres før livefrigivelse.
+Ingen eksisterende Apps Script-filer eller live-deployments er ændret af denne udvikling. Det isolerede serverforsøg og en faktisk Chrome/macOS-test med en rigtig TiddlyWiki på cirka 2,57 MB er gennemført; se [Google-resultatet](GOOGLE_TEST_RESULT.md) og [browserresultatet](BROWSER_TEST_RESULT.md). Fuld musik-wiki, større filer, fysisk iPad, anden konto med læseadgang og sammenligningen med Tiddly Drive 2 skal fortsat verificeres før livefrigivelse.
 
 ## Google-dokumentation
 

@@ -11,8 +11,8 @@ Denne sammenligning bekræfter lokale kildekopier. Den bekræfter ikke, at et ak
 ## Fund
 
 - **Hastighed:** En normal gemning læser hele filen, skriver den og læser den igen. Se `PERFORMANCE.md`.
-- **Afhængighed uden for eksporten:** Serveren leverer `olavAutosaveSave`, og statuspanelet forventer `window.olavAutosaveState`. De fem filer definerer ikke browserens autosave-controller og indeholder ikke dens kald til serverens gemmefunktion. Controlleren skal findes/verificeres i den wiki, der faktisk åbnes, før navne eller RPC-kontrakten ændres.
-- **Lokal Gem:** Eksporten registrerer ikke en ny TiddlyWiki-saver, men det er ikke bevis for hele wikiens adfærd. En rigtig browsertest skal verificere den aktuelle HTML-download og bevaret indhold.
+- **Afhængighed uden for eksporten:** Serveren leverer `olavAutosaveSave`, og statuspanelet forventer `window.olavAutosaveState`. De fem filer definerer ikke browserens autosave-controller. Controlleren er nu fundet i den aktuelle referencewikis startup-tiddler og bevaret i `tests/fixtures/legacy-autosave.json`. Den uændrede controller er verificeret mod kandidatens RPC-kontrakt i den faktiske [browsertest](BROWSER_TEST_RESULT.md).
+- **Lokal Gem:** Eksporten registrerer ikke en ny TiddlyWiki-saver. Den efterfølgende [browsertest](BROWSER_TEST_RESULT.md) har verificeret aktuel HTML-download både under normal brug og efter en gemmekonflikt.
 - **Universel åbning:** Fil-ID, indholdsvalidering, filnavn, Picker og UI er bundet til én bestemt wiki. En ændring af filnavnet alene er utilstrækkelig.
 - **Adgang:** Drive-kald bruger den aktuelle brugers OAuth-token. Ingen særskilt metadataforespørgsel kontrollerer `canEdit`; Drive afviser en ulovlig PATCH. Tests dokumenterer fejlbehandlingen, ikke adgangsmodellen i live-Google.
 - **Konflikter:** SHA og scriptlås beskytter mod kendte ændringer og interne samtidige skrivninger. Kilden dokumenterer selv et kapløb med eksterne ændringer mellem GET og PATCH. En efterfølgende hashkontrol kan opdage en afvigelse, men forhindrer ikke en allerede udført overskrivning.
