@@ -10,10 +10,10 @@ function chooser(options={}){
  const document={getElementById:node,createElement:()=>({setAttribute(){},remove(){},contentWindow:{postMessage(){}}}),body:{appendChild:frame=>frames.push(frame)},head:{appendChild(script){script.onload();}}};
  const run={withSuccessHandler(fn){this.success=fn;return this;},withFailureHandler(){return this;},dockRecentFiles(){this.success({account:'',items:[]});},dockEnsureCompanion(){},dockPickerConfig(){this.success({projectNumber:'123',apiKey:'key',oauthToken:'test-token'});},dockOpenWiki(request){openHandler=this.success;opened.push(request);if(options.needsPicker)this.success({ok:false,needsPicker:true});},dockCreateWiki(request){created.push(request);creationHandlers.push(this.success);},dockCreateStatus(request){statusCalls.push(request);this.success(options.creationStatus||{ok:false,state:'pending'});}};
  const google={script:{run,history:{replace:(_,params)=>history.push(params)},host:{origin:'https://script.google.com'}},picker:{Action:{CANCEL:'cancel',PICKED:'picked'},Response:{DOCUMENTS:'docs'},Document:{ID:'id'},ViewId:{DOCS:'docs',FOLDERS:'folders'},DocsView:function(id){this.id=id;views.push(this);this.setIncludeFolders=()=>this;this.setSelectFolderEnabled=()=>this;this.setMimeTypes=()=>this;this.setFileIds=ids=>{assert.equal(typeof ids,'string');this.fileIds=ids;return this;};},PickerBuilder:function(){
-  for(const name of ['addView','setOAuthToken','setDeveloperKey','setAppId','setOrigin'])this[name]=()=>this;
+  for(const name of ['addView','setOAuthToken','setDeveloperKey','setAppId','setOrigin','setLocale'])this[name]=()=>this;
   this.setCallback=fn=>{callbacks.push(fn);return this;};this.build=()=>({setVisible(){}});
  }}};
- const context=vm.createContext({document,google,gapi:{load:(_,options)=>options.callback()},Date,URL,console,
+ const context=vm.createContext({navigator:{language:options.language||'da-DK'},document,google,gapi:{load:(_,options)=>options.callback()},Date,URL,console,
   Blob,TextDecoder,addEventListener:(name,fn)=>{events[name]=fn;},URL:Object.assign(class extends URL {},{createObjectURL:()=> 'blob:test',revokeObjectURL:()=>{}}),crypto:{randomUUID:()=> '12345678-1234-1234-1234-123456789abc'},sessionStorage:{getItem:key=>storage.get(key)||null,setItem:(key,value)=>storage.set(key,value),removeItem:key=>storage.delete(key)},
   setInterval:()=>1,clearInterval(){},setTimeout:fn=>fn(),localStorage:{getItem:()=>null,setItem(){}},location:{origin:'https://example.invalid'}});
  context.window=context;
@@ -120,4 +120,21 @@ test('starting over abandons Forge preparation and ignores its late build respon
  const c=chooser({bootstrap:{fileId:'',forge:{editionId:'demo',language:'da-DK'}}}),frame=c.frames[0];
  c.nodes.cancelCreate.click();c.message({source:frame.contentWindow,origin:'https://forge.xn--mns-ula.dk',data:{type:'forge-drive-html',nonce:frame.src.split('#')[1],html:diskHtml,name:'Late'}});
  assert.equal(c.nodes.pickerPanel.hidden,false);assert.equal(c.created.length,0);
+});
+
+test('direct app uses Danish only for Danish browser language; every other language falls back to English',()=>{
+ for(const language of ['en-US','de-DE','fr','sv-SE','ar','']){
+  const c=chooser({language:language||'en'});
+  assert.equal(c.nodes.pickerStatus.textContent,'Ready to choose a file.',language);
+  c.picked({action:'picked',docs:[{id:'../../invalid'}]});
+  assert.equal(c.nodes.pickerStatus.textContent,'Select one HTML file.',language);
+ }
+ assert.equal(chooser({language:'da'}).nodes.pickerStatus.textContent,'Klar til at vælge filen.');
+ assert.equal(chooser({language:'da-DK'}).nodes.pickerStatus.textContent,'Klar til at vælge filen.');
+});
+test('Forge language overrides the browser without adding another language selector',()=>{
+ const english=chooser({language:'da-DK',bootstrap:{fileId:'',forge:{editionId:'demo',language:'en-GB'}}});
+ assert.equal(english.nodes.createStatus.textContent,'Building the selected Forge wiki …');
+ const danish=chooser({language:'fr-FR',bootstrap:{fileId:'',forge:{editionId:'demo',language:'da-DK'}}});
+ assert.equal(danish.nodes.createStatus.textContent,'Bygger den valgte wiki fra Forge …');
 });

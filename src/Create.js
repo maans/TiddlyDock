@@ -91,5 +91,5 @@ function dockForgeConfig_(params) {
   if(params.create!=='forge')return null;
   const editionId=String(params.edition||'');
   if(!/^[a-z0-9][a-z0-9-]{0,99}$/.test(editionId))throw new Error('Vælg en Edition på Forge.');
-  return {editionId,language:params.lang==='en'?'en-GB':'da-DK'};
+  return {editionId,language:/^da(?:-|$)/i.test(String(params.lang||''))?'da-DK':'en-GB'};
 }
