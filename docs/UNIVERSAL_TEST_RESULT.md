@@ -30,10 +30,33 @@ Version 7 used a comment marker to inject the selected file into generated HTML.
 
 ## Remaining verification
 
-Google Picker is not yet operational in the test project. A dedicated Cloud project is now created and attached to the isolated Apps Script project. Picker and Drive APIs are enabled. The owner explicitly approved their activation, a Picker-only browser key, the displayed API terms and the separate Google API Services User Data Policy. The key is restricted to Picker and Apps Script web origins. Google Auth is configured as TiddlyDock in external testing mode with the owner’s private and school accounts as test users. The project number is saved in Script Properties; the final key-value field is prepared for the owner to paste and save. No Picker success is claimed yet. Switching the Apps Script Cloud project requires renewed runtime Google consent; the existing deployment URL and Drive wiki contents are retained.
+Google Picker is operational after the approved Cloud setup, manual key entry and renewed runtime consent. The dedicated project has Picker and Drive APIs enabled, a Picker-only key restricted to Apps Script web origins, and private/school test users in external testing mode.
 
-Actual multi-file Picker switching, another Google account/read-only sharing, a physical iPad, the full music wiki and the TiddlyDrive comparison are still outstanding. Two distinct file IDs and cross-user session rejection are covered by simulation, not yet by a live two-file/account experiment. Existing production remains unchanged.
+[Run 48569860053](https://github.com/maans/TiddlyDock/actions/runs/48569860053) published and read back version **10**, commit `4bc43de2dfc072f2da87e98f4e51b1443b6ca7f6`. The live Picker exposed a leftover fixed-file guard in the client callback; this release removes it and adds three chooser regression tests (74 total at that commit). The real Picker then opened the disposable fixture, saved a Unicode edit with a verified Drive ACK, and the app's “Åbn anden wiki” link opened a second, ordinary empty TiddlyWiki with its own file ID and controller. The second wiki was only read; independent two-file writes are not yet claimed.
+
+Another Google account/read-only sharing, a physical iPad, the full music wiki and the TiddlyDrive comparison are still outstanding. Cross-user session rejection is covered by simulation. Existing production remains unchanged.
 
 ## Timing instrumentation release
 
 [Run 48567060903](https://github.com/maans/TiddlyDock/actions/runs/48567060903) publishes separate client serialization/compression/RPC timings and server session/Drive timings. They are intended to locate the remaining delay; no new speed claim is made before collecting actual measurements.
+
+
+## First detailed save sample (version 10)
+
+The 2.55 MB fixture reports the following client DOM timings after a real Unicode edit and verified ACK. This is one sample, not a median or a performance acceptance result.
+
+| Phase | Milliseconds |
+| --- | ---: |
+| Idle | 1,008 |
+| Client serialization | 106 |
+| Client compression | 107 |
+| RPC including server | 15,206 |
+| Total | 16,427 |
+| Server preparation | 3,898 |
+| Server lock | 311 |
+| Server metadata preflight | 169 |
+| Server upload and response | 7,245 |
+| Server verification after receipt | 0 |
+| Server application | 11,776 |
+
+A following optimization avoids materializing the full HTML as an Apps Script `Byte[]` on saves: SHA-256 uses an explicit UTF-8 string digest, the size limit uses UTF-8 byte counting, and UrlFetch receives the HTML string with an explicit UTF-8 content type. These are documented Google APIs ([Utilities](https://developers.google.com/apps-script/reference/utilities/utilities), [UrlFetchApp](https://developers.google.com/apps-script/reference/url-fetch/url-fetch-app)). Unicode and byte-limit semantics remain tested. Its live performance is pending deployment and measurement.

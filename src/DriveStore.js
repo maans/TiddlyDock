@@ -11,8 +11,24 @@ function dockFileId_(value) {
 }
 
 function dockHash_(bytes) {
-  return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, bytes)
+  return (typeof bytes === 'string' ?
+    Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, bytes, Utilities.Charset.UTF_8) :
+    Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, bytes))
     .map(function (b) { return ('0' + (b & 255).toString(16)).slice(-2); }).join('');
+}
+
+// Count UTF-8 bytes without materializing a multi-megabyte Apps Script Byte[].
+function dockUtf8Size_(text) {
+  let size=0;
+  for(let i=0;i<text.length;i++) {
+    const code=text.charCodeAt(i);
+    if(code<128) size++;
+    else if(code<2048) size+=2;
+    else if(code>=0xD800 && code<=0xDBFF && i+1<text.length &&
+      text.charCodeAt(i+1)>=0xDC00 && text.charCodeAt(i+1)<=0xDFFF) {size+=4;i++;}
+    else size+=3;
+  }
+  return size;
 }
 
 function dockDriveRequest_(fileId, kind, payload, metrics) {
@@ -35,7 +51,7 @@ function dockDriveRequest_(fileId, kind, payload, metrics) {
   if (metrics) {
     metrics.driveRequests++;
     if (media) metrics.fullReads++;
-    if (upload) metrics.uploadedBytes += payload.length;
+    if (upload) metrics.uploadedBytes += typeof payload === 'string' ? dockUtf8Size_(payload) : payload.length;
   }
   const response = UrlFetchApp.fetch(url, options);
   const code = response.getResponseCode();
@@ -103,9 +119,9 @@ function dockSaveWiki(request) {
   const fileId = dockFileId_(request.fileId);
   const html = dockUnpack_(request);
   dockCheckHtml_(html);
-  const bytes = Utilities.newBlob(html, 'text/html', 'wiki.html').getBytes();
-  if (bytes.length > DOCK_MAX_WIKI_BYTES) throw new Error('Wikien er for stor til gemning (maks. 9,5 MB).');
-  const targetSha = dockHash_(bytes);
+  const size = dockUtf8Size_(html);
+  if (size > DOCK_MAX_WIKI_BYTES) throw new Error('Wikien er for stor til gemning (maks. 9,5 MB).');
+  const targetSha = dockHash_(html);
   const metrics = {driveRequests: 0, fullReads: 0, uploadedBytes: 0,
     timings: {prepareMs: Date.now() - startedAt}};
   const lockStarted = Date.now();
@@ -124,7 +140,7 @@ function dockSaveWiki(request) {
     metrics.timings.preflightMs = Date.now() - preflightStarted;
     if (currentSha === targetSha) {
       metrics.timings.totalMs = Date.now() - startedAt;
-      return {ok: true, baseSha: currentSha, size: bytes.length, alreadySaved: true,
+      return {ok: true, baseSha: currentSha, size: size, alreadySaved: true,
         savedAt: new Date().toISOString(), preflight: preflight, verification: preflight, metrics: metrics};
     }
     if (currentSha !== request.baseSha) {
@@ -133,7 +149,7 @@ function dockSaveWiki(request) {
         'Intet er overskrevet. Hent din egen kopi med Gem-knappen.', metrics: metrics};
     }
     const uploadStarted = Date.now();
-    const uploaded = dockMetadata_(dockDriveRequest_(fileId, 'upload', bytes, metrics), fileId);
+    const uploaded = dockMetadata_(dockDriveRequest_(fileId, 'upload', html, metrics), fileId);
     metrics.timings.uploadMs = Date.now() - uploadStarted;
     const verifyStarted = Date.now();
     let confirmedSha = dockMetadataSha_(uploaded);
@@ -152,7 +168,7 @@ function dockSaveWiki(request) {
     }
     metrics.timings.verifyMs = Date.now() - verifyStarted;
     metrics.timings.totalMs = Date.now() - startedAt;
-    return {ok: true, baseSha: confirmedSha, size: bytes.length, savedAt: new Date().toISOString(),
+    return {ok: true, baseSha: confirmedSha, size: size, savedAt: new Date().toISOString(),
       preflight: preflight, verification: verification, metrics: metrics};
   } finally {
     lock.releaseLock();

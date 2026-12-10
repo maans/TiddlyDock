@@ -194,3 +194,19 @@ test('injected status script is unchanged and adds no native save override', () 
     assert.doesNotMatch(text, /saverHandler\.savers\.(push|unshift)|tm-save-wiki/);
   }
 });
+
+
+test('UTF-8 size and string digest preserve exact Danish, emoji and replacement bytes', () => {
+  const h=harness();
+  for(const text of ['ASCII','ÆØÅ æøå 🎵','漢字','\uD800','\uDC00','\uD800x','\uD800\uDFFF']) {
+    assert.equal(h.context.dockUtf8Size_(text),Buffer.byteLength(text));
+    assert.equal(h.context.dockHash_(text),hash(text));
+  }
+  const content=html.replace('xxx','ÆØÅ æøå 🎵 漢字');
+  const result=h.context.dockSaveWiki(h.request(content));
+  assert.equal(result.ok,true);
+  assert.equal(result.size,Buffer.byteLength(content));
+  assert.equal(result.metrics.uploadedBytes,Buffer.byteLength(content));
+  assert.equal(h.current(),content);
+  assert.equal(result.baseSha,hash(content));
+});

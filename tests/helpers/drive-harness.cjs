@@ -30,6 +30,7 @@ function harness(options = {}) {
       base64EncodeWebSafe:value=>Buffer.from(value).toString('base64url'),
       base64DecodeWebSafe:value=>[...Buffer.from(value,'base64url')],
       DigestAlgorithm: {SHA_256: 'sha256'},
+      Charset: {UTF_8: 'UTF-8'},
       computeDigest: (_, bytes) => [...crypto.createHash('sha256').update(Buffer.from(bytes)).digest()],
       newBlob: blob,
       base64Encode: bytes => Buffer.from(bytes).toString('base64'),
@@ -41,7 +42,7 @@ function harness(options = {}) {
       const parsed = new URL(url);
       const kind = opts.method === 'patch' ? 'upload' : parsed.searchParams.get('alt') === 'media' ? 'content' : 'metadata';
       const call = {kind, method: opts.method, fileId: parsed.pathname.split('/').pop(),
-        sentBytes: opts.payload ? opts.payload.length : 0, receivedBytes: 0, url, headers: opts.headers};
+        sentBytes: opts.payload ? Buffer.byteLength(Buffer.from(opts.payload)) : 0, receivedBytes: 0, url, headers: opts.headers};
       calls.push(call);
       if (options.fetchThrows === kind) throw Error('Simulated network failure');
       current=files[call.fileId];
