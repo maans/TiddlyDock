@@ -1,0 +1,90 @@
+/** Generic per-user, per-tab sessions. Tokens are never part of the saved wiki. */
+function dockUser_() {
+  const email=String(Session.getEffectiveUser().getEmail() || '').trim().toLowerCase();
+  if (!email) throw new Error('Log ind med den Google-konto, der skal åbne wikien.');
+  return email;
+}
+function dockSessionSecret_() {
+  const props=PropertiesService.getScriptProperties();
+  let secret=props.getProperty('TIDDLYDOCK_SESSION_SECRET');
+  if (secret) return secret;
+  const lock=LockService.getScriptLock();
+  if (!lock.tryLock(10000)) throw new Error('Forbindelsen er optaget. Prøv igen.');
+  try {
+    secret=props.getProperty('TIDDLYDOCK_SESSION_SECRET');
+    if (!secret) {
+      secret=Utilities.getUuid()+Utilities.getUuid();
+      props.setProperty('TIDDLYDOCK_SESSION_SECRET',secret);
+    }
+    return secret;
+  } finally {lock.releaseLock();}
+}
+function dockSign_(body) {
+  return Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(body,dockSessionSecret_()));
+}
+function dockIssueSession_(fileId) {
+  const body=Utilities.base64EncodeWebSafe(JSON.stringify({version:1,fileId:dockFileId_(fileId),
+    user:dockHash_(Utilities.newBlob(dockUser_()).getBytes()),expires:Date.now()+86400000,nonce:Utilities.getUuid()}));
+  return body+'.'+dockSign_(body);
+}
+function dockSessionFile_(token) {
+  if (typeof token!=='string' || token.length>3000) throw new Error('Ugyldig wiki-session. Genindlæs siden.');
+  const parts=token.split('.');
+  if (parts.length!==2) throw new Error('Ugyldig wiki-session. Genindlæs siden.');
+  const expected=dockSign_(parts[0]);
+  let different=expected.length^parts[1].length;
+  for(let i=0;i<expected.length;i++) different|=expected.charCodeAt(i)^(parts[1].charCodeAt(i)||0);
+  if (different) throw new Error('Wiki-sessionen kunne ikke bekræftes. Genindlæs siden.');
+  let data;
+  try {data=JSON.parse(Utilities.newBlob(Utilities.base64DecodeWebSafe(parts[0])).getDataAsString('UTF-8'));}
+  catch (_) {throw new Error('Ugyldig wiki-session. Genindlæs siden.');}
+  if (!data || data.version!==1 || !Number.isSafeInteger(data.expires) || data.expires<=Date.now() ||
+      data.user!==dockHash_(Utilities.newBlob(dockUser_()).getBytes())) {
+    throw new Error('Wiki-sessionen er udløbet eller tilhører en anden konto. Hent en lokal kopi, og genindlæs siden.');
+  }
+  return dockFileId_(data.fileId);
+}
+function dockSaveSession(request) {
+  if (!request) throw new Error('Mangler wiki-session.');
+  return dockSaveWiki(Object.assign({},request,{fileId:dockSessionFile_(request.session)}));
+}
+function dockPickerConfig() {
+  dockUser_();
+  const props=PropertiesService.getScriptProperties();
+  const projectNumber=String(props.getProperty('TIDDLYDOCK_GCP_PROJECT_NUMBER')||props.getProperty('OLAV_GCP_PROJECT_NUMBER')||'').trim();
+  const apiKey=String(props.getProperty('TIDDLYDOCK_PICKER_API_KEY')||props.getProperty('OLAV_PICKER_API_KEY')||'').trim();
+  if (!/^\d+$/.test(projectNumber)||!/^AIza[\w-]{25,}$/.test(apiKey)) {
+    throw new Error('Google-filvælgeren mangler opsætning. Du kan åbne en fil via dens link, hvis TiddlyDock allerede har adgang.');
+  }
+  return {projectNumber,apiKey,oauthToken:ScriptApp.getOAuthToken()};
+}
+function dockPrepareHtml_(blob,context) {
+  const html=blob.getDataAsString('UTF-8');
+  dockCheckHtml_(html);
+  if (!/<\/head\s*>/i.test(html)) throw new Error('Wikien mangler et afsluttet head-element.');
+  const serialized=JSON.stringify(context).replace(/</g,'\\u003c');
+  // No legacy opening token: the known embedded controller stays inactive.
+  const injected='<script>window.__TIDDLYDOCK_CONTEXT__='+serialized+';'+
+    dockBrowserScript_().replace(/<\/script/gi,'<\\/script')+'<\/script>';
+  return html.replace(/<\/head\s*>/i,injected+'</head>');
+}
+function dockOpenWiki(request) {
+  dockUser_();
+  const fileId=dockFileId_(request && request.fileId);
+  try {
+    const meta=dockMetadata_(dockDriveRequest_(fileId,'metadata'),fileId);
+    const blob=dockReadWikiBlob_(fileId);
+    if (blob.getBytes().length>DOCK_MAX_WIKI_BYTES) throw new Error('Wikien er større end TiddlyDocks nuværende grænse på 9,5 MB.');
+    const canEdit=!!(meta.capabilities && meta.capabilities.canEdit===true && meta.capabilities.canModifyContent===true);
+    const context={session:dockIssueSession_(fileId),baseSha:dockHash_(blob.getBytes()),
+      fileId,name:String(meta.name || 'wiki.html'),canEdit,waitMs:1000,appUrl:olavWebAppUrl_()};
+    const html=dockPrepareHtml_(blob,context);
+    const plain=request.plain===true;
+    const packed=plain?null:Utilities.gzip(Utilities.newBlob(html,'text/html','wiki.html'),'wiki.html.gz').getBytes();
+    return {ok:true,encoding:plain?'plain':'gzip-base64',data:plain?html:Utilities.base64Encode(packed),
+      sourceBytes:blob.getBytes().length,transportBytes:plain?Utilities.newBlob(html).getBytes().length:packed.length};
+  } catch(error) {
+    if(error.dockNeedsPicker)return {ok:false,needsPicker:true};
+    throw error;
+  }
+}

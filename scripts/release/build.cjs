@@ -6,7 +6,7 @@ function build({root,output,commit}) {
   if (!/^[0-9a-f]{40}$/.test(commit || '')) throw Error('A full GitHub commit SHA is required.');
   fs.rmSync(output,{recursive:true,force:true});
   fs.mkdirSync(output,{recursive:true});
-  const sources = ['src/DriveStore.js','migration/LegacyApi.js','migration/LegacyStatus.js','migration/Kode.js','migration/Filvalg.html','migration/appsscript.json'];
+  const sources = ['src/App.js','src/Browser.js','src/DriveStore.js','migration/LegacyApi.js','migration/LegacyStatus.js','migration/Kode.js','migration/Filvalg.html','migration/appsscript.json'];
   for (const source of sources) {
     let content = fs.readFileSync(path.join(root,source),'utf8');
     if (source.endsWith('Kode.js')) {
@@ -33,7 +33,7 @@ function build({root,output,commit}) {
     }
     hashes[name] = sha256(content);
   }
-  const manifest = {schema:1,commit,digest:digestFiles(hashes),files:hashes};
+  const manifest = {schema:2,commit,digest:digestFiles(hashes),files:hashes};
   fs.writeFileSync(path.join(output,'release-manifest.json'),JSON.stringify(manifest,null,2)+'\n');
   return verifyArtifact(output,commit);
 }

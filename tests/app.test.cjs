@@ -1,0 +1,68 @@
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const vm=require('node:vm');
+const {harness,fileId,html,hash}=require('./helpers/drive-harness.cjs');
+function app(options={}) {
+ const h=harness(options);
+ for(const name of ['src/Browser.js','src/App.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'..',name),'utf8'),h.context);
+ return h;
+}
+test('generic opening validates requested file and supplies a session-only controller',()=>{
+ const h=app(),result=h.context.dockOpenWiki({fileId,plain:true});
+ assert.equal(result.ok,true);assert.match(result.data,/__TIDDLYDOCK_CONTEXT__/);assert.doesNotMatch(result.data,/__OLAV_AUTOSAVE_BASE__/);
+ assert.match(result.data,/dockSaveSession/);assert.match(result.data,/waitMs/);
+ assert.deepEqual(h.calls.map(x=>x.kind),['metadata','content']);assert.equal(h.current(),html);
+ const context=JSON.parse(result.data.match(/window.__TIDDLYDOCK_CONTEXT__=(.*?);/)[1]);
+ assert.equal(context.waitMs,1000);assert.equal(context.canEdit,true);assert.equal(h.context.dockSessionFile_(context.session),fileId);
+});
+test('session binds two tabs to different files and ignores a substituted save target',()=>{
+ const other='second-wiki-file-67890',h=app({files:{[other]:html.replace('xxx','yyy')}});
+ const a=h.context.dockIssueSession_(fileId),b=h.context.dockIssueSession_(other);
+ assert.notEqual(a,b);assert.equal(h.context.dockSessionFile_(b),other);
+ const changed=html.replace('xxx','new');
+ h.context.dockSaveSession({session:a,fileId:other,baseSha:hash(html),encoding:'plain',data:changed});
+ assert.equal(h.current(fileId),changed);assert.equal(h.current(other),html.replace('xxx','yyy'));
+ assert.equal(h.calls.filter(x=>x.kind==='upload')[0].fileId,fileId);
+});
+test('modified or expired sessions cannot reach Drive',()=>{
+ const h=app(),token=h.context.dockIssueSession_(fileId);
+ assert.throws(()=>h.context.dockSaveSession({session:token+'x'}),/bekræftes/);
+ const data=JSON.parse(Buffer.from(token.split('.')[0],'base64url'));data.expires=1;
+ const body=Buffer.from(JSON.stringify(data)).toString('base64url');
+ assert.throws(()=>h.context.dockSessionFile_(body+'.'+h.context.dockSign_(body)),/udløbet/);
+ assert.equal(h.calls.length,0);
+});
+test('session belongs to its Google account, not merely the script',()=>{
+ const properties={TIDDLYDOCK_SESSION_SECRET:'test-shared-signing-secret'};
+ const a=app({properties,email:'first@example.invalid'}),b=app({properties,email:'second@example.invalid'});
+ const token=a.context.dockIssueSession_(fileId);
+ assert.throws(()=>b.context.dockSessionFile_(token),/anden konto/);assert.equal(b.calls.length,0);
+});
+test('read-only wiki opens with download mode; server still refuses writes',()=>{
+ const h=app({readOnly:true}),result=h.context.dockOpenWiki({fileId,plain:true});
+ const c=JSON.parse(result.data.match(/window.__TIDDLYDOCK_CONTEXT__=(.*?);/)[1]);assert.equal(c.canEdit,false);
+ assert.throws(()=>h.context.dockSaveSession({session:c.session,baseSha:hash(html),encoding:'plain',data:html.replace('xxx','yyy')}),/skriveadgang/);
+ assert.equal(h.calls.some(x=>x.kind==='upload'),false);
+});
+test('non-wiki HTML and unsafe IDs cannot produce a session page',()=>{
+ const h=app();assert.throws(()=>h.context.dockOpenWiki({fileId:'../../bad'}),/fil-ID/);assert.equal(h.calls.length,0);
+ const bad=app({current:'<!doctype html><html><head></head><body>'+'.'.repeat(2500)+'</body></html>'});
+ assert.throws(()=>bad.context.dockOpenWiki({fileId,plain:true}),/komplet TiddlyWiki/);
+});
+test('bootstrap uses fileId or Drive open state and safely escapes script delimiters',()=>{
+ const h=app();let output;
+ h.context.HtmlService={createHtmlOutputFromFile:()=>({getContent:()=>'<script>/*TIDDLYDOCK_BOOTSTRAP*/</script>'}),
+  createHtmlOutput:text=>{output=text;return {setTitle(){return this;},setXFrameOptionsMode(){return this;}};},XFrameOptionsMode:{ALLOWALL:1}};
+ vm.runInContext(fs.readFileSync(path.join(__dirname,'../migration/Kode.js'),'utf8'),h.context);
+ h.context.doGet({parameter:{fileId:'</script><script>bad()'}});assert.equal((output.match(/<script>/g)||[]).length,1);assert.match(output,/\\u003c/);
+ h.context.doGet({parameter:{state:JSON.stringify({action:'open',ids:['other-wiki-12345']})}});assert.match(output,/other-wiki-12345/);
+ h.context.doGet({parameter:{choose:'1',fileId}});assert.match(output,/"fileId":""/);
+});
+
+test('an inaccessible file asks for Picker rather than manufacturing a session',()=>{
+ const h=app(),result=h.context.dockOpenWiki({fileId:'not-authorized-wiki-12345',plain:true});
+ assert.equal(result.ok,false);assert.equal(result.needsPicker,true);assert.equal(result.data,undefined);
+ assert.deepEqual(h.calls.map(x=>x.kind),['metadata']);
+});

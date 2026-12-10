@@ -10,14 +10,14 @@ function runClasp(args,cwd) {
   if (result.error || result.status !== 0) throw Error('clasp operation failed; credentials and provider output have been withheld.');
   return result.stdout.trim();
 }
-function createConfig(work,scriptId,sourceDir,auth) {
+function createConfig(work,scriptId,sourceDir,auth,fileNames=FILES) {
   fs.mkdirSync(work,{recursive:true,mode:0o700});
   const authFile = path.join(work,'.clasprc.json');
   fs.writeFileSync(authFile,auth,{mode:0o600});
   const config = path.join(work,'.clasp.json');
   fs.writeFileSync(config,JSON.stringify({scriptId,rootDir:sourceDir}),{mode:0o600});
   const ignore = path.join(work,'.claspignore');
-  fs.writeFileSync(ignore,'**/**\n' + FILES.map(name=>'!'+name).join('\n')+'\n');
+  fs.writeFileSync(ignore,'**/**\n' + fileNames.map(name=>'!'+name).join('\n')+'\n');
   return ['--auth',authFile,'--project',config,'--ignore',ignore,'--json'];
 }
 async function deploy(options,runner=runClasp) {
@@ -47,7 +47,7 @@ async function deploy(options,runner=runClasp) {
     const sourceDir = path.join(work,'src');
     fs.mkdirSync(sourceDir);
     for (const [name,content] of Object.entries(files)) fs.writeFileSync(path.join(sourceDir,name),content);
-    const prefix = createConfig(work,scriptId,sourceDir,auth);
+    const prefix = createConfig(work,scriptId,sourceDir,auth,Object.keys(files));
     const command = (...args) => JSON.parse(runner([...prefix,...args],work));
     const findDeployment = () => {
       const list = command('list-deployments');
@@ -60,13 +60,13 @@ async function deploy(options,runner=runClasp) {
     record.previousVersion = previous.versionNumber;
     const status = command('show-file-status');
     const selected = (status.filesToPush || []).map(file=>path.relative(sourceDir,path.resolve(work,file))).sort();
-    if (JSON.stringify(selected) !== JSON.stringify(FILES)) throw Error('clasp selected files outside the app allowlist.');
+    if (JSON.stringify(selected) !== JSON.stringify(Object.keys(files).sort())) throw Error('clasp selected files outside the app allowlist.');
     saveRecord();
     function checkVersion(version) {
       const verifyDir = fs.mkdtempSync(path.join(work,'verify-'));
       const remoteDir = path.join(verifyDir,'src');
       fs.mkdirSync(remoteDir);
-      const verifyPrefix = createConfig(verifyDir,scriptId,remoteDir,auth);
+      const verifyPrefix = createConfig(verifyDir,scriptId,remoteDir,auth,Object.keys(files));
       JSON.parse(runner([...verifyPrefix,'pull','--versionNumber',String(version)],verifyDir));
       verifyRemote(remoteDir,files);
     }

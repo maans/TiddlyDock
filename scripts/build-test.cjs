@@ -3,7 +3,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const root = path.join(__dirname, '..');
 const out = path.join(root, 'build/test');
-const sources = ['src/DriveStore.js', 'migration/LegacyApi.js', 'migration/LegacyStatus.js',
+const sources = ['src/App.js','src/Browser.js','src/DriveStore.js', 'migration/LegacyApi.js', 'migration/LegacyStatus.js',
   'migration/Kode.js', 'migration/Filvalg.html', 'migration/appsscript.json'];
 // Recreate only this generated directory; never copy local credentials or reference exports.
 fs.rmSync(out, {recursive: true, force: true});
@@ -17,4 +17,4 @@ for (const source of sources) {
   if (source.endsWith('.json')) JSON.parse(content);
   fs.writeFileSync(path.join(out, path.basename(source)), content);
 }
-console.log('Prepared six validated files in build/test. No push or deployment performed.');
+console.log('Prepared eight validated files in build/test. No push or deployment performed.');

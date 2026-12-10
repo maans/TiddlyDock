@@ -5,7 +5,7 @@ const os=require('node:os');
 const path=require('node:path');
 const {build}=require('../scripts/release/build.cjs');
 const {deploy,CLASP_VERSION}=require('../scripts/release/deploy.cjs');
-const {FILES,sha256,verifyArtifact,environmentFiles,verifyRecord,verifyRemote}=require('../scripts/release/artifact.cjs');
+const {FILES,sha256,digestFiles,verifyArtifact,environmentFiles,verifyRecord,verifyRemote}=require('../scripts/release/artifact.cjs');
 const {validateRun}=require('../scripts/release/input.cjs');
 const root=path.resolve(__dirname,'..'), commit='a'.repeat(40);
 function fixture(t) {
@@ -19,7 +19,7 @@ function fixture(t) {
 function fake(options, fault) {
   const calls=[],tempDirs=[];
   let published=7,lists=0,pushedFiles;
-  const files=environmentFiles(options.artifact,options.environment);
+  const files=environmentFiles(options.artifact,options.environment),names=Object.keys(files).sort();
   const runner=(args,cwd)=>{
     if(args[0]==='--version')return CLASP_VERSION;
     const cmd=args[7]; calls.push(cmd);tempDirs.push(cwd);
@@ -29,12 +29,12 @@ function fake(options, fault) {
       case 'list-deployments':
         lists++;
         return JSON.stringify(fault==='missing' ? [] : [{deploymentId:options.env.APPS_SCRIPT_DEPLOYMENT_ID,versionNumber:fault==='race' && lists===2?88:((fault==='eventual' && lists===3) || (fault==='never-confirm' && lists>=3))?7:published}]);
-      case 'show-file-status':return JSON.stringify({filesToPush:[...FILES.map(n=>path.join(config.rootDir,n)),...(fault==='extra'?['unwanted.js']:[])]});
-      case 'push':pushedFiles=Object.fromEntries(FILES.map(n=>[n,fs.readFileSync(path.join(config.rootDir,n),'utf8')]));return JSON.stringify(FILES);
+      case 'show-file-status':return JSON.stringify({filesToPush:[...names.map(n=>path.join(config.rootDir,n)),...(fault==='extra'?['unwanted.js']:[])]});
+      case 'push':pushedFiles=Object.fromEntries(names.map(n=>[n,fs.readFileSync(path.join(config.rootDir,n),'utf8')]));return JSON.stringify(names);
       case 'create-version':return JSON.stringify({versionNumber:8});
       case 'pull':
         for(const [name,content]of Object.entries(files))fs.writeFileSync(path.join(config.rootDir,name),content+(fault==='corrupt' && name==='Kode.js'?'bad':''));
-        return JSON.stringify({pulledFiles:FILES});
+        return JSON.stringify({pulledFiles:names});
       case 'update-deployment':published=Number(args[10]);return JSON.stringify({deploymentId:options.env.APPS_SCRIPT_DEPLOYMENT_ID,versionNumber:published});
       default:throw Error('Unexpected fake command '+cmd);
     }
@@ -48,7 +48,7 @@ function receipt(f,environment='test') {
 test('release artifact is deterministic, complete and free of private config',t=>{
   const f=fixture(t),other=path.join(f.work,'second');
   assert.deepEqual(build({root,output:other,commit}),f.manifest);
-  assert.equal(FILES.length,7);
+  assert.equal(FILES.length,9);
   assert.equal(JSON.parse(fs.readFileSync(path.join(other,'appsscript.json'))).timeZone,'Europe/Berlin');
   assert.match(fs.readFileSync(path.join(other,'Kode.js'),'utf8'),new RegExp('git:'+commit));
   assert.equal(JSON.parse(fs.readFileSync(path.join(other,'appsscript.json'))).webapp,undefined);
@@ -130,4 +130,13 @@ test('persistently unconfirmed deployment stays failed after bounded reads',asyn
  await assert.rejects(deploy(f,mock.runner),/not confirmed/);
  assert.deepEqual(pauses,[1000,2000,4000,8000,15000]);assert.equal(mock.calls.filter(x=>x==='update-deployment').length,1);
  const saved=JSON.parse(fs.readFileSync(path.join(f.recordDir,'deployment-record.json')));assert.equal(saved.state,'failed');
+});
+
+test('current tooling still accepts and restores the original seven-file release format',async t=>{
+ const f=fixture(t),m=f.manifest;
+ for(const name of ['App.js','Browser.js']){fs.unlinkSync(path.join(f.artifact,name));delete m.files[name];}
+ m.schema=1;m.digest=digestFiles(m.files);fs.writeFileSync(path.join(f.artifact,'release-manifest.json'),JSON.stringify(m));
+ assert.equal(Object.keys(verifyArtifact(f.artifact).files).length,7);
+ f.operation='rollback';f.receipt=receipt(f);const mock=fake(f);
+ const record=await deploy(f,mock.runner);assert.equal(record.version,4);assert.equal(Object.keys(mock.pushedFiles).length,7);
 });

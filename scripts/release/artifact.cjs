@@ -1,17 +1,19 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
-const FILES = ['DriveStore.js','Filvalg.html','Kode.js','LegacyApi.js','LegacyStatus.js','ReleaseInfo.js','appsscript.json'].sort();
+const FILES = ['App.js','Browser.js','DriveStore.js','Filvalg.html','Kode.js','LegacyApi.js','LegacyStatus.js','ReleaseInfo.js','appsscript.json'].sort();
+const LEGACY_FILES=FILES.filter(name=>!['App.js','Browser.js'].includes(name));
 const sha256 = value => crypto.createHash('sha256').update(value).digest('hex');
 const digestFiles = hashes => sha256(JSON.stringify(Object.keys(hashes).sort().map(name => [name, hashes[name]])));
 function verifyArtifact(directory, expectedCommit) {
   const manifest = JSON.parse(fs.readFileSync(path.join(directory, 'release-manifest.json'), 'utf8'));
-  if (manifest.schema !== 1 || !/^[0-9a-f]{40}$/.test(manifest.commit || '')) throw Error('Invalid release manifest.');
+  if (![1,2].includes(manifest.schema) || !/^[0-9a-f]{40}$/.test(manifest.commit || '')) throw Error('Invalid release manifest.');
   if (expectedCommit && manifest.commit !== expectedCommit) throw Error('Artifact commit differs from approved commit.');
+  const allowed=manifest.schema===1?LEGACY_FILES:FILES;
   const names = fs.readdirSync(directory).sort();
-  if (JSON.stringify(names) !== JSON.stringify([...FILES,'release-manifest.json'].sort())) throw Error('Artifact file allowlist mismatch.');
-  if (JSON.stringify(Object.keys(manifest.files || {}).sort()) !== JSON.stringify(FILES)) throw Error('Manifest file allowlist mismatch.');
-  for (const name of FILES) {
+  if (JSON.stringify(names) !== JSON.stringify([...allowed,'release-manifest.json'].sort())) throw Error('Artifact file allowlist mismatch.');
+  if (JSON.stringify(Object.keys(manifest.files || {}).sort()) !== JSON.stringify(allowed)) throw Error('Manifest file allowlist mismatch.');
+  for (const name of allowed) {
     const file = path.join(directory, name);
     if (!fs.lstatSync(file).isFile() || fs.lstatSync(file).isSymbolicLink()) throw Error('Artifact contains a non-regular file.');
     if (sha256(fs.readFileSync(file)) !== manifest.files[name]) throw Error('Artifact checksum mismatch: ' + name);
@@ -23,7 +25,8 @@ function verifyArtifact(directory, expectedCommit) {
 }
 function environmentFiles(directory, environment) {
   if (!['test','production'].includes(environment)) throw Error('Unknown deployment environment.');
-  const files = Object.fromEntries(FILES.map(name => [name, fs.readFileSync(path.join(directory,name),'utf8')]));
+  const allowed=Object.keys(verifyArtifact(directory).files).sort();
+  const files = Object.fromEntries(allowed.map(name => [name, fs.readFileSync(path.join(directory,name),'utf8')]));
   const manifest = JSON.parse(files['appsscript.json']);
   manifest.webapp = {executeAs:'USER_ACCESSING', access:environment === 'test' ? 'MYSELF' : 'ANYONE'};
   files['appsscript.json'] = JSON.stringify(manifest,null,2) + '\n';
@@ -36,8 +39,9 @@ function canonicalJson(value) {
 }
 function verifyRemote(directory, files) {
   const names = fs.readdirSync(directory).filter(name => !name.startsWith('.')).sort();
-  if (JSON.stringify(names) !== JSON.stringify(FILES)) throw Error('Google version file allowlist mismatch.');
-  for (const name of FILES) {
+  const allowed=Object.keys(files).sort();
+  if (JSON.stringify(names) !== JSON.stringify(allowed)) throw Error('Google version file allowlist mismatch.');
+  for (const name of allowed) {
     const actual=fs.readFileSync(path.join(directory,name),'utf8');
     const same=name==='appsscript.json'
       ? JSON.stringify(canonicalJson(JSON.parse(actual)))===JSON.stringify(canonicalJson(JSON.parse(files[name])))
