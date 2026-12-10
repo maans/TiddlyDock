@@ -88,7 +88,19 @@ async function deploy(options,runner=runClasp) {
     const updated = command('update-deployment',deploymentId,'--versionNumber',String(version),
       '--description','TiddlyDock ' + operation + ' git:' + manifest.commit);
     if (updated.deploymentId !== deploymentId || updated.versionNumber !== version) throw Error('Unexpected deployment update response.');
-    if (findDeployment().versionNumber !== version) throw Error('Published version was not confirmed.');
+    // Deployment listings may briefly show the replaced version after a successful update.
+    // Retry reads only; never repeat the mutation to hide an uncertain outcome.
+    const pause=options.pause || (ms=>new Promise(resolve=>setTimeout(resolve,ms)));
+    let confirmed=false;
+    record.confirmationVersions=[];
+    const delays=[1000,2000,4000,8000,15000];
+    for (let attempt=0;attempt<=delays.length;attempt++) {
+      const observed=findDeployment().versionNumber;
+      record.confirmationVersions.push(observed);
+      if (observed===version) {confirmed=true;break;}
+      if (attempt<delays.length) await pause(delays[attempt]);
+    }
+    if (!confirmed) throw Error('Published version was not confirmed.');
     record.state = 'published-api-verified';
     record.publishedAt = new Date().toISOString();
     saveRecord();

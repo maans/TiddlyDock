@@ -28,7 +28,7 @@ function fake(options, fault) {
     switch(cmd){
       case 'list-deployments':
         lists++;
-        return JSON.stringify(fault==='missing' ? [] : [{deploymentId:options.env.APPS_SCRIPT_DEPLOYMENT_ID,versionNumber:fault==='race' && lists===2?88:published}]);
+        return JSON.stringify(fault==='missing' ? [] : [{deploymentId:options.env.APPS_SCRIPT_DEPLOYMENT_ID,versionNumber:fault==='race' && lists===2?88:((fault==='eventual' && lists===3) || (fault==='never-confirm' && lists>=3))?7:published}]);
       case 'show-file-status':return JSON.stringify({filesToPush:[...FILES.map(n=>path.join(config.rootDir,n)),...(fault==='extra'?['unwanted.js']:[])]});
       case 'push':pushedFiles=Object.fromEntries(FILES.map(n=>[n,fs.readFileSync(path.join(config.rootDir,n),'utf8')]));return JSON.stringify(FILES);
       case 'create-version':return JSON.stringify({versionNumber:8});
@@ -117,4 +117,17 @@ test('Google manifest formatting may vary; scopes and access may not',t=>{
   manifest.webapp.access='ANYONE';
   fs.writeFileSync(path.join(remote,'appsscript.json'),JSON.stringify(manifest));
   assert.throws(()=>verifyRemote(remote,files),/content mismatch/);
+});
+
+test('eventually consistent deployment listing is retried without repeating update',async t=>{
+ const f=fixture(t),mock=fake(f,'eventual'),pauses=[];f.pause=async ms=>pauses.push(ms);
+ const result=await deploy(f,mock.runner);
+ assert.equal(result.state,'published-api-verified');assert.deepEqual(pauses,[1000]);
+ assert.equal(mock.calls.filter(x=>x==='update-deployment').length,1);
+});
+test('persistently unconfirmed deployment stays failed after bounded reads',async t=>{
+ const f=fixture(t),mock=fake(f,'never-confirm'),pauses=[];f.pause=async ms=>pauses.push(ms);
+ await assert.rejects(deploy(f,mock.runner),/not confirmed/);
+ assert.deepEqual(pauses,[1000,2000,4000,8000,15000]);assert.equal(mock.calls.filter(x=>x==='update-deployment').length,1);
+ const saved=JSON.parse(fs.readFileSync(path.join(f.recordDir,'deployment-record.json')));assert.equal(saved.state,'failed');
 });
