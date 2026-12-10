@@ -1,5 +1,8 @@
 # Universal controller: live Google/browser checks
 
+**Current test status:** version 17, 86 passing tests. Private owner, school writer and school reader are verified on Chrome/macOS. See the latest sections below for live access, standalone-copy and checksum evidence; earlier sections are historical measurements.
+
+
 2026-12-10, isolated private test deployment, Chrome/macOS.
 
 [PR #2](https://github.com/maans/TiddlyDock/pull/2) introduced generic opening, signed file/user sessions and an app-delivered controller. [Run 48563805465](https://github.com/maans/TiddlyDock/actions/runs/48563805465) published Google version **8**, commit `63f96db9f8d3f781a76b07d67ddbaa89e46ffd6e`, after exact code readback and manifest verification. 71 tests pass locally and in GitHub CI.
@@ -112,3 +115,34 @@ The release tooling now supports an explicit test-environment variable `TEST_WEB
 
 
 A second version-14 opening sample measured **4,052 ms** for the small fixture (server 2,119 ms, RPC 3,852 ms, boot 180 ms), and **5,983 ms** for the music copy (server 2,491 ms, RPC 5,731 ms, boot 215 ms). The final small-fixture edit survived another reload. These remain RPC-to-ready observations excluding the initial Google page/login. The 84-test suite also passed in GitHub CI for `f8c497d0f3cbe83d313e26d110727a137affb721`. Approval to enable signed-in test access is pending; the live Google deployment remains version 14 with owner-only access.
+
+
+## Approved multi-account test access
+
+The owner approved signed-in test access. The GitHub **test** environment variable `TEST_WEBAPP_ACCESS=ANYONE` is saved. [Run 48583258558](https://github.com/maans/TiddlyDock/actions/runs/48583258558) published and read back version **15**, commit `b2933817702c7e17cf0ac324c7412214bd0d91e0`. Google's Manage Deployments UI independently confirms **Anyone with a Google account** and **User accessing the webapp**. OAuth remains External/Testing. Production is unchanged.
+
+The school account completed the expected email / `drive.file` / external-request consent and opened the separately copied music wiki through the real Picker. It edited the test tiddler and received **Gemt på Drev ✓**. Client timing was 18,256 ms including idle (16,965 ms RPC; server application 6,275 ms). Independent Drive metadata confirmed the new copy is 7,033,196 bytes, SHA-256 `2ff4a04c1223c37b05a1de2493917fbe68f58b4e790c48e7a4b0becc79ea1b3c`. The edit survived reload.
+
+Multi-login initially routed the bare app URL to Google's unavailable-file page. Explicit account selection through `authuser` reached the school account correctly. Version **16**, [run 48585052886](https://github.com/maans/TiddlyDock/actions/runs/48585052886), commit `fc0b5543706326766653896c56d522784678618d`, retains that account in the file URL/history and “Åbn anden wiki” navigation, and displays the account in the chooser. Navigation was repeated successfully without returning to the wrong account. The linked-file Picker authorization flow is covered by regression tests; its argument was corrected to Google's documented string format in the following commit. The suite now contains 86 passing tests.
+
+The disposable small fixture was shared read-only with the owner's school identity without email notification. Google Drive placed this newly shared test file in the recipient's Spam; its known contents and owner were verified directly, and it was marked Not spam. Drive confirmed it moved to Shared with me. The application cannot override Drive permissions or Spam filtering. The live read-only editing/download check follows the corrected Picker release; no live read-only pass is claimed yet.
+
+
+## Live reader result and version 17
+
+The read-only fixture became visible in the school account's real Picker after removal from Spam. It opened with **Læseadgang · Gem henter en lokal kopi**. A local Danish/emoji edit was confirmed through the normal wiki editor. The status remained read-only; normal Save downloaded a full standalone HTML file containing that local edit.
+
+| Item | Bytes | SHA-256 |
+| --- | ---: | --- |
+| Remote fixture, unchanged before/after reader edit | 2,553,218 | `d0110618b601bd96d76c1722e790c1bd27d5fae381c6eb79853841b1f94a7776` |
+| Reader's local HTML, containing its own edit | 2,553,143 | `89d2b4131b9b257b2ec9ff320f06af1f42de26111525eb5720573b97527f6c2c` |
+
+The local copy contains 12 tiddlers, the TiddlyWiki core and the reader's exact Unicode text. It contains neither runtime/load context nor the school account email. Independent Drive metadata confirmed that the remote checksum stayed unchanged. Subsequent clean opens from the school reader account and the private owner account both showed the original remote text. The server-side rejection of forged reader writes is covered by regression tests; this live check verifies normal browser behavior and unchanged remote content.
+
+[Run 48585960891](https://github.com/maans/TiddlyDock/actions/runs/48585960891) published and read back version **17**, commit `9faccc3aeda29d532bd815c4cee717ba6dc68d9f`, retaining signed-in test access. 86 tests pass locally and in CI. Version 17 was opened successfully as the school reader and private owner. The original music wiki still has its original 7,032,796 bytes and SHA-256 `99121a3e29963dc3f11c6114c84e40bc4e0dc0b8d14924deda2a2db26d129e90`.
+
+### Multi-login limitation
+
+Google's account routing can still show its unavailable-file page for a non-default account when several accounts share a browser profile. The school account succeeded after explicit `authuser` selection; the private account succeeded in its own browser profile. Account retention in app navigation is verified, but a general Google multi-login fix is not claimed. Use the corresponding browser profile when Google's account selection fails; OAuth remains in testing mode.
+
+Remaining acceptance: physical iPad/Safari, connection-loss behavior on actual devices, a paired TiddlyDrive benchmark, external-writer atomic conflict behavior, distribution/production and the Forge create/open integration. These results establish the private/school reader/writer desktop flows, not completion of the entire 1.0 plan.

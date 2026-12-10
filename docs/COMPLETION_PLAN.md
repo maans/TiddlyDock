@@ -8,7 +8,7 @@ Opdateret 10. december 2026. Denne plan gennemfører de eksisterende krav i `REQ
 | --- | --- |
 | Kilde og reference | Reference importeret, private målfil-ID'er maskeret; uændrede originaler bevaret separat |
 | Lagringskerne | SHA-256 via Drive-metadata og uploadkvittering; fuld indholdskontrol som fallback |
-| Lokale tests | 84 beståede regressionstests; nye ændringer kontrolleres også i GitHub CI |
+| Lokale tests | 86 beståede regressionstests; nye ændringer kontrolleres også i GitHub CI |
 | Rigtig Google-test | 1 MB: median 5,970 → 2,386 sekunder for servergemning; fem målinger af hver vej |
 | Rigtig browsertest | Chrome/macOS, TW 5.4.1, ca. 2,57 MB: åbning, redigering, autogemning, lokal Gem, genåbning og forældet fane bestod |
 | Brugerens oplevede tider | Ca. 12 sekunders åbning og 14–15 sekunders gemning på testwikien; platform og målingens startpunkt er ikke fastslået |
@@ -145,6 +145,7 @@ Samtidig skal en efterfølgende kodeændring kunne gå fra GitHub gennem test ti
 - **Pakke 2 i gang:** generelt fileId/link-input, URL-genåbning og bruger-/filbundet session er implementeret. Allerede godkendt fil er åbnet i browseren. Picker/Drive er nu aktiveret i det nye Cloud-projekt med ejerens godkendelse. Nøglen er gemt, runtime-login fornyet, og rigtig Picker har åbnet testwikien samt en anden almindelig wiki. To forskellige wikier har nu hver gemt en ændring i egne faner; genåbning og indholdsadskillelse er efterprøvet. Flere konti mangler endnu live test.
 - **Pakke 3 bestået i Chrome/macOS:** appen leverer controlleren. Testwikiens gamle startup-modul er fjernet; genåbning, nye gemninger, konflikt og selvstændig lokal HTML er verificeret. [Resultat](UNIVERSAL_TEST_RESULT.md).
 - **Pakke 4 i gang:** idle-ventetiden er ændret fra 8 til 1 sekund. Efter fjernelse af Byte[]-konverteringer er to gemninger af 2,55 MB målt til 8,8–8,9 sekunder; 7,03 MB-testkopien gemte på 16,8 sekunder. Version 14 måler loaderkald → klar til 3,4 sekunder (2,55 MB) og 7,1 sekunder (7,03 MB), eksklusive Google-startside/login; en ny gemning tog 7,4 sekunder. Sammenligningen med TiddlyDrive og ydelsesmålet er endnu ikke dokumenteret.
-- **Pakke 5–9 åbne:** den fulde adgangs-/enhedsmatrix, Google-distribution, produktion, Forge og samlet 1.0 mangler.
+- **Pakke 5 delvist bestået:** privat ejer, skole-skriver og skole-læser er testet i Chrome/macOS. Fysisk iPad/Safari, reelt netudfald og ekstern atomisk skrivning mangler.
+- **Pakke 6–9 åbne:** Google-distribution, produktion, Forge og samlet 1.0 mangler.
 
-84 automatiserede tests består lokalt. Version 10 er browsertestet med virkelig Picker og detaljeret gemmemåling. Version 11 har verificerede hurtigere gemninger og en vellykket gemning af en separat 7 MB-musikkopi. Version 14 fjerner fulde byte-konverteringer ved åbning og måler load/RPC/boot separat. Skolekonto-test afventer accept af at ændre testwebappens adgang fra MYSELF til Google-login; OAuth forbliver i testtilstand. Eksisterende produktion er uændret.
+86 automatiserede tests består lokalt. Version 10 er browsertestet med virkelig Picker og detaljeret gemmemåling. Version 11 har verificerede hurtigere gemninger og en vellykket gemning af en separat 7 MB-musikkopi. Version 14 fjerner fulde byte-konverteringer ved åbning og måler load/RPC/boot separat. Ejeren har godkendt Google-login til testwebappen. Privat ejer, skolekonto som skriver på musik-testkopien og skolekonto som læser på den lille fixture er afprøvet. Læserens lokale HTML-kopi og uændret Drev-checksum er verificeret. OAuth forbliver i testtilstand; version 17 er udgivet. Eksisterende produktion er uændret.

@@ -1,5 +1,8 @@
 # GitHub → Apps Script: first real verification
 
+**Current test status:** version 17 is published from GitHub with owner-approved Google-account access. Private-owner, school-writer and school-reader desktop checks passed; 86 automated tests pass. Production is unchanged. Earlier sections below preserve the release/rollback experiment; see the current-status section at the end and [multi-account results](UNIVERSAL_TEST_RESULT.md).
+
+
 Date: 2026-12-10. Environment: isolated private test project, Chrome/macOS, existing 2.57 MB TiddlyWiki fixture.
 
 ## First successful publication
@@ -28,4 +31,13 @@ A second release exposed a delayed deployment listing after a successful update.
 
 [Rollback run 48560690017](https://github.com/maans/TiddlyDock/actions/runs/48560690017) selected the retained artifact and receipt from run 48559112770. It verified the old Google version, restored project HEAD and repointed the same deployment from **6 → 4**, without creating a new version. Both workflow jobs passed. The authenticated diagnostic page, opened with a fresh check query to avoid a cached page, displayed `git:3c7ddc57bd780b82787d819d4fbf80490fc00074` again. The wiki reloaded with the saved Danish/emoji test text intact.
 
-The test environment is intentionally left on verified version 4 after the rollback proof. Main contains the newer deployment tooling. Future application releases use the manual workflow as usual. Production remains disabled and unchanged.
+The rollback experiment left the test environment on verified version 4 at that point; later releases supersede it as documented below. Main contains the newer deployment tooling. Future application releases use the manual workflow as usual. Production remains disabled and unchanged.
+
+
+## Current test deployment: signed-in multi-account checks
+
+The earlier version-4 state above records the rollback experiment, not the current deployment. Subsequent verified releases are documented in [UNIVERSAL_TEST_RESULT.md](UNIVERSAL_TEST_RESULT.md).
+
+After explicit owner approval, the test environment now sets `TEST_WEBAPP_ACCESS=ANYONE` (signed-in Google users, not anonymous), while Google Auth remains External/Testing. [Run 48585960891](https://github.com/maans/TiddlyDock/actions/runs/48585960891) published and read back **version 17**, commit `9faccc3aeda29d532bd815c4cee717ba6dc68d9f`. Google's deployment UI independently confirmed the accessing-user execution model and Google-account access. The workflow retains the existing test URL. Access policy is stored in the receipt and preserved on rollback.
+
+86 automated tests pass. Live Chrome checks now include the private owner, school writer on a separate music copy, school reader on the small fixture, unchanged remote checksum after a reader edit, and a distinct standalone local HTML download. Google multi-login routing can require using the appropriate browser profile. Existing production remains disabled and unchanged.
