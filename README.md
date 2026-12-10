@@ -1,4 +1,6 @@
-> **VIGTIGT — aftalte produktkrav:** Læs [REQUIREMENTS.md](REQUIREMENTS.md) **før** ændringer. TiddlyWikis egen **Gem** downloader altid en lokal HTML-kopi; TiddlyDocks automatiske Drive-gemning er en separat funktion. Ændr ikke denne adfærd uden udtrykkelig aftale.\n\n# TiddlyDock
+> **VIGTIGT — aftalte produktkrav:** Læs [REQUIREMENTS.md](REQUIREMENTS.md) **før** ændringer. TiddlyWikis egen **Gem** downloader altid en lokal HTML-kopi; TiddlyDocks automatiske Drive-gemning er en separat funktion. Ændr ikke denne adfærd uden udtrykkelig aftale.
+
+# TiddlyDock
 
 Google Apps Script-webapp til at åbne, vise og gemme TiddlyWiki-HTML på Google Drev.
 
@@ -7,7 +9,9 @@ Dette repository er oprettet til versionsstyret udvikling af den eksisterende **
 
 **Kilde:** Apps Script-projekt `1FaNa4Z-kOElB2hpHhVk8BDuKpBt80uamA5u4TCSVlxptrp8FjvexF-fR`.
 
-**Første opgave:** Importér seneste `clasp pull`-kildekode (`appsscript.json`, `Kode.js`, `Filvalg.html`, `OlavAutoSave.js`, `OlavEta.js`) og bevar en uændret, dateret referencekopi lokalt.
+**Reference importeret:** De fem lokale eksportfiler er sammenlignet med den tidligere VisTWSite-kilde. En offentlig reference med maskeret Drive-fil-ID ligger i `reference/2026-12-09`; originalerne er bevaret separat. Den aktuelle liveversion er endnu ikke verificeret.
+
+Se [kildegennemgang](docs/REFERENCE_AUDIT.md) og [hastighedsbaseline](docs/PERFORMANCE.md). Kør `npm test` for regressionstests. Referencen er ikke deploybar; `.claspignore` blokerer alle filer, indtil testkilden er klar.
 
 ## Sikkerhed
 Repositoryet er **offentligt**. Kontrollér kildekoden for fil-ID'er, tokens, nøgler, e-mailadresser og andre private værdier, før den importeres. `.clasp.json` og `.clasprc.json` må ikke committes. Apps Script Script Properties opbevares i Google Apps Script, ikke her.
@@ -22,3 +26,4 @@ Repositoryet er **offentligt**. Kontrollér kildekoden for fil-ID'er, tokens, n�
 
 ## Arbejdsgang
 GitHub bliver kilde til kodeændringer, og Apps Script bliver deploy-mål. Push til Apps Script og ændringer af live-deployments sker først efter test.
+
