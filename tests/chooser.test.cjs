@@ -138,6 +138,24 @@ test('Forge language overrides the browser without adding another language selec
  const danish=chooser({language:'fr-FR',bootstrap:{fileId:'',forge:{editionId:'demo',language:'da-DK'}}});
  assert.equal(danish.nodes.createStatus.textContent,'Bygger den valgte wiki fra Forge …');
 });
+test('opening a file preserves English across reload in a Danish browser',()=>{
+ const c=chooser({language:'da-DK',bootstrap:{fileId:'',language:'en'}});
+ c.picked({action:'picked',docs:[{id:'selected-wiki-12345'}]});
+ c.respond({ok:true,kind:'html',encoding:'plain',data:'<html>Example</html>'});
+ assert.equal(c.history.at(-1).lang,'en');
+ const reopened=chooser({language:'da-DK',bootstrap:{fileId:c.history.at(-1).fileId,language:c.history.at(-1).lang}});
+ assert.match(reopened.nodes.phase.textContent,/Google Drive/);
+ assert.doesNotMatch(reopened.nodes.phase.textContent,/Google Drev/);
+});
+test('creating a wiki and returning to the chooser preserve the selected language',async()=>{
+ const c=chooser({language:'da-DK',bootstrap:{fileId:'',language:'en'}});
+ await selectDisk(c);selectFolder(c);await c.nodes.createWiki.click();
+ c.creationHandlers[0]({ok:true,fileId:'new-created-wiki-12345'});
+ assert.equal(c.history.at(-1).lang,'en');
+ const cancelled=chooser({language:'da-DK',bootstrap:{fileId:'',language:'en'}});
+ await selectDisk(cancelled);cancelled.nodes.cancelCreate.click();
+ assert.equal(cancelled.history.at(-1).choose,'1');assert.equal(cancelled.history.at(-1).lang,'en');
+});
 
 
 
