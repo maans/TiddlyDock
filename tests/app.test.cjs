@@ -68,3 +68,28 @@ test('an inaccessible file asks for Picker rather than manufacturing a session',
  assert.equal(result.ok,false);assert.equal(result.needsPicker,true);assert.equal(result.data,undefined);
  assert.deepEqual(h.calls.map(x=>x.kind),['metadata']);
 });
+
+
+test('matching raw Drive SHA opens UTF-8 without materializing content bytes',()=>{
+ const h=app();
+ h.context.dockReadWikiBlob_=()=>({getDataAsString:()=>html,getBytes:()=>{throw Error('Unexpected byte conversion');}});
+ const result=h.context.dockOpenWiki({fileId,plain:true});
+ assert.equal(result.ok,true);assert.equal(result.sourceBytes,Buffer.byteLength(html));
+});
+test('missing or stale metadata SHA hashes response bytes before opening',()=>{
+ for(const noPreSha of [true,false]) {
+  const h=app({noPreSha});let reads=0;
+  const content=noPreSha?html:html.replace('xxx','ÆØÅ🎵');
+  h.context.dockReadWikiBlob_=()=>({getDataAsString:()=>content,getBytes:()=>{reads++;return [...Buffer.from(content)];}});
+  const result=h.context.dockOpenWiki({fileId,plain:true});
+  assert.equal(result.ok,true);assert.equal(reads,1);
+  const context=JSON.parse(result.data.match(/window.__TIDDLYDOCK_CONTEXT__=(.*?);/)[1]);
+  assert.equal(context.baseSha,hash(content));
+ }
+});
+test('opening rejects a lossy UTF-8 decode instead of silently corrupting bytes',()=>{
+ const h=app();
+ h.context.dockReadWikiBlob_=()=>({getDataAsString:()=>html.replace('xxx','�'),getBytes:()=>[...Buffer.from(html)]});
+ assert.throws(()=>h.context.dockOpenWiki({fileId,plain:true}),/UTF-8/);
+ assert.equal(h.calls.some(c=>c.kind==='upload'),false);
+});

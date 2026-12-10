@@ -62,7 +62,7 @@ function harness(options = {}) {
       if (options.missingCapabilities) delete meta.capabilities;
       const body = kind === 'content' ? current : options.invalidJson ? '{invalid' : JSON.stringify(meta);
       call.receivedBytes = Buffer.byteLength(body);
-      return {getResponseCode: () => code, getContent: () => [...Buffer.from(body)], getContentText: () => body};
+      return {getResponseCode: () => code, getContent: () => [...Buffer.from(body)], getBlob: () => blob(body), getContentText: () => body};
     }}
   });
   for (const name of ['src/DriveStore.js', 'migration/LegacyStatus.js', 'migration/LegacyApi.js']) {

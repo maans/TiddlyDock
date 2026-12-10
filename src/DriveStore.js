@@ -84,9 +84,9 @@ function dockMetadataSha_(meta) {
 
 function dockReadWikiBlob_(fileId, metrics) {
   const response = dockDriveRequest_(fileId, 'content', null, metrics);
-  const bytes = response.getContent();
-  if (!bytes || bytes.length < 2000) throw new Error('Google Drev returnerede en tom eller ufuldstændig wiki.');
-  return Utilities.newBlob(bytes, 'text/html', 'wiki.html');
+  const blob = response.getBlob();
+  if (blob.getDataAsString('UTF-8').length < 2000) throw new Error('Google Drev returnerede en tom eller ufuldstændig wiki.');
+  return blob;
 }
 
 function dockUnpack_(request) {

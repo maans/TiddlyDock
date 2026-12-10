@@ -75,3 +75,19 @@ A following optimization avoids materializing the full HTML as an Apps Script `B
 The large fixture is a separate copy; the original's 7,032,796 bytes and SHA-256 remained unchanged. Picker opened the music copy, the repertoire rendered, and a new Danish/emoji test tiddler saved successfully. Two different file sessions have now performed live writes. Independent metadata checks confirm distinct files; a reload/content-isolation check follows the next release.
 
 The small fixture improves materially in these observations, but this is not yet a five-sample paired benchmark against TiddlyDrive. The large fixture shows substantial RPC overhead beyond server processing. Performance acceptance remains open. A following change reuses the already-read byte array during opening, eliminating two full byte conversions, and exposes load RPC/decode/boot/server timings as a DOM attribute. A UTF-8 byte-limit regression brings the local suite to 76 tests.
+
+
+## Large standalone download and opening profile
+
+The normal Save button downloaded the 7 MB music copy as complete standalone HTML: **7,033,055 bytes**, SHA-256 `323db57d5294791c701758c4d6cedc88294413054db6a43d8e75e9b4d12436c0`. Independent Drive metadata returned exactly the same bytes/hash. The HTML contains 90 tiddlers, the TiddlyWiki core and the Unicode test text; runtime context and session-signing code are absent.
+
+Version 12 adds RPC-to-controller-ready timing (it excludes the initial Apps Script page request). One opening sample per fixture:
+
+| Fixture | RPC | Server content/read | Server prepare | Server total | Wiki boot | Total |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 2.55 MB | 7,344 ms | 3,155 ms | 1,210 ms | 4,758 ms | 186 ms | 7,546 ms |
+| 7.03 MB | 17,652 ms | 9,616 ms | 4,429 ms | 15,011 ms | 273 ms | 17,957 ms |
+
+These profiles locate a further expensive full-byte conversion path. The following optimization keeps the HTTP response as a native Blob and hashes decoded UTF-8 directly. A matching raw Drive checksum proves the exact bytes without exporting a full Byte[]. Missing or stale metadata still hashes actual response bytes, and lossy UTF-8 input is rejected before creating an editable session. Three new regressions cover the fast path, fallback/race and invalid encoding (79 local tests). Live timing for that optimization is pending.
+
+The ordinary app URL now opens the chooser even when a legacy private default-file property is retained for old RPC compatibility; explicit `fileId` and Drive open-state links still open their selected file.
