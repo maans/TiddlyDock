@@ -2,11 +2,24 @@
 
 Dato: 10. december 2026  
 Mål: En offentligt tilgængelig Google Drive-app i Google Workspace Marketplace.  
-Status: Planlagt; ikke indsendt til Google.
+Status: Marketplace-kladde gemt; OAuth i produktion og branding verificeret; reviewindsendelser afventer.
 
 Denne plan gælder Marketplace-udgivelsen. Den supplerer [den overordnede færdiggørelsesplan](COMPLETION_PLAN.md). Ældre statusafsnit dér er historiske og må ikke bruges som aktuel teststatus.
 
-## 1. Udgangspunkt
+## Aktuel status – 10. december 2026
+
+- Marketplace-kladden er udfyldt med dansk og engelsk beskrivelse, gratis pris, Utilities, 32/128-pixel-ikoner, kortbanner, et 1280×800-skærmbillede og informationslinks. Offentlig Drive-app; individuel installation og administratorinstallation er valgt. Kladden er gemt, men er endnu ikke indsendt.
+- Ejerens private Google-konto anvendes. Google Auth-publikationsstatus er efter ejerens udtrykkelige godkendelse ændret fra Testing til In production. Dette er ikke en Google-godkendelse af appen.
+- Brandingkontrollen bestod, og den verificerede branding er publiceret. Domæne og links blev accepteret af Googles kontrol.
+- Google Auth klassificerer `script.external_request` som følsomt og kræver scopebegrundelse samt demovideo. Begrundelsen er skrevet i formularen; den kan først gemmes, når et gyldigt videolink er tilføjet. OAuth-verificeringen er endnu ikke indsendt.
+- Marketplace-scopes er afstemt til manifestets fire scopes (`userinfo.email`, `drive.file`, `drive.install`, `script.external_request`); det ekstra standardfelt `userinfo.profile` er fjernet. Butikkens hjemmeside er sat til `https://måns.dk/tiddlydock/`.
+- En engelsk Vids-film med avatarintro, optaget URL-import fra `https://tiddlywiki.com/empty.html`, mappevalg, ny wiki, notat, bekræftet autogemning, genåbning og lokal HTML-download er oprettet. Et separat optaget OAuth-forløb viser den samme app og dens præcise tilladelser på engelsk. YouTube-eksport er startet; færdig URL og videokontrol afventer.
+- Ejerens eksisterende TiddlyDock-adgang blev efter udtrykkelig godkendelse tilbagekaldt og genoprettet til optagelsen. Appen åbnede efterfølgende igen med demoens gemte notat.
+- Fysisk iPad/Safari privat: ejeren har bekræftet åbning (ca. 3 s), Drive-gemning (ca. 5 s), genåbning med ændringen bevaret samt lokal HTML-download med wikiens aktuelle titel. Downloadnavnet blev rettet i [PR #9](https://github.com/maans/TiddlyDock/pull/9), udgivet som Google-version 30 i [run 48662740489](https://github.com/maans/TiddlyDock/actions/runs/48662740489). Det er brugerens observationer, ikke en ny automatisk benchmark.
+
+**Næste trin:** Kontroller den eksporterede video, indsæt videolink og gem scopebegrundelsen, indsend OAuth-verificering og Marketplace-review med de faktiske erklæringer. Kontroller derefter Googles svar og installation via det offentlige opslag. Marketplace-klienten optræder særskilt fra Apps Script-klienten; dens installationsforløb er endnu ikke afprøvet via et offentliggjort opslag.
+
+## 1. Udgangspunkt (historisk planbaseline)
 
 | Område | Aktuel viden |
 | --- | --- |
