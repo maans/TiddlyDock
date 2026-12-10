@@ -230,7 +230,7 @@ function dockBrowserRuntime_() {
       }, waitMs);
     }
 
-    function afterCall(result, seq, sentSnapshot) {
+    function afterCall(result, seq, sentSnapshot, phases) {
       finishCall();
       if (!result || !result.ok) {
         if (result && result.error === 'CONFLICT') {
@@ -244,6 +244,11 @@ function dockBrowserRuntime_() {
         retryAfterFailure('Ugyldig bekræftelse fra Google Drev');
         return;
       }
+      phases.rpcMs=Date.now()-phases.rpcStartedAt;
+      delete phases.rpcStartedAt;
+      phases.totalMs=phases.idleMs+lastDurationMs;
+      phases.server=result.metrics && result.metrics.timings || null;
+      indicator.setAttribute('data-tiddlydock-timings',JSON.stringify(phases));
       baseSha = result.baseSha;
       lastAckAt = Date.now(); // Only a verified Drive ACK counts as saved.
       savedSeq = Math.max(savedSeq, seq);
@@ -278,11 +283,14 @@ function dockBrowserRuntime_() {
         // Capture the data state synchronously with serialization.
         // If another edit happens during compression/upload it is sent later.
         sentSnapshot = snapshot();
+        var phases={idleMs:Math.max(0,busyStartedAt-lastEditAt)},stepAt=Date.now();
         var html = currentHtml();
+        phases.serializeMs=Date.now()-stepAt;stepAt=Date.now();
         var payload = await packHtml(html);
+        phases.compressMs=Date.now()-stepAt;phases.rpcStartedAt=Date.now();
         payload.baseSha = baseSha;
         window.google.script.run
-          .withSuccessHandler(function (result) { afterCall(result, seq, sentSnapshot); })
+          .withSuccessHandler(function (result) { afterCall(result, seq, sentSnapshot,phases); })
           .withFailureHandler(function (error) {
             finishCall();
             retryAfterFailure(String(error && error.message || error));
