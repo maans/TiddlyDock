@@ -35,6 +35,7 @@ function doGet(e) {
   const template=HtmlService.createTemplateFromFile('Filvalg');
   template.bootstrapJson=JSON.stringify(initial).replace(/</g,'\\u003c');
   return template.evaluate()
+    .addMetaTag('viewport','width=device-width, initial-scale=1')
     .setTitle('TiddlyDock')
     .setFaviconUrl('https://raw.githubusercontent.com/maans/TiddlyDock/main/assets/tiddlydock-256.png')
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
