@@ -2,6 +2,7 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const os=require('node:os');
+const vm=require('node:vm');
 const path=require('node:path');
 const {build}=require('../scripts/release/build.cjs');
 const {deploy,CLASP_VERSION}=require('../scripts/release/deploy.cjs');
@@ -51,6 +52,8 @@ test('release artifact is deterministic, complete and free of private config',t=
   const f=fixture(t),other=path.join(f.work,'second');
   assert.deepEqual(build({root,output:other,commit}),f.manifest);
   assert.equal(FILES.length,9);
+  const runtime={};vm.runInNewContext(fs.readFileSync(path.join(other,'App.js'),'utf8'),runtime);
+  assert.equal(typeof runtime.dockCreateWiki,'function');assert.equal(typeof runtime.dockCreateStatus,'function');
   assert.equal(JSON.parse(fs.readFileSync(path.join(other,'appsscript.json'))).timeZone,'Europe/Berlin');
   assert.match(fs.readFileSync(path.join(other,'Kode.js'),'utf8'),new RegExp('git:'+commit));
   assert.equal(JSON.parse(fs.readFileSync(path.join(other,'appsscript.json'))).webapp,undefined);

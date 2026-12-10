@@ -9,6 +9,7 @@ function build({root,output,commit}) {
   const sources = ['src/App.js','src/Browser.js','src/DriveStore.js','migration/LegacyApi.js','migration/LegacyStatus.js','migration/Kode.js','migration/Filvalg.html','migration/appsscript.json'];
   for (const source of sources) {
     let content = fs.readFileSync(path.join(root,source),'utf8');
+    if(source==='src/App.js')content+='\n'+fs.readFileSync(path.join(root,'src/Create.js'),'utf8');
     if (source.endsWith('Kode.js')) {
       const marker = /const TIDDLYDOCK_BUILD = '[^']+';/g;
       if ((content.match(marker) || []).length !== 1) throw Error('Missing or ambiguous build marker.');

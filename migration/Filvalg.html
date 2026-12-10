@@ -44,7 +44,8 @@
   <h1>Åbn en TiddlyWiki</h1>
   <p class="subtle">TiddlyDock · filvælger</p>
   <p id="account" class="subtle"></p>
-  <p>Vælg en TiddlyWiki på Google Drev, eller indsæt dens link.</p>
+  <p>Vælg en wiki fra din enhed, åbn en fil på Google Drev, eller indsæt dens link.</p>
+  <p><label for="localWiki"><strong>Vælg wiki fra disk</strong></label><input id="localWiki" type="file" accept=".html,.htm,text/html,application/xhtml+xml"><br><span class="subtle">Opret en kopi på Drev med automatisk gemning.</span></p>
   <p>TiddlyDock beder kun om adgang til de filer, du vælger.</p>
   <button id="pick" disabled type="button">Vælg fra Google Drev</button>
   <p><label for="fileLink">Link eller Drive-fil-ID</label><br><input id="fileLink" type="text" style="font:inherit;width:100%;box-sizing:border-box;padding:9px"><button id="openLink" type="button">Åbn link</button></p>
@@ -52,6 +53,18 @@
   <p class="subtle">Ændringer gemmes automatisk efter 1 sekund uden nye ændringer.
     Den almindelige Gem-knap kan stadig hente en lokal HTML-kopi.</p>
 </main>
+<main id="createPanel" hidden>
+  <h1>Opret en wiki på Drev</h1>
+  <p id="createAccount" class="subtle"></p>
+  <p id="createSource"></p>
+  <p><label for="createName">Filnavn</label><input id="createName" type="text" maxlength="150" style="font:inherit;width:100%;box-sizing:border-box;padding:9px"></p>
+  <p><button id="folderPick" type="button" disabled>Vælg mappe på Drev</button><br><span id="folderName">Ingen mappe valgt</span></p>
+  <p id="createStatus" role="status" aria-live="polite"></p>
+  <p><label id="resumeLabel" for="resumeFile" hidden>Vælg den oprindelige wiki igen</label><input id="resumeFile" type="file" accept=".html,.htm,text/html" hidden></p>
+  <button id="createWiki" type="button" disabled>Opret wiki på Drev</button>
+  <button id="cancelCreate" type="button">Tilbage</button>
+</main>
+
 <script>
 window.__TIDDLYDOCK_BOOTSTRAP__ = <?!= bootstrapJson ?>;
 (function () {
@@ -72,6 +85,117 @@ window.__TIDDLYDOCK_BOOTSTRAP__ = <?!= bootstrapJson ?>;
   var loadSamplesKey = 'tiddlydock-load-samples-v1';
   var initialEstimateMs = 20000; // Groft førstegangsskøn, efterfulgt af reelle målinger.
   var estimateMs = initialEstimateMs;
+
+  var createPanel=document.getElementById('createPanel'),createStatus=document.getElementById('createStatus');
+  var folderButton=document.getElementById('folderPick'),createButton=document.getElementById('createWiki');
+  var nameInput=document.getElementById('createName'),resumeInput=document.getElementById('resumeFile');
+  var sourceHtml='',folderId='',creationBusy=false,creationTicket=null,creationComplete=false;
+  var createStorageKey='tiddlydock-create:'+account;
+  function uuid() {return window.crypto.randomUUID();}
+  function saveTicket() {try {sessionStorage.setItem(createStorageKey,JSON.stringify(creationTicket));}catch(_) {}}
+  function clearTicket() {creationTicket=null;try {sessionStorage.removeItem(createStorageKey);}catch(_) {}}
+  function updateCreate() {
+    folderButton.disabled=creationBusy||!!creationTicket||!(pickerReady&&config);
+    nameInput.disabled=creationBusy||!!creationTicket;
+    document.getElementById('cancelCreate').disabled=creationBusy||!!creationTicket;
+    createButton.disabled=creationBusy||(!creationTicket&&(!sourceHtml||!folderId));
+    createButton.textContent=creationTicket?'Genoptag oprettelsen':'Opret wiki på Drev';
+    resumeInput.hidden=!!sourceHtml||!creationTicket;
+    document.getElementById('resumeLabel').hidden=resumeInput.hidden;
+  }
+  function showCreate() {
+    stopTimer();pickerPanel.hidden=true;loadPanel.hidden=true;createPanel.hidden=false;
+    document.getElementById('createAccount').textContent=account?'Google-konto: '+account:'';
+    updateCreate();
+  }
+  async function localFile(file,resume) {
+    if(!file)return;
+    try {
+      if(file.size>9500000)throw Error('Wikien er større end 9,5 MB.');
+      var html=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer());
+      if(!/<!doctype html/i.test(html.slice(0,200))||!html.includes('tiddlywiki-tiddler-store')||!/<\/head\s*>/i.test(html))throw Error('Vælg en komplet TiddlyWiki HTML-fil.');
+      sourceHtml=html;
+      if(!resume){creationComplete=false;clearTicket();folderId='';nameInput.value=file.name.replace(/\.html?$/i,'');document.getElementById('folderName').textContent='Ingen mappe valgt';}
+      document.getElementById('createSource').textContent='Fra disk: '+file.name+' · '+(file.size/1000000).toFixed(2)+' MB';
+      createStatus.textContent='Vælg en mappe på Drev. Den lokale original bevares.';
+      showCreate();
+    } catch(error) {sourceHtml='';(createPanel.hidden?pickerStatus:createStatus).textContent=String(error.message||error);updateCreate();}
+  }
+  document.getElementById('localWiki').addEventListener('change',function(){return localFile(this.files[0],false);});
+  resumeInput.addEventListener('change',function(){return localFile(this.files[0],true);});
+  document.getElementById('cancelCreate').addEventListener('click',function(){
+    if(creationBusy||creationTicket)return;
+    sourceHtml='';folderId='';document.getElementById('localWiki').value='';showPicker();
+  });
+  folderButton.addEventListener('click',function(){
+    if(!pickerReady||!config||creationBusy||creationTicket)return;
+    var view=new google.picker.DocsView(google.picker.ViewId.FOLDERS);
+    view.setIncludeFolders(true).setSelectFolderEnabled(true);
+    new google.picker.PickerBuilder().addView(view).setOAuthToken(config.oauthToken)
+      .setDeveloperKey(config.apiKey).setAppId(config.projectNumber)
+      .setOrigin((google.script.host&&google.script.host.origin)||window.location.origin)
+      .setCallback(function(data){
+        if(data.action!==google.picker.Action.PICKED)return;
+        var docs=data[google.picker.Response.DOCUMENTS]||data.docs||[],doc=docs[0];
+        var id=doc&&String(doc[google.picker.Document.ID]||doc.id||'');
+        if(!/^[A-Za-z0-9_-]{10,200}$/.test(id||'')){createStatus.textContent='Vælg en mappe på Drev.';return;}
+        folderId=id;document.getElementById('folderName').textContent=String(doc.name||'Valgt mappe');
+        createStatus.textContent='Klar til at oprette en ny wiki i den valgte mappe. Filer i delte mapper får mappens deling.';updateCreate();
+      }).build().setVisible(true);
+  });
+  async function packCreate(html) {
+    if(!window.CompressionStream)return {encoding:'plain',data:html};
+    var packed=new Uint8Array(await new Response(new Blob([html]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());
+    var parts=[];for(var i=0;i<packed.length;i+=32768)parts.push(String.fromCharCode.apply(null,packed.subarray(i,i+32768)));
+    return {encoding:'gzip-base64',data:btoa(parts.join(''))};
+  }
+  function created(result) {
+    if(creationComplete)return;
+    creationBusy=false;
+    if(!result||!result.ok||!/^[A-Za-z0-9_-]{10,200}$/.test(result.fileId||'')){createStatus.textContent='Afventer bekræftelse fra Drev. Genoptag for at kontrollere samme oprettelse.';updateCreate();return;}
+    creationComplete=true;selectedFileId=result.fileId;
+    if(google.script.history&&google.script.history.replace){var params={fileId:selectedFileId};if(account)params.authuser=account;google.script.history.replace({},params,'');}
+    clearTicket();sourceHtml='';fromPicker=true;loadWiki();
+  }
+  function createFailure(error) {
+    creationBusy=true;createStatus.textContent='Oprettelsen er ikke bekræftet: '+String(error&&error.message||error)+'. Genoptag for at kontrollere samme fil.';updateCreate();
+    // A rejected folder/invalid input has no reserved ID and is safe to correct.
+    google.script.run.withSuccessHandler(function(result){
+      if(result&&result.ok){created(result);return;}
+      creationBusy=false;if(result&&result.state==='not-started'){clearTicket();createStatus.textContent=String(error&&error.message||error);}updateCreate();
+    }).withFailureHandler(function(){creationBusy=false;updateCreate();}).dockCreateStatus({requestId:creationTicket.requestId});
+  }
+  createButton.addEventListener('click',async function(){
+    if(creationBusy)return;
+    creationBusy=true;updateCreate();createStatus.textContent='Kontrollerer oprettelsen …';
+    if(creationTicket&&!sourceHtml){
+      google.script.run.withSuccessHandler(function(result){
+        if(result&&result.ok){created(result);return;}
+        creationBusy=false;createStatus.textContent='Vælg den oprindelige HTML-fil igen for at fortsætte samme oprettelse.';updateCreate();
+      }).withFailureHandler(function(error){creationBusy=false;createStatus.textContent=String(error&&error.message||error);updateCreate();}).dockCreateStatus({requestId:creationTicket.requestId});
+      return;
+    }
+    if(!sourceHtml||!folderId){creationBusy=false;updateCreate();return;}
+    try {
+      var payload=await packCreate(sourceHtml);
+      if(!creationTicket)creationTicket={requestId:uuid(),folderId:folderId,name:nameInput.value,source:document.getElementById('createSource').textContent};
+      saveTicket();payload.requestId=creationTicket.requestId;payload.folderId=creationTicket.folderId;payload.name=creationTicket.name;
+      updateCreate();createStatus.textContent='Opretter en ny wiki på Drev …';
+      google.script.run.withSuccessHandler(created).withFailureHandler(createFailure).dockCreateWiki(payload);
+    } catch(error) {creationBusy=false;createStatus.textContent=String(error.message||error);updateCreate();}
+  });
+  if(window.addEventListener)window.addEventListener('beforeunload',function(event){if(creationBusy||creationTicket){event.preventDefault();event.returnValue='';}});
+  function restoreCreate() {
+    try {var saved=JSON.parse(sessionStorage.getItem(createStorageKey)||'null');
+      if(saved&&/^[a-f0-9-]{36}$/i.test(saved.requestId)&&/^[A-Za-z0-9_-]{10,200}$/.test(saved.folderId)){
+        creationTicket=saved;folderId=saved.folderId;nameInput.value=saved.name||'';
+        document.getElementById('createSource').textContent=saved.source||'En tidligere valgt wiki';
+        document.getElementById('folderName').textContent='Tidligere valgt mappe';
+        createStatus.textContent='En tidligere oprettelse afventer bekræftelse. Genoptag for at kontrollere den samme fil.';showCreate();return true;
+      }
+    } catch(_){}
+    return false;
+  }
 
   function samples() {
     try {
@@ -103,6 +227,7 @@ window.__TIDDLYDOCK_BOOTSTRAP__ = <?!= bootstrapJson ?>;
   }
   function showLoader(message, reuseTimer) {
     pickerPanel.hidden = true;
+    createPanel.hidden = true;
     loadPanel.hidden = false;
     retryButton.hidden = true;
     phase.textContent = message;
@@ -180,13 +305,15 @@ window.__TIDDLYDOCK_BOOTSTRAP__ = <?!= bootstrapJson ?>;
     var stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
     return new Response(stream).text();
   }
-  function setPickerStatus(message) {pickerStatus.textContent = message;}
+  function setPickerStatus(message) {pickerStatus.textContent = message;if(!createPanel.hidden&&!config)createStatus.textContent=message;}
   function enablePicker() {
     pickButton.disabled = !(pickerReady && config);
     if (!pickButton.disabled) setPickerStatus('Klar til at vælge filen.');
+    updateCreate();
   }
   function showPicker() {
     loadPanel.hidden = true;
+    createPanel.hidden = true;
     pickerPanel.hidden = false;
     if (pickerLoading) return;
     pickerLoading = true;
@@ -249,7 +376,7 @@ window.__TIDDLYDOCK_BOOTSTRAP__ = <?!= bootstrapJson ?>;
     showError('Google Apps Script blev ikke indlæst. Åbn webappens normale adresse.');
   } else {
     // Browseren kan nå at tegne loaderen før det asynkrone Google-kald starter.
-    if(selectedFileId)setTimeout(loadWiki,0);else showPicker();
+    if(selectedFileId)setTimeout(loadWiki,0);else {showPicker();restoreCreate();}
   }
 })();
 </script>
