@@ -149,3 +149,10 @@ Samtidig skal en efterfølgende kodeændring kunne gå fra GitHub gennem test ti
 - **Pakke 6–9 åbne:** Google-distribution, produktion, Forge og samlet 1.0 mangler.
 
 86 automatiserede tests består lokalt. Version 10 er browsertestet med virkelig Picker og detaljeret gemmemåling. Version 11 har verificerede hurtigere gemninger og en vellykket gemning af en separat 7 MB-musikkopi. Version 14 fjerner fulde byte-konverteringer ved åbning og måler load/RPC/boot separat. Ejeren har godkendt Google-login til testwebappen. Privat ejer, skolekonto som skriver på musik-testkopien og skolekonto som læser på den lille fixture er afprøvet. Læserens lokale HTML-kopi og uændret Drev-checksum er verificeret. OAuth forbliver i testtilstand; version 17 er udgivet. Eksisterende produktion er uændret.
+
+
+### Supplerende krav: disk, almindelig HTML og tydelig genstart
+
+Implementeret og live-testet i version 19: **Vælg HTML-fil fra disk**, filtype-genkendelse, almindelig HTML-visning, valgfri ny kopi i en valgt Drev-mappe, samt **Vælg en anden fil** og **Start forfra**. En lokal wiki kopieres til Drev og åbnes med autogemning; anden HTML vises uden wiki-controller. Filerne bevares ved genstart, og forsinkede svar ignoreres. Google Picker viser HTML-filer, da MIME-type alene ikke skelner wikier fra anden HTML.
+
+108 automatiserede tests består. [Diskimportens konkrete browserresultater](LOCAL_IMPORT.md). Dette afslutter denne del; Forge-integrationen, den fysiske iPad-prøve, distribution og produktionsfrigivelse er fortsat åbne som beskrevet ovenfor.

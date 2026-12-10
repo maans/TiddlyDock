@@ -41,3 +41,10 @@ The earlier version-4 state above records the rollback experiment, not the curre
 After explicit owner approval, the test environment now sets `TEST_WEBAPP_ACCESS=ANYONE` (signed-in Google users, not anonymous), while Google Auth remains External/Testing. [Run 48585960891](https://github.com/maans/TiddlyDock/actions/runs/48585960891) published and read back **version 17**, commit `9faccc3aeda29d532bd815c4cee717ba6dc68d9f`. Google's deployment UI independently confirmed the accessing-user execution model and Google-account access. The workflow retains the existing test URL. Access policy is stored in the receipt and preserved on rollback.
 
 86 automated tests pass. Live Chrome checks now include the private owner, school writer on a separate music copy, school reader on the small fixture, unchanged remote checksum after a reader edit, and a distinct standalone local HTML download. Google multi-login routing can require using the appropriate browser profile. Existing production remains disabled and unchanged.
+
+
+## HTML, diskimport og genstart – version 19
+
+[Udgivelse 48593548213](https://github.com/maans/TiddlyDock/actions/runs/48593548213) har testet, bygget, publiceret og genhentet Google-version 19 for commit `25255b124d93ec3eb1aa82471ec3c6b4a3a1446f`. 108 tests består. Den eksisterende isolerede testadresse er bevaret.
+
+Efterfølgende browserkontrol bestod: lokal wiki → rigtig mappevælger → ny Drev-fil → automatisk åbning → redigering → autogemning → genåbning. Almindelig HTML fra disk og Drev blev vist med fungerende JavaScript og uden wiki-controller; lokal HTML-download var byte-identisk. [Detaljer](LOCAL_IMPORT.md). Produktion er endnu ikke opdateret.

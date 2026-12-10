@@ -16,6 +16,25 @@ Hvis oprettelsens kvittering går tabt, bruges **Genoptag oprettelsen** til at k
 
 **Start forfra** vender tilbage til filvalg, også mens en import afventer svar. Et forsinket svar kan ikke åbne den fravalgte fil. En allerede oprettet fil på Drev bevares. **Vælg en anden fil** findes også under åbning, ved fejl og i HTML-visningen.
 
+## Live-verifikation 10. december 2026
+
+Google-testversion 19 (`25255b124d93ec3eb1aa82471ec3c6b4a3a1446f`), udgivet fra [GitHub Actions](https://github.com/maans/TiddlyDock/actions/runs/48593548213). 108 automatiserede tests består.
+
+| Forløb i Chrome/macOS, privat konto | Resultat |
+| --- | --- |
+| Vælg lokal TiddlyWiki, navn og rigtig Picker-mappe | Ny privat Drev-fil, 2.553.143 bytes; åbner automatisk med controller |
+| Redigér importeret wiki, autogem og genindlæs | Drev-kvittering og den nye tekst bekræftet efter genåbning |
+| Lokal original | Uændret SHA-256 og størrelse efter import og redigering af kopien |
+| Almindelig HTML fra disk | Vises uden upload; danske tegn, emoji, JavaScript og klik virker |
+| Isoleret HTML | `google.script` er utilgængelig; adgang til forældresidens dokument afvist |
+| Kopiér almindelig HTML til valgt mappe, genindlæs | Ny privat fil, 568 bytes; genkendes fortsat som HTML uden autogemning |
+| Hent HTML-fil | Lokal download har præcis samme størrelse og SHA-256 som kilden og Drev-filen |
+| Vælg en anden fil | Vender tilbage til filvalg og fjerner det tidligere fil-ID fra adressen |
+
+Den første HTML-visning via `srcdoc` var tom i den rigtige Google-side. Version 19 bruger en Blob-URL i den samme isolerede ramme; både visning og interaktion er efterprøvet. HTML-filen bliver ikke omskrevet.
+
+Genstart under igangværende RPC, forsinkede svar, fejl, genoptagelse og filtype-genkendelse er dækket af automatiserede klienttests. De er ikke alle fremtvunget i Google-browseren. Fysisk iPad/Safari er endnu ikke verificeret. Selvstændig HTML understøttes; lokale sidefiler ved siden af HTML-filen medfølger ikke, og den isolerede visning giver ikke siden adgang til den omgivende apps lager eller API.
+
 ## Implementation and verification
 
 - `src/Create.js` is bundled into the existing `App.js` release file; the nine-file release allowlist and old rollback formats remain unchanged.
