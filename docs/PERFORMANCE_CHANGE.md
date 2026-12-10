@@ -11,7 +11,7 @@
 | Uploadsvaret mangler checksum | GET metadata → PATCH → GET metadata | Ingen, hvis metadata har checksum |
 | Drive mangler checksum overalt | GET metadata → GET indhold → PATCH → GET metadata → GET indhold | To gange |
 
-Den sidste vej er fallback og bruger flere små kald end referencen. Vi har endnu ikke liveverificeret, hvilke svar den aktuelle Drive-fil giver. Der kopieres ingen 32-bit hash eller fejlhåndtering, som tillader skrivning efter en mislykket forkontrol, fra Tiddly Drive 2.
+Den sidste vej er fallback og bruger flere små kald end referencen. I [den isolerede Google-test](GOOGLE_TEST_RESULT.md) leverede Drive SHA-256 for den syntetiske testfil, og den optimerede vej bestod. Andre filer er endnu ikke liveverificeret. Der kopieres ingen 32-bit hash eller fejlhåndtering, som tillader skrivning efter en mislykket forkontrol, fra Tiddly Drive 2.
 
 ## Bevarede garantier og grænser
 
@@ -61,7 +61,7 @@ Brug et særskilt Apps Script-testprojekt, der kører som den besøgende bruger,
 3. To faner med forskellig åbningsversion, en konto med læseadgang og afbrudt forbindelse.
 4. Sammenlign faktisk load/save med samme wiki i Tiddly Drive 2 på desktop og iPad.
 
-Ingen eksisterende Apps Script-filer eller live-deployments er ændret af denne udvikling. Testprojekt og faktiske hastigheder skal verificeres før livefrigivelse.
+Ingen eksisterende Apps Script-filer eller live-deployments er ændret af denne udvikling. Det isolerede serverforsøg er nu gennemført; se [Google-resultatet](GOOGLE_TEST_RESULT.md). Den rigtige wikis browserforløb, større filer, iPad og sammenligningen med Tiddly Drive 2 skal fortsat verificeres før livefrigivelse.
 
 ## Google-dokumentation
 
