@@ -36,7 +36,21 @@ function dockBrowserRuntime_() {
     toolbar.appendChild(entry);document.body.appendChild(toolbar);
     if(window.__TIDDLYDOCK_UPDATE_COMPANION__)window.__TIDDLYDOCK_UPDATE_COMPANION__(window.__TIDDLYDOCK_COMPANION__);
     var wiki = $tw.wiki;
-    // Do NOT touch TiddlyWiki's manual Save button (method="save" -> disk).
+    // Keep the native download; supply a name instead of Google's iframe URL.
+    ($tw.saverHandler.savers || []).forEach(function (saver) {
+      if (!saver.info || saver.info.name !== 'download') return;
+      var nativeDownload = saver.save;
+      saver.save = function (text, method, callback, options) {
+        var variables = options && options.variables || {};
+        if (method === 'save' && !variables.filename) {
+          var title = String(wiki.getTiddlerText('$:/SiteTitle', '') || '').trim();
+          var name = (title || String(context.name || '')).replace(/[\u0000-\u001f\u007f<>:"/\\|?*]/g, '_')
+            .replace(/\.html?$/i, '').replace(/[. ]+$/g, '').trim() || 'wiki';
+          options = Object.assign({}, options, {variables: Object.assign({}, variables, {filename: name + '.html'})});
+        }
+        return nativeDownload.call(this, text, method, callback, options);
+      };
+    });
     // Prevent its *own* autosave from triggering a download after every edit.
     $tw.config.disableAutoSave = true;
 
@@ -375,4 +389,5 @@ function dockBrowserRuntime_() {
   }
   ready();
 }
+
 

@@ -6,17 +6,21 @@ const path=require('node:path');
 function browser(options={}) {
  const pending=[],timers=new Map(),nodes=[],tiddlers={A:{fields:{title:'A',text:'original'}}};let counter=0,listener;
  const nativeSave=function nativeSave(){};
+ const downloads=[];
+ const downloadSaver={info:{name:'download'},save(text,method,callback,options){
+  downloads.push({text,method,options});callback(null);return true;
+ }};
  const document={body:{appendChild:n=>nodes.push(n)},head:{appendChild:n=>nodes.push(n)},createElement:()=>({appendChild:n=>nodes.push(n),style:{},attributes:{},setAttribute(k,v){this.attributes[k]=v;}})};
- const wiki={each:fn=>Object.entries(tiddlers).forEach(([name,t])=>fn(t,name)),getTiddler:n=>tiddlers[n],getTiddlerText:()=>options.language||'$:/languages/da-DK',
+ const wiki={each:fn=>Object.entries(tiddlers).forEach(([name,t])=>fn(t,name)),getTiddler:n=>tiddlers[n],getTiddlerText:(name,fallback)=>name==='$:/language'?(options.language||'$:/languages/da-DK'):(tiddlers[name]?.fields.text??fallback),
   addEventListener:(event,fn)=>{listener=fn;},renderTiddler:()=> '<!doctype html><html><script class="tiddlywiki-tiddler-store">'+JSON.stringify(tiddlers)+'</script></html>'};
  const run={withSuccessHandler(fn){this.success=fn;return this;},withFailureHandler(fn){this.failure=fn;return this;},dockSaveSession(payload){pending.push({payload,success:this.success,failure:this.failure});}};
  const context=vm.createContext({document,console,Date,JSON,Promise,btoa:s=>Buffer.from(s,'binary').toString('base64'),
   setTimeout:(fn,delay)=>{const id=++counter;timers.set(id,{fn,delay});return id;},clearTimeout:id=>timers.delete(id),setInterval:()=>++counter,clearInterval(){}});
  context.window=context;context.addEventListener=()=>{};context.google={script:{run}};
- context.__TIDDLYDOCK_CONTEXT__={session:'signed-session',baseSha:'a'.repeat(64),fileId:'target-file-123',canEdit:!options.readOnly,waitMs:1000,appUrl:'https://example.invalid/exec'};
- context.$tw={wiki,config:{},saverHandler:{saveWiki:nativeSave},boot:{executedStartupModules:{startup:true}},utils:{each:(obj,fn)=>Object.keys(obj).forEach(k=>fn(obj[k],k))}};
+ context.__TIDDLYDOCK_CONTEXT__={session:'signed-session',baseSha:'a'.repeat(64),fileId:'target-file-123',name:options.name,canEdit:!options.readOnly,waitMs:1000,appUrl:'https://example.invalid/exec'};
+ context.$tw={wiki,config:{},saverHandler:{saveWiki:nativeSave,savers:[downloadSaver]},boot:{executedStartupModules:{startup:true}},utils:{each:(obj,fn)=>Object.keys(obj).forEach(k=>fn(obj[k],k))}};
  vm.runInContext(fs.readFileSync(path.join(__dirname,'../src/Browser.js'),'utf8'),context);context.dockBrowserRuntime_();
- return {context,pending,timers,nodes,nativeSave,
+ return {context,pending,timers,nodes,nativeSave,downloads,downloadSaver,
   edit(name,text,fields={}){tiddlers[name]={fields:{title:name,text,...fields}};listener({[name]:{normal:true}});},
   async idle(){const entry=[...timers.entries()].find(([,x])=>x.delay===1000);assert.ok(entry);timers.delete(entry[0]);entry[1].fn();await Promise.resolve();await Promise.resolve();},
   state:()=>context.tiddlyDockState()};
@@ -29,6 +33,35 @@ test('generic controller works without embedded startup tiddlers and preserves n
  b.pending[0].success({ok:true,baseSha:'b'.repeat(64)});assert.equal(b.state().status,'saved');assert.equal(b.state().pending,false);
  const timings=JSON.parse(b.nodes.find(n=>n.id==='tiddlydock-save-status').attributes['data-tiddlydock-timings']);
  assert.ok(timings.totalMs>=0);assert.ok(timings.rpcMs>=0);assert.equal(JSON.stringify(timings).includes('signed-session'),false);
+});
+
+test('native Save downloads with the current wiki title and leaves Drive state pending',()=>{
+ const b=browser({name:'drive-file.html'});
+ b.edit('$:/SiteTitle','Silba Ätno 🎵');
+ const options={variables:{type:'text/html'}};
+ let called=false;
+ assert.equal(b.downloadSaver.save('complete wiki','save',err=>{assert.equal(err,null);called=true;},options),true);
+ assert.equal(called,true);assert.equal(b.downloads[0].options.variables.filename,'Silba Ätno 🎵.html');
+ assert.equal(b.downloads[0].text,'complete wiki');assert.equal(b.downloads[0].options.variables.type,'text/html');
+ assert.equal(options.variables.filename,undefined);assert.equal(b.pending.length,0);assert.equal(b.state().pending,true);
+ b.edit('$:/SiteTitle','Ny titel');
+ b.downloadSaver.save('updated wiki','save',()=>{},{});
+ assert.equal(b.downloads[1].options.variables.filename,'Ny titel.html');
+});
+
+test('download name fallback, safe filenames, explicit exports and read-only copies',()=>{
+ for(const [title,name,expected] of [
+  ['', 'Drevnavn.html','Drevnavn.html'],['   ',undefined,'wiki.html'],
+  ['Min wiki.html','other.html','Min wiki.html'],['Musik: A/B?','x.html','Musik_ A_B_.html']
+ ]){
+  const b=browser({name,readOnly:true});b.edit('$:/SiteTitle',title);
+  b.downloadSaver.save('wiki','save',()=>{},{});
+  assert.equal(b.downloads[0].options.variables.filename,expected);
+ }
+ const b=browser();const explicit={variables:{filename:'chosen.html',type:'text/html'}};
+ b.downloadSaver.save('wiki','save',()=>{},explicit);assert.equal(b.downloads[0].options,explicit);
+ const exportOptions={variables:{type:'application/json'}};
+ b.downloadSaver.save('[]','download',()=>{},exportOptions);assert.equal(b.downloads[1].options,exportOptions);
 });
 test('edits made during upload remain pending and save after the first acknowledgement',async()=>{
  const b=browser();b.edit('A','first');await b.idle();b.edit('A','second');await b.idle();assert.equal(b.pending.length,1);
@@ -62,3 +95,4 @@ test('autosave messages follow native wiki language and fall back to English for
  assert.equal(b.nodes.find(n=>n.id==='tiddlydock-save-status').textContent,'Changes waiting to save');
  assert.ok(b.nodes.some(n=>n.textContent==='Files'));
 });
+
