@@ -1,0 +1,133 @@
+name: Publish Apps Script
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Target environment
+        type: choice
+        options: [test, production]
+        default: test
+      operation:
+        description: Publish current main, promote tested artifact, or roll back
+        type: choice
+        options: [deploy, rollback]
+        default: deploy
+      verified_run_id:
+        description: Successful test run for production, or prior same-environment run for rollback
+        type: string
+        required: false
+      browser_tested:
+        description: Confirm the source test release passed authenticated browser checks
+        type: boolean
+        default: false
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: tiddlydock-apps-script-${{ inputs.environment }}
+  cancel-in-progress: false
+jobs:
+  prepare:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    outputs:
+      commit: ${{ steps.validate.outputs.commit }}
+    env:
+      DEPLOY_ENVIRONMENT: ${{ inputs.environment }}
+      DEPLOY_OPERATION: ${{ inputs.operation }}
+      BROWSER_TESTED: ${{ inputs.browser_tested }}
+      RELEASE_ARTIFACT: ${{ runner.temp }}/release
+      INPUT_RECORD_DIR: ${{ runner.temp }}/input-record
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts
+      - run: npm test
+      - name: Build current main for test
+        if: inputs.environment == 'test' && inputs.operation == 'deploy'
+        env:
+          RELEASE_COMMIT: ${{ github.sha }}
+        run: |
+          npm run build:release
+          cp -R build/release "$RELEASE_ARTIFACT"
+      - name: Resolve trusted source run
+        id: source
+        if: inputs.environment == 'production' || inputs.operation == 'rollback'
+        env:
+          RELEASE_STAGE: resolve
+          VERIFIED_RUN_ID: ${{ inputs.verified_run_id }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/release/input.cjs
+      - uses: actions/download-artifact@v4
+        if: inputs.environment == 'production' || inputs.operation == 'rollback'
+        with:
+          name: tiddlydock-release
+          path: ${{ env.RELEASE_ARTIFACT }}
+          github-token: ${{ github.token }}
+          run-id: ${{ steps.source.outputs.run-id }}
+      - uses: actions/download-artifact@v4
+        if: inputs.environment == 'production' || inputs.operation == 'rollback'
+        with:
+          name: tiddlydock-deployment
+          path: ${{ env.INPUT_RECORD_DIR }}
+          github-token: ${{ github.token }}
+          run-id: ${{ steps.source.outputs.run-id }}
+      - name: Validate artifact and source receipt
+        id: validate
+        run: node scripts/release/input.cjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tiddlydock-release
+          path: ${{ env.RELEASE_ARTIFACT }}
+          if-no-files-found: error
+          retention-days: 90
+      - uses: actions/upload-artifact@v4
+        if: inputs.environment == 'production' || inputs.operation == 'rollback'
+        with:
+          name: tiddlydock-input-record
+          path: ${{ env.INPUT_RECORD_DIR }}
+          if-no-files-found: error
+          retention-days: 90
+  publish:
+    needs: prepare
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install pinned deployment CLI
+        run: npm install --global --ignore-scripts @google/clasp@3.4.1
+      - uses: actions/download-artifact@v4
+        with:
+          name: tiddlydock-release
+          path: ${{ runner.temp }}/release
+      - uses: actions/download-artifact@v4
+        if: inputs.environment == 'production' || inputs.operation == 'rollback'
+        with:
+          name: tiddlydock-input-record
+          path: ${{ runner.temp }}/input-record
+      - name: Verify, publish and read back version
+        env:
+          RELEASE_ARTIFACT: ${{ runner.temp }}/release
+          DEPLOY_RECORD_DIR: ${{ runner.temp }}/deployment-record
+          INPUT_RECEIPT: ${{ (inputs.environment == 'production' || inputs.operation == 'rollback') && format('{0}/input-record/deployment-record.json', runner.temp) || '' }}
+          EXPECTED_COMMIT: ${{ needs.prepare.outputs.commit }}
+          DEPLOY_ENVIRONMENT: ${{ inputs.environment }}
+          DEPLOY_OPERATION: ${{ inputs.operation }}
+          BROWSER_TESTED: ${{ inputs.browser_tested }}
+          ALLOW_PRODUCTION_RELEASE: ${{ vars.ALLOW_PRODUCTION_RELEASE }}
+          APPS_SCRIPT_ID: ${{ secrets.APPS_SCRIPT_ID }}
+          APPS_SCRIPT_DEPLOYMENT_ID: ${{ secrets.APPS_SCRIPT_DEPLOYMENT_ID }}
+          CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
+        run: node scripts/release/deploy.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tiddlydock-deployment
+          path: ${{ runner.temp }}/deployment-record
+          if-no-files-found: warn
+          retention-days: 90

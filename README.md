@@ -36,3 +36,7 @@ Den prioriterede plan frem til færdig udgivelse og GitHub → Apps Script-drift
 ## Arbejdsgang
 GitHub bliver kilde til kodeændringer, og Apps Script bliver deploy-mål. Push til Apps Script og ændringer af live-deployments sker først efter test.
 
+
+## GitHub → Apps Script
+
+Manual test/production publishing, exact version readback and rollback are implemented in [the deployment workflow](.github/workflows/deploy.yml). See [DEPLOYMENT.md](docs/DEPLOYMENT.md) for owner setup and first-run verification. Live GitHub-to-Google publishing is pending credential setup; automated deployment tests currently use a simulated clasp adapter.

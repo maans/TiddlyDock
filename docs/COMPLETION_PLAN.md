@@ -138,3 +138,7 @@ Samtidig skal en efterfølgende kodeændring kunne gå fra GitHub gennem test ti
 - [Google: clasp og GitHub Actions](https://developers.google.com/apps-script/guides/clasp)
 - [Google: versioner og deployments med bevaret adresse](https://developers.google.com/apps-script/concepts/deployments)
 - [Google: Drive UI-integration og drive.install](https://developers.google.com/workspace/drive/api/guides/enable-sdk)
+
+## Implementeringsstatus: udgivelsespipeline
+
+Release-build, manuel GitHub Actions-udgivelse, kontrol ved genhentning af Google-version, test → produktion med samme artefakt og rollback er implementeret. 54 automatiserede tests består, inklusive fejlforløb. En offline kontrol med clasp 3.4.1 vælger de syv tilladte appfiler. Første reelle GitHub → Google-kørsel afventer miljøets credentials; browserkontrol og de øvrige planpunkter er fortsat åbne. Se [DEPLOYMENT.md](DEPLOYMENT.md).
