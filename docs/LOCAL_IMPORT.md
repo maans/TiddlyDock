@@ -1,17 +1,20 @@
-# Vælg en wiki fra disk
+# Åbn HTML eller TiddlyWiki fra disk
 
-1. Åbn TiddlyDock, og vælg **Vælg wiki fra disk**.
-2. Vælg en komplet TiddlyWiki HTML-fil fra din computer eller iPads Arkiver.
+1. Åbn TiddlyDock, og vælg **Vælg HTML-fil fra disk**.
+2. Vælg en HTML-fil fra din computer eller iPads Arkiver.
+   En TiddlyWiki åbner importen med automatisk gemning. Almindelig HTML vises straks uden upload; vælg eventuelt **Opret kopi på Drev**.
 3. Vælg filnavn og **Vælg mappe på Drev**.
-4. Tryk **Opret wiki på Drev**. Den nye fil åbnes, når Google har bekræftet indholdet.
+4. Tryk **Opret fil på Drev**. Den nye fil åbnes, når Google har bekræftet indholdet.
 
 Den lokale original bliver ikke ændret. TiddlyDock opretter en ny HTML-fil i den valgte mappe. Filer i delte mapper får mappens deling. Den almindelige TiddlyWiki Gem-knap henter fortsat en lokal HTML-kopi; efterfølgende autogemning opdaterer den nye Drev-fil.
 
-En fil skal være gyldig UTF-8 og højst 9,5 MB. Ugyldig eller ufuldstændig HTML bliver afvist før oprettelse. Mappevalg bruger den eksisterende Google Picker-opsætning og `drive.file`; der er ingen nye OAuth-scopes.
+En fil skal være gyldig UTF-8 og højst 9,5 MB. Filen skal indeholde en HTML-dokumentmarkør. Almindelig HTML behøver hverken wiki-store eller minimumsstørrelse. Kun en genkendt TiddlyWiki får autogemning og konfliktkontrol. HTML vises i en separat iframe med `sandbox="allow-scripts"`, uden samme origin eller Apps Script RPC. Google Picker viser HTML-filer, da MIME-type alene ikke kan skelne mellem wikier og anden HTML; typen bestemmes efter indlæsning. Mappevalg bruger den eksisterende Google Picker-opsætning og `drive.file`; der er ingen nye OAuth-scopes.
 
 ## Genoptagelse
 
 Hvis oprettelsens kvittering går tabt, bruges **Genoptag oprettelsen** til at kontrollere den samme fil. Ved genindlæsning huskes oprettelsen i den aktuelle browsersession. Hvis dataoverførslen ikke nåede frem, vælges den oprindelige HTML-fil igen. Indhold, navn og mappe skal svare til den oprindelige oprettelse.
+
+**Start forfra** vender tilbage til filvalg, også mens en import afventer svar. Et forsinket svar kan ikke åbne den fravalgte fil. En allerede oprettet fil på Drev bevares. **Vælg en anden fil** findes også under åbning, ved fejl og i HTML-visningen.
 
 ## Implementation and verification
 

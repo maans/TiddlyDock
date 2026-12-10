@@ -46,10 +46,11 @@ test('read-only wiki opens with download mode; server still refuses writes',()=>
  assert.throws(()=>h.context.dockSaveSession({session:c.session,baseSha:hash(html),encoding:'plain',data:html.replace('xxx','yyy')}),/skriveadgang/);
  assert.equal(h.calls.some(x=>x.kind==='upload'),false);
 });
-test('non-wiki HTML and unsafe IDs cannot produce a session page',()=>{
+test('ordinary HTML opens unchanged without a session; unsafe IDs remain rejected',()=>{
  const h=app();assert.throws(()=>h.context.dockOpenWiki({fileId:'../../bad'}),/fil-ID/);assert.equal(h.calls.length,0);
  const bad=app({current:'<!doctype html><html><head></head><body>'+'.'.repeat(2500)+'</body></html>'});
- assert.throws(()=>bad.context.dockOpenWiki({fileId,plain:true}),/komplet TiddlyWiki/);
+ const result=bad.context.dockOpenWiki({fileId,plain:true});
+ assert.equal(result.kind,'html');assert.equal(result.data,bad.current());assert.doesNotMatch(result.data,/__TIDDLYDOCK_CONTEXT__|dockSaveSession/);
 });
 test('bootstrap uses fileId or Drive open state and safely escapes script delimiters',()=>{
  const h=app();let output;
@@ -101,4 +102,18 @@ test('session navigation retains its signed-in account without writing it into t
  assert.equal(context.account,'school@example.invalid');
  assert.equal(context.appUrl,'https://example.invalid/exec?authuser=school%40example.invalid');
  assert.equal(h.current(),html);
+});
+
+test('small HTML and misleading wiki mentions stay in HTML viewing mode',()=>{
+ for(const source of ['<html><body>Hej ÆØÅ 🎵</body></html>',
+  '<!doctype html><html><head></head><body><!-- <script class="tiddlywiki-tiddler-store"></script> --><script>const text=\'<script class="tiddlywiki-tiddler-store">\';</script>tiddlywiki-tiddler-store</body></html>']) {
+  const h=app({current:source});h.context.dockIssueSession_=()=>{throw Error('Viewer must not get a session');};
+  const result=h.context.dockOpenWiki({fileId,plain:true});assert.equal(result.kind,'html');assert.equal(result.data,source);
+ }
+});
+test('HTML classification recognizes store class tokens and ignores raw style contents',()=>{
+ const h=app();
+ assert.equal(h.context.dockHtmlKind_('<html><head></head><script class="extra tiddlywiki-tiddler-store" type="application/json">[]</script></html>'),'tiddlywiki');
+ assert.equal(h.context.dockHtmlKind_('<html><style>/* <script class="tiddlywiki-tiddler-store"> */</style></html>'),'html');
+ assert.throws(()=>h.context.dockCheckHtml_('<html><body>HTML, no wiki</body></html>'),/TiddlyWiki/);
 });

@@ -86,21 +86,22 @@ function dockOpenWiki(request) {
     // Matching Drive SHA proves UTF-8 round-tripping without a full Byte[].
     // Missing/stale metadata falls back to hashing the actual response bytes.
     if(dockMetadataSha_(meta)!==baseSha && dockHash_(blob.getBytes())!==baseSha) {
-      throw new Error('Wikien er ikke gyldig UTF-8. Hent og konvertér en kopi før redigering.');
+      throw new Error('HTML-filen er ikke gyldig UTF-8. Hent og konvertér en kopi før redigering.');
     }
     timings.contentMs=Date.now()-contentStarted;
     const prepareStarted=Date.now();
-    if (sourceBytes>DOCK_MAX_WIKI_BYTES) throw new Error('Wikien er større end TiddlyDocks nuværende grænse på 9,5 MB.');
+    if (sourceBytes>DOCK_MAX_WIKI_BYTES) throw new Error('HTML-filen er større end TiddlyDocks nuværende grænse på 9,5 MB.');
     const canEdit=!!(meta.capabilities && meta.capabilities.canEdit===true && meta.capabilities.canModifyContent===true);
-    const context={session:dockIssueSession_(fileId),baseSha:baseSha,
-      fileId,name:String(meta.name || 'wiki.html'),canEdit,waitMs:1000,account:dockUser_(),appUrl:dockAccountUrl_()};
-    const html=dockPrepareHtml_(blob,context);
+    const kind=dockHtmlKind_(source);
+    const context=kind==='tiddlywiki'?{session:dockIssueSession_(fileId),baseSha:baseSha,
+      fileId,name:String(meta.name || 'wiki.html'),canEdit,waitMs:1000,account:dockUser_(),appUrl:dockAccountUrl_()}:null;
+    const html=kind==='tiddlywiki'?dockPrepareHtml_(blob,context):source;
     timings.prepareMs=Date.now()-prepareStarted;
     const transportStarted=Date.now();
     const plain=request.plain===true;
     const packed=plain?null:Utilities.gzip(Utilities.newBlob(html,'text/html','wiki.html'),'wiki.html.gz').getBytes();
     timings.compressMs=Date.now()-transportStarted;timings.totalMs=Date.now()-started;
-    return {ok:true,timings,encoding:plain?'plain':'gzip-base64',data:plain?html:Utilities.base64Encode(packed),
+    return {ok:true,kind,name:String(meta.name||'fil.html'),timings,encoding:plain?'plain':'gzip-base64',data:plain?html:Utilities.base64Encode(packed),
       sourceBytes:sourceBytes,transportBytes:plain?dockUtf8Size_(html):packed.length};
   } catch(error) {
     if(error.dockNeedsPicker)return {ok:false,needsPicker:true};
