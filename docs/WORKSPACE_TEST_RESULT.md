@@ -1,7 +1,7 @@
 # TiddlyDock workspace and Forge entry — verified 2026-12-10
 
-Current isolated test release: Google version **22**, commit `c7b685f180409e8fead680ae6c8fd6be992a5c14`.
-[Publish and read-back run](https://github.com/maans/TiddlyDock/actions/runs/48605220079) passed both jobs, including 121 automated tests.
+Current isolated test release: Google version **23**, commit `846afc9133685d0559282a5b08dd91791304f0aa`.
+[Publish and read-back run](https://github.com/maans/TiddlyDock/actions/runs/48624488662) passed both jobs, including 124 automated tests.
 Production is unchanged. Google Auth remains External/Testing for the owner's private and school accounts.
 
 ## Public Forge entry
@@ -36,6 +36,20 @@ Local import previously passed disk → folder → Drive copy → edit/save/relo
 - Reverse account switch from school to private, including domain-qualified Apps Script links.
 - Public Google OAuth readiness and deliberate production promotion. Existing production was not modified.
 - A browser extension remains an optional separate feature; none has been built.
-- Forge's edition-creation buttons remain behind the existing docktest preview while OAuth is restricted to test users.
+- Forge's Edition cards now expose the direct Drive action publicly, as requested. Google authorization remains limited to the configured test users.
 
 The Forge homepage browser suite passed for the entry branch. Existing unrelated Forge source-test failures were already reproduced on baseline main; they were not introduced or fixed by this entry.
+
+## Readable Edition actions and native language fallback
+
+[Forge PR 108](https://github.com/maans/huwiki-forge/pull/108) gives every visible Edition a compact two-button row: **Try demo / Create on Drive**, with **Customize & download** as a quieter text link underneath. The hero app entry now has a mint background and dark text; its explanatory text is also readable on the dark hero.
+The homepage browser workflow passed on the feature branch and main, including native language changes, native download, offline editing and responsive fit.
+
+At 390 px, a separate browser check confirmed two readable 154 px × 44 px buttons and no clipped text. Live Chrome verification confirmed 17 direct Edition actions, the computed hero/button foreground/background colors, and two 44 px main buttons per card. Clicking HUPedia's Drive action opened Google's folder-only picker automatically with HUPedia selected. The test was cancelled without creating a file.
+
+[TiddlyDock PR 8](https://github.com/maans/TiddlyDock/pull/8), deployed as version 23, uses Danish for Danish and English for other languages. Direct app opening follows browser language; explicit Forge language takes precedence. The initial app shell, Picker locale, creation/loading states and wiki autosave controls are translated without translating user HTML or filenames. Wiki controls follow the native `$:/language` setting and react to its changes; no language buttons were added.
+124 tests pass locally and in GitHub CI, including English fallback for German/French/Swedish, mismatched browser/Forge language and native wiki language changes. The live `lang=fr` app displayed English, and an English Forge creation route automatically opened an English folder picker.
+
+Live Forge control-panel switching changed the card labels and URLs to English and back to Danish using TiddlyWiki's existing language control.
+
+[Forge PR 109](https://github.com/maans/huwiki-forge/pull/109) also carries native Forge language into the embedded TiddlyDock page and its new-tab action. Its generated homepage is published. Live native language switching confirmed that the embedded iframe and new-tab link both change between lang=da and lang=en.
