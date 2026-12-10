@@ -1,5 +1,75 @@
 /** New-file creation only. A reserved Drive ID makes retries safe after lost ACKs. */
 const DOCK_CREATE_FIELDS='id,name,mimeType,trashed,size,sha256Checksum,parents,appProperties';
+
+/** Fetch a public document without forwarding the signed-in user's credentials. */
+function dockImportUrl_(value) {
+  if(typeof value!=='string'||value.length>4096||/[\s\\\u0000-\u001f]/.test(value))throw new Error('Indsæt en offentlig HTTP- eller HTTPS-adresse til en HTML-fil.');
+  const match=value.match(/^(https?):\/\/([^/?#]+)([^#]*)(?:#.*)?$/i);
+  if(!match)throw new Error('Indsæt en offentlig HTTP- eller HTTPS-adresse til en HTML-fil.');
+  const authority=match[2].toLowerCase(),host=authority.replace(/:(80|443)$/,'');
+  if(authority.includes('@')||authority.includes('[')||host.includes(':')||
+    !/^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+(?:[a-z]{2,63}|xn--[a-z0-9-]+)$/.test(host)||
+    /\.(?:localhost|local|internal|test|invalid)$/.test(host))throw new Error('Adressen skal pege på en offentlig hjemmeside.');
+  return match[1].toLowerCase()+'://'+authority+(match[3]?.startsWith('?')?'/'+match[3]:(match[3]||'/'));
+}
+function dockImportResolve_(reference,base) {
+  if(reference==='')return dockImportUrl_(base);
+  if(/^https?:\/\//i.test(reference))return dockImportUrl_(reference);
+  const parts=base.match(/^(https?:)\/\/([^/]+)(\/[^?]*)?(\?.*)?$/i);
+  if(reference.startsWith('//'))return dockImportUrl_(parts[1]+reference);
+  if(/^[a-z][a-z0-9+.-]*:/i.test(reference))throw new Error('Adressen skal pege på en offentlig hjemmeside.');
+  if(reference.startsWith('?'))return dockImportUrl_(parts[1]+'//'+parts[2]+(parts[3]||'/')+reference);
+  if(reference.startsWith('#'))return dockImportUrl_(base);
+  const path=reference.startsWith('/')?reference:(parts[3]||'/').replace(/[^/]*$/,'')+reference;
+  const [pathname,...query]=path.split('?'),segments=[];
+  for(const segment of pathname.split('/')){if(segment==='..')segments.pop();else if(segment!=='.')segments.push(segment);}
+  return dockImportUrl_(parts[1]+'//'+parts[2]+segments.join('/')+(query.length?'?'+query.join('?'):''));
+}
+function dockImportBase_(html,url) {
+  const escape=value=>value.replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
+  const tags=Array.from(html.matchAll(/<!--[\s\S]*?-->|<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>|<[^>]+>/gi));
+  // Use the source document as the base for its existing styles, scripts and images.
+  const base=tags.find(tag=>/^<base\s/i.test(tag[0])&&/\shref\s*=/i.test(tag[0]));
+  if(base){
+    const tag=base[0].replace(/\shref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i,(_,a,b,c)=>' href="'+escape(dockImportResolve_((a??b??c).replace(/&amp;/g,'&'),url))+'"');
+    return html.slice(0,base.index)+tag+html.slice(base.index+base[0].length);
+  }
+  const head=tags.find(tag=>/^<head(?:\s|>)/i.test(tag[0]));
+  if(head){const at=head.index+head[0].length;return html.slice(0,at)+'<base href="'+escape(url)+'">'+html.slice(at);}
+  const root=tags.find(tag=>/^<html(?:\s|>)/i.test(tag[0]));
+  const doctype=tags.find(tag=>/^<!doctype\s/i.test(tag[0]));
+  const at=root?root.index+root[0].length:(doctype?doctype.index+doctype[0].length:0);
+  return html.slice(0,at)+'<head><base href="'+escape(url)+'"></head>'+html.slice(at);
+}
+function dockImportHtml(request) {
+  dockUser_();
+  let url=dockImportUrl_(request&&request.url),response;
+  for(let redirects=0;redirects<=5;redirects++){
+    response=UrlFetchApp.fetch(url,{method:'get',followRedirects:false,muteHttpExceptions:true,
+      headers:{Accept:'text/html,application/xhtml+xml'}});
+    const code=response.getResponseCode(),headers=response.getAllHeaders();
+    const header=name=>String(Object.entries(headers).find(([key])=>key.toLowerCase()===name)?.[1]||'');
+    if([301,302,303,307,308].includes(code)){
+      if(redirects===5||!header('location'))throw new Error('Hjemmesiden viderestiller for mange gange.');
+      url=dockImportResolve_(header('location'),url);continue;
+    }
+    if(code!==200)throw new Error('Hjemmesiden kunne ikke hentes (HTTP '+code+'). Brug en offentlig HTML-adresse uden login.');
+    const type=header('content-type').split(';')[0].trim().toLowerCase();
+    if(type&&!['text/html','application/xhtml+xml','text/plain','application/octet-stream'].includes(type))throw new Error('Adressen returnerede ikke en HTML-fil.');
+    let html=response.getContentText('UTF-8');
+    if(html.includes('\uFFFD')&&dockHash_(response.getBlob().getBytes())!==dockHash_(html))throw new Error('HTML-filen er ikke gyldig UTF-8. Hent og konvertér en kopi før redigering.');
+    if(dockUtf8Size_(html)>DOCK_MAX_WIKI_BYTES)throw new Error('HTML-filen er større end 40 MB.');
+    const kind=dockHtmlKind_(html);
+    // Standalone TiddlyWikis retain their exact bytes and native internal links.
+    if(kind==='html')html=dockImportBase_(html,url);
+    if(dockUtf8Size_(html)>DOCK_MAX_WIKI_BYTES)throw new Error('HTML-filen er større end 40 MB.');
+    let name='Min HTML';
+    try {const pathname=url.split('?')[0];name=decodeURIComponent(pathname.split('/').filter(Boolean).pop()||'Min HTML').replace(/\.x?html?$/i,'');if(/^index$/i.test(name))name=decodeURIComponent(pathname.split('/').filter(Boolean).at(-2)||name);}catch(_){}
+    const plain=request.plain===true;
+    const packed=plain?null:Utilities.gzip(Utilities.newBlob(html,'text/html','import.html'),'import.html.gz').getBytes();
+    return {ok:true,kind,name,sourceUrl:url,size:dockUtf8Size_(html),encoding:plain?'plain':'gzip-base64',data:plain?html:Utilities.base64Encode(packed)};
+  }
+}
 function dockCreateRequestId_(value) {
   if(typeof value!=='string'||!/^[a-f0-9-]{36}$/i.test(value))throw new Error('Ugyldig oprettelse.');
   return value;

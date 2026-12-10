@@ -5,10 +5,10 @@ const vm=require('node:vm');
 const path=require('node:path');
 function chooser(options={}){
  const nodes={},opened=[],callbacks=[],views=[],created=[],creationHandlers=[],statusCalls=[],history=[],storage=options.storage||new Map();
- let openHandler;const events={},frames=[];
+ let openHandler,importHandler;const imports=[],events={},frames=[];
  const node=id=>nodes[id]||(nodes[id]={hidden:false,disabled:false,value:'',textContent:'',classList:{add(){},remove(){}},setAttribute(){},appendChild(){},addEventListener(event,fn){this[event]=fn;}});
  const document={getElementById:node,createElement:()=>({setAttribute(){},remove(){},contentWindow:{postMessage(){}}}),body:{appendChild:frame=>frames.push(frame)},head:{appendChild(script){script.onload();}}};
- const run={withSuccessHandler(fn){this.success=fn;return this;},withFailureHandler(){return this;},dockRecentFiles(){this.success({account:'',items:[]});},dockEnsureCompanion(){},dockPickerConfig(){this.success({projectNumber:'123',apiKey:'key',oauthToken:'test-token'});},dockOpenWiki(request){openHandler=this.success;opened.push(request);if(options.needsPicker)this.success({ok:false,needsPicker:true});},dockCreateWiki(request){created.push(request);creationHandlers.push(this.success);},dockCreateStatus(request){statusCalls.push(request);this.success(options.creationStatus||{ok:false,state:'pending'});}};
+ const run={withSuccessHandler(fn){this.success=fn;return this;},withFailureHandler(){return this;},dockImportHtml(request){imports.push(request);importHandler=this.success;if(options.importResult)this.success(options.importResult);},dockRecentFiles(){this.success({account:'',items:[]});},dockEnsureCompanion(){},dockPickerConfig(){this.success({projectNumber:'123',apiKey:'key',oauthToken:'test-token'});},dockOpenWiki(request){openHandler=this.success;opened.push(request);if(options.needsPicker)this.success({ok:false,needsPicker:true});},dockCreateWiki(request){created.push(request);creationHandlers.push(this.success);},dockCreateStatus(request){statusCalls.push(request);this.success(options.creationStatus||{ok:false,state:'pending'});}};
  const google={script:{run,history:{replace:(_,params)=>history.push(params)},host:{origin:'https://script.google.com'}},picker:{Action:{CANCEL:'cancel',PICKED:'picked'},Response:{DOCUMENTS:'docs'},Document:{ID:'id'},ViewId:{DOCS:'docs',FOLDERS:'folders'},DocsView:function(id){this.id=id;views.push(this);this.setIncludeFolders=()=>this;this.setSelectFolderEnabled=()=>this;this.setMimeTypes=()=>this;this.setFileIds=ids=>{assert.equal(typeof ids,'string');this.fileIds=ids;return this;};},PickerBuilder:function(){
   for(const name of ['addView','setOAuthToken','setDeveloperKey','setAppId','setOrigin','setLocale'])this[name]=()=>this;
   this.setCallback=fn=>{callbacks.push(fn);return this;};this.build=()=>({setVisible(){}});
@@ -19,7 +19,7 @@ function chooser(options={}){
  context.window=context;
  const source=fs.readFileSync(path.join(__dirname,'../migration/Filvalg.html'),'utf8').match(/<script>([\s\S]*?)<\/script>/)[1].replace('<?!= bootstrapJson ?>',JSON.stringify(options.bootstrap||{fileId:''}));
  node('fileLink');vm.runInContext(source,context);node('pick').click();
- return {nodes,opened,views,callbacks,created,creationHandlers,statusCalls,history,storage,frames,message:event=>events.message(event),respond:result=>openHandler(result),picked:callbacks[0]};
+ return {imports,importRespond:result=>importHandler(result),nodes,opened,views,callbacks,created,creationHandlers,statusCalls,history,storage,frames,message:event=>events.message(event),respond:result=>openHandler(result),picked:callbacks[0]};
 }
 test('Picker accepts any selected valid wiki, without the legacy expectedFileId setting',()=>{
  const c=chooser();c.picked({action:'picked',docs:[{id:'first-wiki-12345'}]});
@@ -31,10 +31,10 @@ test('Picker cancellation or invalid selection cannot open a different target',(
  const c=chooser();c.picked({action:'cancel'});c.picked({action:'picked',docs:[{id:'../../bad'}]});
  assert.equal(c.opened.length,0);assert.equal(c.nodes.pickerStatus.textContent,'Vælg én HTML-fil.');
 });
-test('direct Drive link uses its selected ID and rejects an unrelated website',()=>{
+test('direct Drive link uses its selected ID and public websites use import instead',()=>{
  const c=chooser();c.nodes.fileLink.value='https://drive.google.com/file/d/linked-wiki-12345/view';c.nodes.openLink.click();
  assert.equal(c.opened[0].fileId,'linked-wiki-12345');
- c.nodes.fileLink.value='https://unrelated.invalid/file/d/other-wiki-12345/view';c.nodes.openLink.click();assert.equal(c.opened.length,1);
+ c.nodes.fileLink.value='https://unrelated.invalid/file/d/other-wiki-12345/view';c.nodes.openLink.click();assert.equal(c.opened.length,1);assert.equal(c.imports[0].url,'https://unrelated.invalid/file/d/other-wiki-12345/view');
 });
 
 
@@ -139,3 +139,22 @@ test('Forge language overrides the browser without adding another language selec
  assert.equal(danish.nodes.createStatus.textContent,'Bygger den valgte wiki fra Forge …');
 });
 
+
+
+test('public URL without protocol or index.html prepares a folder-based copy',async()=>{
+ const result={ok:true,encoding:'plain',data:diskHtml,name:'musik',kind:'tiddlywiki',sourceUrl:'https://xn--mns-ula.dk/wiki/musik/',size:Buffer.byteLength(diskHtml)};
+ const c=chooser({importResult:result});c.nodes.fileLink.value='måns.dk/wiki/musik';c.nodes.openLink.click();await Promise.resolve();await Promise.resolve();
+ assert.equal(c.imports[0].url,'https://xn--mns-ula.dk/wiki/musik');assert.equal(c.nodes.createPanel.hidden,false);
+ assert.equal(c.created.length,0);assert.equal(c.nodes.createWiki.disabled,true);assert.match(c.nodes.createSource.textContent,/Fra nettet:/);
+ selectFolder(c);await c.nodes.createWiki.click();assert.equal(c.created[0].data,diskHtml);
+});
+test('late URL import cannot replace a subsequently chosen local file',async()=>{
+ const c=chooser();c.nodes.fileLink.value='https://example.com/wiki';c.nodes.openLink.click();
+ await selectDisk(c);c.importRespond({encoding:'plain',data:'<html><body>Stale response</body></html>',name:'stale',sourceUrl:'https://example.com/wiki',size:50});
+ await Promise.resolve();assert.match(c.nodes.createSource.textContent,/Fra disk:/);
+});
+test('Drive links and raw IDs remain existing-file opens, never imports',()=>{
+ for(const value of ['https://drive.google.com/file/d/existing-wiki-12345/view','https://docs.google.com/document/d/existing-wiki-12345/edit','https://drive.google.com/open?id=existing-wiki-12345','existing-wiki-12345']){
+  const c=chooser();c.nodes.fileLink.value=value;c.nodes.openLink.click();assert.equal(c.opened[0].fileId,'existing-wiki-12345');assert.equal(c.imports.length,0);assert.equal(c.created.length,0);
+ }
+});
