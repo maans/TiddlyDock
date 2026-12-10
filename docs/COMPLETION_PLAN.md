@@ -142,9 +142,9 @@ Samtidig skal en efterfølgende kodeændring kunne gå fra GitHub gennem test ti
 ## Implementeringsstatus 10. december 2026
 
 - **Pakke 1 bestået:** GitHub → Apps Script-udgivelse, genhentning/kontrol, samme webadresse og virkelig rollback version 6 → 4. [Resultat](PIPELINE_TEST_RESULT.md).
-- **Pakke 2 i gang:** generelt fileId/link-input, URL-genåbning og bruger-/filbundet session er implementeret. Allerede godkendt fil er åbnet i browseren. Google Picker kræver aktivering i det nye Cloud-projekt; vilkår og nødvendig adgang afventer ejerens godkendelse. Flere faktiske filer/konti mangler test.
+- **Pakke 2 i gang:** generelt fileId/link-input, URL-genåbning og bruger-/filbundet session er implementeret. Allerede godkendt fil er åbnet i browseren. Picker/Drive er nu aktiveret i det nye Cloud-projekt med ejerens godkendelse. Login i testtilstand og den begrænsede nøgle er oprettet; sidste nøglefelt afventer ejerens indsættelse og efterfølgende Google-godkendelse. Flere faktiske filer/konti mangler test.
 - **Pakke 3 bestået i Chrome/macOS:** appen leverer controlleren. Testwikiens gamle startup-modul er fjernet; genåbning, nye gemninger, konflikt og selvstændig lokal HTML er verificeret. [Resultat](UNIVERSAL_TEST_RESULT.md).
 - **Pakke 4 i gang:** idle-ventetiden er ændret fra 8 til 1 sekund. Foreløbige samlede gemmeobservationer er stadig ca. 12 sekunder; ydelsesmålet er ikke nået eller dokumenteret endnu.
 - **Pakke 5–9 åbne:** den fulde adgangs-/enhedsmatrix, Google-distribution, produktion, Forge og samlet 1.0 mangler.
 
-71 automatiserede tests består lokalt og i GitHub. Testprojektet står på version 8. Eksisterende produktion er uændret.
+71 automatiserede tests består lokalt og i GitHub. Version 8 er funktionelt browsertestet; en efterfølgende udgivelse tilføjer detaljerede tidsmålinger. Eksisterende produktion er uændret.

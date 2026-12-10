@@ -30,6 +30,10 @@ Version 7 used a comment marker to inject the selected file into generated HTML.
 
 ## Remaining verification
 
-Google Picker is not yet operational in the test project. The project used an Apps Script default Cloud project. A dedicated Cloud project has been created; activating Picker/Drive and accepting the displayed Google APIs terms requires owner confirmation before proceeding. No Picker success is claimed here.
+Google Picker is not yet operational in the test project. A dedicated Cloud project is now created and attached to the isolated Apps Script project. Picker and Drive APIs are enabled. The owner explicitly approved their activation, a Picker-only browser key, the displayed API terms and the separate Google API Services User Data Policy. The key is restricted to Picker and Apps Script web origins. Google Auth is configured as TiddlyDock in external testing mode with the owner’s private and school accounts as test users. The project number is saved in Script Properties; the final key-value field is prepared for the owner to paste and save. No Picker success is claimed yet. Switching the Apps Script Cloud project requires renewed runtime Google consent; the existing deployment URL and Drive wiki contents are retained.
 
 Actual multi-file Picker switching, another Google account/read-only sharing, a physical iPad, the full music wiki and the TiddlyDrive comparison are still outstanding. Two distinct file IDs and cross-user session rejection are covered by simulation, not yet by a live two-file/account experiment. Existing production remains unchanged.
+
+## Timing instrumentation release
+
+[Run 48567060903](https://github.com/maans/TiddlyDock/actions/runs/48567060903) publishes separate client serialization/compression/RPC timings and server session/Drive timings. They are intended to locate the remaining delay; no new speed claim is made before collecting actual measurements.
