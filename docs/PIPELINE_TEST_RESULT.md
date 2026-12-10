@@ -1,6 +1,6 @@
 # GitHub → Apps Script: first real verification
 
-**Current test status:** version 17 is published from GitHub with owner-approved Google-account access. Private-owner, school-writer and school-reader desktop checks passed; 86 automated tests pass. Production is unchanged. Earlier sections below preserve the release/rollback experiment; see the current-status section at the end and [multi-account results](UNIVERSAL_TEST_RESULT.md).
+**Current test status:** isolated Google version 22 is published and read back from GitHub; 121 automated tests pass. The redesigned workspace, companion Google Docs, Drive Open with, account chooser and permanent Forge entry are available in the test deployment. Production is unchanged. See [current workspace results](WORKSPACE_TEST_RESULT.md) for verified paths and remaining acceptance.
 
 
 Date: 2026-12-10. Environment: isolated private test project, Chrome/macOS, existing 2.57 MB TiddlyWiki fixture.
