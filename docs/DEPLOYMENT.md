@@ -4,7 +4,7 @@ All application changes start in GitHub. `Publish Apps Script` is a manual workf
 
 ## Current verification
 
-The release builder, deployment sequencing and failure/rollback paths are covered by automated tests. The installed clasp 3.4.1 has also selected the seven intended files in an offline check. A real GitHub-to-Google run still requires the one-time credentials below. Mock deployment tests do not establish Google connectivity or browser performance.
+The release builder, deployment sequencing and failure/rollback paths are covered by automated tests. The installed clasp 3.4.1 has also selected the seven intended files in an offline check. The first real GitHub-to-Google run and authenticated browser save/reload now pass: see [PIPELINE_TEST_RESULT.md](PIPELINE_TEST_RESULT.md). Mock deployment tests remain separate from these live checks.
 
 ## One-time owner setup
 

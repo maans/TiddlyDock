@@ -142,3 +142,5 @@ Samtidig skal en efterfølgende kodeændring kunne gå fra GitHub gennem test ti
 ## Implementeringsstatus: udgivelsespipeline
 
 Release-build, manuel GitHub Actions-udgivelse, kontrol ved genhentning af Google-version, test → produktion med samme artefakt og rollback er implementeret. 54 automatiserede tests består, inklusive fejlforløb. En offline kontrol med clasp 3.4.1 vælger de syv tilladte appfiler. Første reelle GitHub → Google-kørsel afventer miljøets credentials; browserkontrol og de øvrige planpunkter er fortsat åbne. Se [DEPLOYMENT.md](DEPLOYMENT.md).
+
+Første reelle GitHub → testprojekt er nu bestået: [kørsel 48559112770](https://github.com/maans/TiddlyDock/actions/runs/48559112770), Google-version 4. Versionsdiagnose, redigering, autogemning og genåbning er verificeret i Chrome/macOS. 55 tests består. Se [PIPELINE_TEST_RESULT.md](PIPELINE_TEST_RESULT.md). Pakke 1 er gennemført for normal testudgivelse; live-rollback dokumenteres særskilt.
