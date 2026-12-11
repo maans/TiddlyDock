@@ -1,7 +1,7 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const {harness,fileId}=require('./helpers/drive-harness.cjs');
 function companion(options={}) {
- const h=harness({...options,parents:['selected-folder-12345']}),original=h.context.UrlFetchApp.fetch,docs=new Map(),posts=[];let serial=0,failed=false;
+ const h=harness({...options,parents:['selected-folder-12345']}),original=h.context.UrlFetchApp.fetch,docs=options.docs||new Map(),posts=[];let serial=docs.size,failed=false;
  for(const source of ['src/Browser.js','src/App.js','src/Create.js','src/Companion.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'..',source),'utf8'),h.context);
  h.context.UrlFetchApp.fetch=(url,opts)=>{
   const parsed=new URL(url);let status=200,data;
@@ -17,8 +17,13 @@ function companion(options={}) {
     data={...meta,id:'entry-document-'+(++serial),trashed:false};docs.set(data.id,{meta:data,html});
     if(options.lostAck&&!failed){failed=true;throw Error('Lost ACK');}
    }
-  } else if(parsed.searchParams.has('q'))data={files:[...docs.values()].filter(d=>!d.meta.trashed).map(d=>d.meta)};
-  else {const doc=docs.get(parsed.pathname.split('/').pop());if(doc)data=doc.meta;else{status=404;data={};}}
+  } else if(parsed.searchParams.has('q')) {
+   const canList=!options.sharedDrive||(parsed.searchParams.get('supportsAllDrives')==='true'&&parsed.searchParams.get('includeItemsFromAllDrives')==='true');
+   data={files:canList?[...docs.values()].filter(d=>!d.meta.trashed).map(d=>d.meta):[]};
+  } else {
+   const doc=docs.get(parsed.pathname.split('/').pop()),canRead=!options.sharedDrive||parsed.searchParams.get('supportsAllDrives')==='true';
+   if(doc&&canRead)data=doc.meta;else{status=404;data={};}
+  }
   return {getResponseCode:()=>status,getContentText:()=>JSON.stringify(data)};
  };
  return {...h,docs,posts,ensure:()=>h.context.dockEnsureCompanion({fileId})};
@@ -32,6 +37,27 @@ test('all opened HTML gets a native launch document with a clean link label and 
 test('reopening reuses the same launch document without overwriting user content',()=>{
  const h=companion(),a=h.ensure();h.docs.get(a.id).html+='User note';const b=h.ensure();
  assert.equal(b.id,a.id);assert.equal(h.posts.length,1);assert.match(h.docs.get(a.id).html,/User note/);
+});
+test('repeated shared-drive openings reuse the cached launch document',()=>{
+ const h=companion({sharedDrive:true}),first=h.ensure();h.docs.get(first.id).html+='User note';
+ for(let i=0;i<4;i++)assert.equal(h.ensure().id,first.id);
+ assert.equal(h.posts.length,1);assert.match(h.docs.get(first.id).html,/User note/);
+});
+test('a different account without a cached ID finds the existing shared-drive launch document',()=>{
+ const docs=new Map(),first=companion({sharedDrive:true,docs}),created=first.ensure();
+ const second=companion({sharedDrive:true,docs,email:'second@example.invalid'});
+ assert.equal(second.ensure().id,created.id);assert.equal(second.posts.length,0);
+});
+for(const state of ['missing','trashed'])test('a '+state+' cached duplicate falls back to the remaining shared-drive launch document',()=>{
+ const props={},h=companion({sharedDrive:true,userProperties:props}),kept=h.ensure(),duplicateId='entry-document-duplicate';
+ if(state==='trashed')h.docs.set(duplicateId,{meta:{...h.docs.get(kept.id).meta,id:duplicateId,trashed:true},html:''});
+ props['dock-entry:'+fileId]=JSON.stringify({id:duplicateId});
+ assert.equal(h.ensure().id,kept.id);assert.equal(h.ensure().id,kept.id);assert.equal(h.posts.length,1);
+ assert.equal(JSON.parse(props['dock-entry:'+fileId]).id,kept.id);
+});
+test('a lost shared-drive creation ACK is reconciled without creating another document',()=>{
+ const h=companion({sharedDrive:true,lostAck:true});assert.throws(h.ensure,/Lost ACK/);
+ assert.equal(h.ensure().ok,true);assert.equal(h.posts.length,1);
 });
 test('a lost Docs creation ACK is reconciled by its private app marker, without another POST',()=>{
  const h=companion({lostAck:true});assert.throws(h.ensure,/Lost ACK/);assert.equal(h.ensure().ok,true);assert.equal(h.posts.length,1);
