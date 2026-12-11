@@ -29,8 +29,9 @@ function dockBrowserRuntime_() {
     var baseSha=context.baseSha;
     var toolbar=document.createElement('div');
     toolbar.id='tiddlydock-toolbar';
-    toolbar.style.cssText='display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;width:max-content;' +
-      'max-width:calc(100% - 16px);box-sizing:border-box;margin:8px;padding:4px 12px;' +
+    toolbar.style.cssText='position:sticky;top:8px;z-index:2147483640;' +
+      'display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;width:max-content;' +
+      'max-width:calc(100% - 64px);box-sizing:border-box;margin:8px;padding:4px 12px;' +
       'border:1px solid #d5e0dc;border-radius:12px;background:#fffffff2;' +
       'box-shadow:0 3px 16px #163c3312;font:12px system-ui';
     var link=document.createElement('a');link.textContent=t("Filer");link.title=t("Åbn en anden fil");
