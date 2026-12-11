@@ -7,7 +7,7 @@ function dockCompanionReceipt_(doc,fileId) {
 }
 function dockCompanionFind_(fileId) {
   const query="trashed = false and mimeType = 'application/vnd.google-apps.document' and appProperties has { key='tiddlyDockTarget' and value='"+fileId+"' }";
-  const result=dockCreateFetch_('drive/v3/files?spaces=drive&pageSize=100&q='+encodeURIComponent(query)+'&fields='+
+  const result=dockCreateFetch_('drive/v3/files?spaces=drive&supportsAllDrives=true&includeItemsFromAllDrives=true&pageSize=100&q='+encodeURIComponent(query)+'&fields='+
     encodeURIComponent('files('+DOCK_COMPANION_FIELDS+'),nextPageToken,incompleteSearch'));
   if(result.status!==200||!Array.isArray(result.data?.files)||result.data.incompleteSearch)throw Error('Drev kunne ikke kontrollere Åbn-dokumentet. Prøv igen.');
   const found=result.data.files.find(doc=>!doc.trashed&&doc.appProperties?.tiddlyDockTarget===fileId);
@@ -34,7 +34,7 @@ function dockEnsureCompanion(request) {
     const source=dockMetadata_(dockDriveRequest_(fileId,'metadata'),fileId);
     let saved;try {saved=JSON.parse(props.getProperty(key)||'null');}catch(_){}
     if(saved?.id) {
-      const existing=dockCreateFetch_('drive/v3/files/'+encodeURIComponent(dockFileId_(saved.id))+'?fields='+encodeURIComponent(DOCK_COMPANION_FIELDS));
+      const existing=dockCreateFetch_('drive/v3/files/'+encodeURIComponent(dockFileId_(saved.id))+'?supportsAllDrives=true&fields='+encodeURIComponent(DOCK_COMPANION_FIELDS));
       if(existing.status===200&&!existing.data?.trashed)return dockCompanionReceipt_(existing.data,fileId);
       if(existing.status!==404&&!(existing.status===200&&existing.data?.trashed))throw Error('Drev kunne ikke kontrollere Åbn-dokumentet.');
       saved=null;
