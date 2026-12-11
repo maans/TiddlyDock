@@ -72,6 +72,45 @@ function dockPickerConfig() {
   }
   return {projectNumber,apiKey,oauthToken:ScriptApp.getOAuthToken()};
 }
+function dockWikiSourceTitles_(html) {
+  // Match standard JSON stores, skipping comments and raw script/style text.
+  // Parse each store once. TiddlyWiki rejects a whole store when any record has
+  // a non-string field, so accepting only its valid records would hide data loss.
+  const tokens=/<!--[\s\S]*?-->|<(script|style|textarea|title|noscript)\b((?:"[^"]*"|'[^']*'|[^'">])*)>([\s\S]*?)<\/\1\s*>|<[^>]+>/gi;
+  const titles=Object.create(null);
+  let found=false,token,templateDepth=0;
+  while((token=tokens.exec(html))) {
+    if(!token[1]) {
+      if(/^<template\b/i.test(token[0]))templateDepth++;
+      else if(/^<\/template\s*>/i.test(token[0]))templateDepth=Math.max(0,templateDepth-1);
+      continue;
+    }
+    if(templateDepth || token[1].toLowerCase()!=='script')continue;
+    const attrs=Object.create(null),pattern=/([^\s"'<>\/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g;
+    let attr;
+    while((attr=pattern.exec(token[2]))) {
+      const name=attr[1].toLowerCase();
+      if(!Object.prototype.hasOwnProperty.call(attrs,name))attrs[name]=attr[2]??attr[3]??attr[4]??'';
+    }
+    if(!/(?:^|\s)tiddlywiki-tiddler-store(?:\s|$)/.test(attrs.class||'') || attrs.type!=='application/json')continue;
+    found=true;
+    let data;
+    try {data=JSON.parse(token[3]);}catch(_) {throw new Error('Dette ligner ikke en komplet TiddlyWiki. Intet er skrevet.');}
+    const records=Array.isArray(data)?data:[data];
+    for(const record of records) {
+      if(!record || typeof record!=='object' || !Object.prototype.hasOwnProperty.call(record,'title') ||
+          Object.keys(record).some(field=>typeof record[field]!=='string' || /[\x00-\x1F]/.test(field))) {
+        throw new Error('Dette ligner ikke en komplet TiddlyWiki. Intet er skrevet.');
+      }
+      const title=record.title;
+      if(title==='$:/StoryList' || title==='$:/HistoryList' || title==='$:/UploadName' ||
+          title.indexOf('$:/state/')===0 || title.indexOf('$:/temp/')===0)continue;
+      titles[title]=true;
+    }
+  }
+  // Legacy/non-JSON stores keep their existing opening behavior.
+  return found?Object.keys(titles):null;
+}
 function dockPrepareHtml_(blob,context) {
   const html=blob.getDataAsString('UTF-8');
   dockCheckHtml_(html);
@@ -100,9 +139,10 @@ function dockOpenWiki(request) {
     if (sourceBytes>DOCK_MAX_WIKI_BYTES) throw new Error('HTML-filen er større end TiddlyDocks nuværende grænse på 40 MB.');
     const canEdit=!!(meta.capabilities && meta.capabilities.canEdit===true && meta.capabilities.canModifyContent===true);
     const kind=dockHtmlKind_(source);
+    const sourceTiddlerTitles=kind==='tiddlywiki'?dockWikiSourceTitles_(source):null;
     try {dockRememberFile_(fileId,meta.name,kind,false);}catch(_){}
     const context=kind==='tiddlywiki'?{session:dockIssueSession_(fileId),baseSha:baseSha,
-      fileId,name:String(meta.name || 'wiki.html'),canEdit,waitMs:1000,account:dockUser_(),appUrl:dockAccountUrl_()}:null;
+      fileId,name:String(meta.name || 'wiki.html'),canEdit,waitMs:1000,account:dockUser_(),appUrl:dockAccountUrl_(),sourceTiddlerTitles}:null;
     const html=kind==='tiddlywiki'?dockPrepareHtml_(blob,context):source;
     timings.prepareMs=Date.now()-prepareStarted;
     const transportStarted=Date.now();

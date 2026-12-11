@@ -17,6 +17,38 @@ test('generic opening validates requested file and supplies a session-only contr
  const context=JSON.parse(result.data.match(/window.__TIDDLYDOCK_CONTEXT__=(.*?);/)[1]);
  assert.equal(context.waitMs,1000);assert.equal(context.canEdit,true);assert.equal(h.context.dockSessionFile_(context.session),fileId);
 });
+const jsonStore=records=>'<script class="tiddlywiki-tiddler-store" type="application/json">'+JSON.stringify(records).replace(/</g,'\\u003c')+'</script>';
+test('opening carries persistent titles from every JSON store without changing either store',()=>{
+ const first=jsonStore([{title:'$:/core',text:'core'},{title:'$:/StoryList',list:''}]);
+ const second=jsonStore([{title:'A',text:'first'},{title:'B',text:'second'},{title:'A',text:'later'},{title:'$:/state/example',text:'temporary'}]);
+ const source='<!doctype html><html><head></head><body>'+first+second+'</body></html>';
+ const h=app({current:source}),result=h.context.dockOpenWiki({fileId,plain:true});
+ const context=JSON.parse(result.data.match(/window.__TIDDLYDOCK_CONTEXT__=(.*?);/)[1]);
+ assert.deepEqual(context.sourceTiddlerTitles,['$:/core','A','B']);
+ assert.ok(result.data.includes(first));assert.ok(result.data.includes(second));
+ assert.equal(h.current(),source);assert.equal(h.calls.some(c=>c.kind==='upload'),false);
+});
+test('a non-string field rejects the whole source before an editable session is issued',()=>{
+ for(const bad of [{title:'Stylesheet',tags:['$:/tags/Stylesheet'],text:'body {}'},{title:'Bad',text:4},null]) {
+  const source='<html><head></head><body>'+jsonStore([{title:'$:/core',text:'core'}])+jsonStore([{title:'A',text:'keep'},bad])+'</body></html>';
+  const h=app({current:source});h.context.dockIssueSession_=()=>{throw Error('Must not issue a session');};
+  assert.throws(()=>h.context.dockOpenWiki({fileId,plain:true}),/komplet TiddlyWiki/);
+  assert.equal(h.calls.some(c=>c.kind==='upload'),false);assert.equal(h.current(),source);
+ }
+});
+test('source validation ignores inert or non-JSON examples and accepts small valid stores',()=>{
+ const h=app(),valid=jsonStore([{title:'A',text:'ok'}]);
+ const source='<html><head><style>/* '+jsonStore('invalid')+' */</style></head><body>'+
+  '<!-- '+jsonStore('invalid')+' -->'+
+  '<template>'+jsonStore('invalid')+'</template><noscript>'+jsonStore('invalid')+'</noscript>'+
+  '<script data-example=\'class="tiddlywiki-tiddler-store"\' type="application/json">invalid</script>'+
+  '<script class="tiddlywiki-tiddler-store" type="text/plain">not JSON</script>'+valid+'</body></html>';
+ assert.deepEqual(Array.from(h.context.dockWikiSourceTitles_(source)),['A']);
+ assert.deepEqual(Array.from(h.context.dockWikiSourceTitles_(jsonStore([]))),[]);
+ assert.deepEqual(Array.from(h.context.dockWikiSourceTitles_(jsonStore({title:'Only',text:''}))),['Only']);
+ assert.equal(h.context.dockWikiSourceTitles_(html),null);
+ assert.throws(()=>h.context.dockWikiSourceTitles_('<script class="tiddlywiki-tiddler-store" type="application/json">{</script>'),/komplet TiddlyWiki/);
+});
 test('session binds two tabs to different files and ignores a substituted save target',()=>{
  const other='second-wiki-file-67890',h=app({files:{[other]:html.replace('xxx','yyy')}});
  const a=h.context.dockIssueSession_(fileId),b=h.context.dockIssueSession_(other);
