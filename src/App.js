@@ -157,3 +157,20 @@ function dockOpenWiki(request) {
   }
 }
 
+
+function dockReadAudio(request) {
+  dockSessionFile_(request && request.session);
+  const fileId = dockFileId_(request.fileId);
+  const metadata = JSON.parse(dockDriveRequest_(fileId, 'metadata').getContentText('UTF-8'));
+  const mimeType = String(metadata.mimeType || '');
+  const size = Number(metadata.size);
+  if (metadata.id !== fileId || metadata.trashed || !/^audio\/[a-z0-9.+-]+$/i.test(mimeType)) {
+    throw new Error('Drev-filen er ikke en lydoptagelse.');
+  }
+  if (!Number.isSafeInteger(size) || size <= 0 || size > 20000000) {
+    throw new Error('Lydfilen kan ikke hentes direkte. Brug Drev-afspilleren.');
+  }
+  const bytes = dockDriveRequest_(fileId, 'content').getBlob().getBytes();
+  if (bytes.length !== size) throw new Error('Lydfilen blev ændret under hentningen. Prøv igen.');
+  return {mimeType, base64: Utilities.base64Encode(bytes)};
+}
