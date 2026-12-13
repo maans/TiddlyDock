@@ -67,6 +67,53 @@ function dockBrowserRuntime_() {
     toolbar.appendChild(entry);
     // Keep the Dock actions in the document flow, clear of the wiki's sidebar toggle.
     document.body.insertBefore(toolbar,document.body.firstChild);
+    var audioFolder=wiki.getTiddlerText('$:/config/TiddlyDock/AudioFolder','').trim();
+    if(/^[A-Za-z0-9_-]{10,200}$/.test(audioFolder)){
+      var audioButton=document.createElement('button');
+      audioButton.type='button';
+      audioButton.textContent='Vælg lydfiler på Drev';
+      var audioStatus=document.createElement('span');
+      audioStatus.setAttribute('role','status');
+      toolbar.appendChild(audioButton);toolbar.appendChild(audioStatus);
+      var pickerReady;
+      function loadAudioPicker(){
+        if(pickerReady)return pickerReady;
+        pickerReady=new Promise(function(resolve,reject){
+          var script=document.createElement('script');
+          script.src='https://apis.google.com/js/api.js';
+          script.onload=function(){window.gapi.load('picker',{callback:resolve,onerror:reject,timeout:10000,ontimeout:reject});};
+          script.onerror=reject;document.head.appendChild(script);
+        }).catch(function(error){pickerReady=null;throw error;});
+        return pickerReady;
+      }
+      audioButton.onclick=function(){
+        audioButton.disabled=true;audioStatus.textContent='Åbner filvælger …';
+        Promise.all([loadAudioPicker(),new Promise(function(resolve,reject){
+          window.google.script.run.withSuccessHandler(resolve).withFailureHandler(reject).dockPickerConfig();
+        })]).then(function(results){
+          var config=results[1],api=window.google.picker;
+          var view=new api.DocsView(api.ViewId.DOCS);
+          view.setParent(audioFolder);
+          view.setIncludeFolders(true);
+          view.setMimeTypes('audio/mpeg,audio/mp3,audio/mp4,audio/wav,audio/x-wav,audio/aac,audio/ogg,audio/flac,audio/aiff,audio/x-aiff');
+          new api.PickerBuilder().addView(view).enableFeature(api.Feature.MULTISELECT_ENABLED)
+            .setAppId(config.projectNumber).setDeveloperKey(config.apiKey).setOAuthToken(config.oauthToken)
+            .setOrigin((window.google.script.host&&window.google.script.host.origin)||window.location.origin)
+            .setCallback(function(result){
+              if(result.action===api.Action.PICKED){
+                var files=result[api.Response.DOCUMENTS]||[];
+                audioStatus.textContent=files.length+' lydfiler valgt. Afspil fra minimixeren.';
+              }else if(result.action===api.Action.CANCEL)audioStatus.textContent='';
+              else return;
+              audioButton.disabled=false;
+            }).build().setVisible(true);
+        }).catch(function(error){
+          audioStatus.textContent='Filvælgeren kunne ikke åbnes. '+(error&&error.message||'');
+          audioButton.disabled=false;
+        });
+      };
+    }
+
     if(window.__TIDDLYDOCK_UPDATE_COMPANION__)window.__TIDDLYDOCK_UPDATE_COMPANION__(window.__TIDDLYDOCK_COMPANION__);
     // Keep the native download; supply a name instead of Google's iframe URL.
     ($tw.saverHandler.savers || []).forEach(function (saver) {
