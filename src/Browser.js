@@ -41,6 +41,17 @@ function dockBrowserRuntime_() {
       window.tiddlyDockState=function(){return {status:'incomplete',blocked:true,pending:false,busy:false,fileId:context.fileId,missingTiddlerCount:missing.length};};
       return;
     }
+    window.tiddlyDockReadAudio=function(fileId){
+      return new Promise(function(resolve,reject){
+        window.google.script.run.withSuccessHandler(function(result){
+          try{
+            var raw=atob(result.base64),bytes=new Uint8Array(raw.length);
+            for(var i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
+            resolve(new Blob([bytes],{type:result.mimeType}));
+          }catch(error){reject(error);}
+        }).withFailureHandler(reject).dockReadAudio({session:context.session,fileId:fileId});
+      });
+    };
     var baseSha=context.baseSha;
     var toolbar=document.createElement('div');
     toolbar.id='tiddlydock-toolbar';
