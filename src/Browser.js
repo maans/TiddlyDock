@@ -41,7 +41,8 @@ function dockBrowserRuntime_() {
       window.tiddlyDockState=function(){return {status:'incomplete',blocked:true,pending:false,busy:false,fileId:context.fileId,missingTiddlerCount:missing.length};};
       return;
     }
-    window.tiddlyDockReadAudio=function(fileId){
+    var audioCache=new Map();
+    function fetchAudio(fileId){
       return new Promise(function(resolve,reject){
         window.google.script.run.withSuccessHandler(function(result){
           try{
@@ -51,6 +52,24 @@ function dockBrowserRuntime_() {
           }catch(error){reject(error);}
         }).withFailureHandler(reject).dockReadAudio({session:context.session,fileId:fileId});
       });
+    }
+    window.tiddlyDockCachedAudio=function(fileId){
+      var entry=audioCache.get(fileId);
+      return entry&&entry.blob;
+    };
+    window.tiddlyDockReadAudio=function(fileId){
+      var entry=audioCache.get(fileId);
+      if(entry)return entry.request;
+      entry={};
+      audioCache.set(fileId,entry);
+      entry.request=fetchAudio(fileId).then(function(blob){
+        entry.blob=blob;
+        return blob;
+      }).catch(function(error){
+        audioCache.delete(fileId);
+        throw error;
+      });
+      return entry.request;
     };
     var baseSha=context.baseSha;
     var toolbar=document.createElement('div');
@@ -76,6 +95,26 @@ function dockBrowserRuntime_() {
       audioStatus.setAttribute('role','status');
       toolbar.appendChild(audioButton);toolbar.appendChild(audioStatus);
       var pickerReady;
+      function preloadAudio(files,idKey){
+        var ids=Array.from(new Set(files.map(function(file){return file[idKey];})
+          .filter(function(id){return typeof id==='string'&&/^[A-Za-z0-9_-]{10,200}$/.test(id);})));
+        var next=0,loaded=0,failed=0;
+        function status(){
+          audioStatus.textContent=loaded+' af '+ids.length+' lydfiler klar'+
+            (failed?' · '+failed+' kunne ikke hentes':'')+
+            (loaded+failed<ids.length?' · henter …':'.');
+        }
+        async function worker(){
+          while(next<ids.length){
+            var id=ids[next++];
+            try{await window.tiddlyDockReadAudio(id);loaded++;}
+            catch(error){failed++;}
+            status();
+          }
+        }
+        status();
+        return Promise.all(Array.from({length:Math.min(3,ids.length)},worker));
+      }
       function loadAudioPicker(){
         if(pickerReady)return pickerReady;
         pickerReady=new Promise(function(resolve,reject){
@@ -102,7 +141,8 @@ function dockBrowserRuntime_() {
             .setCallback(function(result){
               if(result.action===api.Action.PICKED){
                 var files=result[api.Response.DOCUMENTS]||[];
-                audioStatus.textContent=files.length+' lydfiler valgt. Afspil fra minimixeren.';
+                preloadAudio(files,api.Document.ID).finally(function(){audioButton.disabled=false;});
+                return;
               }else if(result.action===api.Action.CANCEL)audioStatus.textContent='';
               else return;
               audioButton.disabled=false;
