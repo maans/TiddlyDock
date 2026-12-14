@@ -116,25 +116,44 @@ function dockBrowserRuntime_() {
       audioStatus.setAttribute('role','status');
       toolbarContent.appendChild(audioButton);toolbarContent.appendChild(audioStatus);
       var pickerReady;
-      function preloadAudio(files,idKey){
-        var ids=Array.from(new Set(files.map(function(file){return file[idKey];})
-          .filter(function(id){return typeof id==='string'&&/^[A-Za-z0-9_-]{10,200}$/.test(id);})));
-        var next=0,loaded=0,failed=0;
+      var selectionKey=context.account&&'tiddlydock:audio-selection:'+JSON.stringify([context.account,context.fileId,audioFolder]);
+      function audioSelection(files){
+        var selected=new Map();
+        files.forEach(function(file){
+          if(file&&typeof file.id==='string'&&/^[A-Za-z0-9_-]{10,200}$/.test(file.id)){
+            selected.set(file.id,{id:file.id,name:typeof file.name==='string'?file.name:''});
+          }
+        });
+        return Array.from(selected.values());
+      }
+      function rememberedSelection(){
+        if(!selectionKey)return [];
+        try{
+          var selection=JSON.parse(window.localStorage.getItem(selectionKey)||'[]');
+          return Array.isArray(selection)?audioSelection(selection):[];
+        }catch(error){return [];}
+      }
+      function rememberSelection(selection){
+        if(!selectionKey)return;
+        try{window.localStorage.setItem(selectionKey,JSON.stringify(selection));}catch(error){}
+      }
+      function preloadAudio(selection){
+        var next=0,loaded=0,failed=[];
         function status(){
-          audioStatus.textContent=loaded+' af '+ids.length+' lydfiler klar'+
-            (failed?' · '+failed+' kunne ikke hentes':'')+
-            (loaded+failed<ids.length?' · henter …':'.');
+          audioStatus.textContent=loaded+' af '+selection.length+' lydfiler klar'+
+            (failed.length?' · kunne ikke hentes: '+failed.join(', '):'')+
+            (loaded+failed.length<selection.length?' · henter …':'.');
         }
         async function worker(){
-          while(next<ids.length){
-            var id=ids[next++];
-            try{await window.tiddlyDockReadAudio(id);loaded++;}
-            catch(error){failed++;}
+          while(next<selection.length){
+            var index=next++,file=selection[index];
+            try{await window.tiddlyDockReadAudio(file.id);loaded++;}
+            catch(error){failed.push(file.name||'Lydfil '+(index+1));}
             status();
           }
         }
         status();
-        return Promise.all(Array.from({length:Math.min(3,ids.length)},worker));
+        return Promise.all(Array.from({length:Math.min(3,selection.length)},worker));
       }
       function loadAudioPicker(){
         if(pickerReady)return pickerReady;
@@ -162,7 +181,9 @@ function dockBrowserRuntime_() {
             .setCallback(function(result){
               if(result.action===api.Action.PICKED){
                 var files=result[api.Response.DOCUMENTS]||[];
-                preloadAudio(files,api.Document.ID).finally(function(){audioButton.disabled=false;});
+                var selection=audioSelection(files.map(function(file){return {id:file[api.Document.ID],name:file.name};}));
+                rememberSelection(selection);
+                preloadAudio(selection).finally(function(){audioButton.disabled=false;});
                 return;
               }else if(result.action===api.Action.CANCEL)audioStatus.textContent='';
               else return;
@@ -173,6 +194,11 @@ function dockBrowserRuntime_() {
           audioButton.disabled=false;
         });
       };
+      var remembered=rememberedSelection();
+      if(remembered.length){
+        audioButton.disabled=true;
+        preloadAudio(remembered).finally(function(){audioButton.disabled=false;});
+      }
     }
 
     if(window.__TIDDLYDOCK_UPDATE_COMPANION__)window.__TIDDLYDOCK_UPDATE_COMPANION__(window.__TIDDLYDOCK_COMPANION__);
