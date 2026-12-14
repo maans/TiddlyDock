@@ -4,6 +4,8 @@ function dockBrowserRuntime_() {
   'use strict';
   var english={"TiddlyDock kunne ikke starte autogemning. Genindlæs siden.":"TiddlyDock could not start autosave. Reload the page.","Filer":"Files","Åbn en anden fil":"Open another file","Opretter genvej …":"Creating shortcut …","Gemmekonflikt: ":"Save conflict: "," Luk ikke siden.":" Do not close this page.","Kunne ikke gemme på Drev: ":"Could not save to Drive: ",". Prøver igen.":". Retrying.","Afventer bekræftelse fra Drev · ":"Awaiting confirmation from Drive · ","Gemmer på Drev · ":"Saving to Drive · ","Læseadgang · Gem henter en lokal kopi":"Read-only · Save downloads a local copy","Ændringer afventer gemning":"Changes waiting to save","Gemt på Drev ✓":"Saved to Drive ✓","Ingen ændringer at gemme":"No changes to save","Kunne ikke danne den samlede wiki.":"Could not generate the complete wiki.","Gzip ikke tilgængelig; bruger ukomprimeret overførsel":"Gzip unavailable; using uncompressed transfer","Ændringerne er ikke gemt.":"The changes have not been saved.","Ingen bekræftelse fra Apps Script":"No confirmation from Apps Script","Ugyldig bekræftelse fra Google Drev":"Invalid confirmation from Google Drive","Ugyldig oprettelse.":"Invalid creation request.","Drev har ikke bekræftet den oprettede wiki. Intet eksisterende indhold er overskrevet.":"Drive has not confirmed the created wiki. No existing content has been overwritten.","Drev har ikke bekræftet wikiens indhold. Genoptag oprettelsen.":"Drive has not confirmed the wiki content. Resume creation.","Drev kunne ikke bekræfte oprettelsen. Prøv igen (HTTP ":"Drive could not confirm creation. Try again (HTTP ","Wikien er for stor til oprettelse (maks. 40 MB).":"The wiki exceeds the creation limit (40 MB).","Drev er optaget. Prøv igen.":"Drive is busy. Try again.","Denne oprettelse har andre valg. Genoptag den oprindelige oprettelse.":"This creation has different choices. Resume the original creation.","Drev kunne ikke kontrollere oprettelsen (HTTP ":"Drive could not check creation (HTTP ","Du kan ikke oprette filer i den valgte mappe. Vælg en mappe med skriveadgang.":"You cannot create files in this folder. Choose a folder with write access.","Drev kunne ikke reservere en ny fil.":"Drive could not reserve a new file.","Drev har ikke bekræftet oprettelsen. Genoptag for at kontrollere samme fil (HTTP ":"Drive has not confirmed creation. Resume to check the same file (HTTP ","Vælg en Edition på Forge.":"Choose an Edition on Forge.","Ugyldigt Drive-fil-ID.":"Invalid Drive file ID.","Google Drev returnerede ugyldige filoplysninger.":"Google Drive returned invalid file metadata.","Google Drev bekræftede ikke den valgte HTML-fil.":"Google Drive did not confirm the selected HTML file.","Google Drev returnerede en tom HTML-fil.":"Google Drive returned an empty HTML file.","Ugyldigt wiki-dataformat.":"Invalid wiki data format.","Dette ligner ikke en komplet TiddlyWiki. Intet er skrevet.":"This does not look like a complete TiddlyWiki. Nothing has been written.","Ugyldig eller manglende åbningsversion. Genindlæs siden.":"Invalid or missing opening version. Reload the page.","Wikien er for stor til gemning (maks. 40 MB).":"The wiki exceeds the save limit (40 MB).","Google Drev er optaget. Prøv igen senere.":"Google Drive is busy. Try again later.","Du har ikke skriveadgang til den valgte fil. Hent din egen kopi med Gem-knappen.":"You do not have write access to this file. Download your own copy with Save.","Der ligger en nyere wiki på Drev. Intet er overskrevet. Hent din egen kopi med Gem-knappen.":"There is a newer wiki on Drive. Nothing has been overwritten. Download your own copy with Save.","Google Drev har ikke bekræftet det gemte indhold. Behold siden åben og hent en lokal kopi.":"Google Drive has not confirmed the saved content. Keep this page open and download a local copy.","Log ind med den Google-konto, der skal åbne wikien.":"Sign in with the Google account that should open the wiki.","Forbindelsen er optaget. Prøv igen.":"The connection is busy. Try again.","Ugyldig wiki-session. Genindlæs siden.":"Invalid wiki session. Reload the page.","Wiki-sessionen kunne ikke bekræftes. Genindlæs siden.":"The wiki session could not be verified. Reload the page.","Wiki-sessionen er udløbet eller tilhører en anden konto. Hent en lokal kopi, og genindlæs siden.":"The wiki session has expired or belongs to another account. Download a local copy and reload the page.","Mangler wiki-session.":"Missing wiki session.","Google-filvælgeren mangler opsætning. Du kan åbne en fil via dens link, hvis TiddlyDock allerede har adgang.":"Google Picker is not configured. You can open a file by its link if TiddlyDock already has access.","Wikien mangler et afsluttet head-element.":"The wiki is missing a closing head element.","HTML-filen er ikke gyldig UTF-8. Hent og konvertér en kopi før redigering.":"The HTML file is not valid UTF-8. Download and convert a copy before editing.","HTML-filen er større end TiddlyDocks nuværende grænse på 40 MB.":"The HTML file exceeds TiddlyDock's current 40 MB limit.","Drev har ikke bekræftet Åbn-dokumentet.":"Drive has not confirmed the Open document.","Drev kunne ikke kontrollere Åbn-dokumentet. Prøv igen.":"Drive could not check the Open document. Try again.","Drev kunne ikke afslutte kontrollen af Åbn-dokumentet.":"Drive could not finish checking the Open document.","Drev er optaget. Prøv genvejen igen.":"Drive is busy. Try the shortcut again.","Drev kunne ikke kontrollere Åbn-dokumentet.":"Drive could not check the Open document.","Åbn-dokumentet afventer bekræftelse fra Drev. Prøv genvejen igen.":"The Open document is awaiting confirmation from Drive. Try the shortcut again.","Drev kunne ikke oprette Åbn-dokumentet. Prøv genvejen igen.":"Drive could not create the Open document. Try the shortcut again."};
   english['Wikien blev ikke indlæst fuldstændigt. Automatisk gemning er slået fra. Genindlæs siden.']='The wiki did not load completely. Autosave is disabled. Reload the page.';
+  english['Skjul TiddlyDock-værktøjer']='Hide TiddlyDock tools';
+  english['Vis TiddlyDock-værktøjer']='Show TiddlyDock tools';
   function t(text){
     var language=window.__TIDDLYDOCK_LANGUAGE__||'en';
     if(window.$tw&&$tw.wiki&&$tw.wiki.getTiddlerText)language=/^\$:\/languages\/da(?:-|$)/i.test($tw.wiki.getTiddlerText('$:/language')||'')?'da':'en';
@@ -41,7 +43,8 @@ function dockBrowserRuntime_() {
       window.tiddlyDockState=function(){return {status:'incomplete',blocked:true,pending:false,busy:false,fileId:context.fileId,missingTiddlerCount:missing.length};};
       return;
     }
-    window.tiddlyDockReadAudio=function(fileId){
+    var audioCache=new Map();
+    function fetchAudio(fileId){
       return new Promise(function(resolve,reject){
         window.google.script.run.withSuccessHandler(function(result){
           try{
@@ -51,10 +54,47 @@ function dockBrowserRuntime_() {
           }catch(error){reject(error);}
         }).withFailureHandler(reject).dockReadAudio({session:context.session,fileId:fileId});
       });
+    }
+    window.tiddlyDockCachedAudio=function(fileId){
+      var entry=audioCache.get(fileId);
+      return entry&&entry.blob;
+    };
+    window.tiddlyDockReadAudio=function(fileId){
+      var entry=audioCache.get(fileId);
+      if(entry)return entry.request;
+      entry={};
+      audioCache.set(fileId,entry);
+      entry.request=fetchAudio(fileId).then(function(blob){
+        entry.blob=blob;
+        return blob;
+      }).catch(function(error){
+        audioCache.delete(fileId);
+        throw error;
+      });
+      return entry.request;
     };
     var baseSha=context.baseSha;
     var toolbar=document.createElement('div');
     toolbar.id='tiddlydock-toolbar';
+    var toolbarContent=document.createElement('div');
+    toolbarContent.id='tiddlydock-toolbar-content';
+    var toolbarToggle=document.createElement('button');
+    toolbarToggle.type='button';
+    toolbarToggle.setAttribute('aria-controls',toolbarContent.id);
+    toolbarToggle.style.cssText='min-width:32px;min-height:32px;padding:0 6px;cursor:pointer;';
+    function setToolbarExpanded(expanded){
+      toolbarContent.hidden=!expanded;
+      toolbarContent.style.display=expanded?'flex':'none';
+      toolbarToggle.textContent=expanded?'<':'>';
+      toolbarToggle.setAttribute('aria-expanded',String(expanded));
+      toolbarToggle.title=t(expanded?'Skjul TiddlyDock-værktøjer':'Vis TiddlyDock-værktøjer');
+      toolbarToggle.setAttribute('aria-label',toolbarToggle.title);
+    }
+    toolbarContent.style.cssText='flex-wrap:wrap;align-items:center;gap:4px 12px;';
+    toolbarToggle.onclick=function(){setToolbarExpanded(toolbarContent.hidden);};
+    toolbar.appendChild(toolbarToggle);toolbar.appendChild(toolbarContent);
+    setToolbarExpanded(false);
+
     toolbar.style.cssText='position:sticky;top:8px;z-index:2147483640;' +
       'display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;width:max-content;' +
       'max-width:calc(100% - 64px);box-sizing:border-box;margin:8px;padding:4px 12px;' +
@@ -62,9 +102,9 @@ function dockBrowserRuntime_() {
       'box-shadow:0 3px 16px #163c3312;font:12px system-ui';
     var link=document.createElement('a');link.textContent=t("Filer");link.title=t("Åbn en anden fil");
     link.href=context.appUrl+(context.appUrl.indexOf('?')<0?'?':'&')+'choose=1';link.target='_top';
-    link.style.cssText='display:inline-flex;align-items:center;min-height:32px;color:#184450;text-decoration:none';toolbar.appendChild(link);
+    link.style.cssText='display:inline-flex;align-items:center;min-height:32px;color:#184450;text-decoration:none';toolbarContent.appendChild(link);
     var entry=document.createElement('a');entry.id='dockCompanionLink';entry.textContent=t("Opretter genvej …");entry.style.cssText=link.style.cssText;
-    toolbar.appendChild(entry);
+    toolbarContent.appendChild(entry);
     // Keep the Dock actions in the document flow, clear of the wiki's sidebar toggle.
     document.body.insertBefore(toolbar,document.body.firstChild);
     var audioFolder=wiki.getTiddlerText('$:/config/TiddlyDock/AudioFolder','').trim();
@@ -74,8 +114,28 @@ function dockBrowserRuntime_() {
       audioButton.textContent='Vælg lydfiler på Drev';
       var audioStatus=document.createElement('span');
       audioStatus.setAttribute('role','status');
-      toolbar.appendChild(audioButton);toolbar.appendChild(audioStatus);
+      toolbarContent.appendChild(audioButton);toolbarContent.appendChild(audioStatus);
       var pickerReady;
+      function preloadAudio(files,idKey){
+        var ids=Array.from(new Set(files.map(function(file){return file[idKey];})
+          .filter(function(id){return typeof id==='string'&&/^[A-Za-z0-9_-]{10,200}$/.test(id);})));
+        var next=0,loaded=0,failed=0;
+        function status(){
+          audioStatus.textContent=loaded+' af '+ids.length+' lydfiler klar'+
+            (failed?' · '+failed+' kunne ikke hentes':'')+
+            (loaded+failed<ids.length?' · henter …':'.');
+        }
+        async function worker(){
+          while(next<ids.length){
+            var id=ids[next++];
+            try{await window.tiddlyDockReadAudio(id);loaded++;}
+            catch(error){failed++;}
+            status();
+          }
+        }
+        status();
+        return Promise.all(Array.from({length:Math.min(3,ids.length)},worker));
+      }
       function loadAudioPicker(){
         if(pickerReady)return pickerReady;
         pickerReady=new Promise(function(resolve,reject){
@@ -102,7 +162,8 @@ function dockBrowserRuntime_() {
             .setCallback(function(result){
               if(result.action===api.Action.PICKED){
                 var files=result[api.Response.DOCUMENTS]||[];
-                audioStatus.textContent=files.length+' lydfiler valgt. Afspil fra minimixeren.';
+                preloadAudio(files,api.Document.ID).finally(function(){audioButton.disabled=false;});
+                return;
               }else if(result.action===api.Action.CANCEL)audioStatus.textContent='';
               else return;
               audioButton.disabled=false;
