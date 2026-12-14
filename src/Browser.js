@@ -81,31 +81,31 @@ function dockBrowserRuntime_() {
     var toolbarToggle=document.createElement('button');
     toolbarToggle.type='button';
     toolbarToggle.setAttribute('aria-controls',toolbarContent.id);
-    toolbarToggle.style.cssText='min-width:32px;min-height:32px;padding:0 6px;cursor:pointer;';
+    toolbarToggle.style.cssText='width:44px;height:44px;min-width:44px;min-height:44px;display:grid;place-items:center;border:1px solid #d5e0dc;border-radius:12px;padding:0;background:#fff;box-shadow:0 2px 6px #163c331f;cursor:pointer;';
+    var dockIcon=document.createElement('img');
+    dockIcon.src='https://raw.githubusercontent.com/maans/TiddlyDock/main/assets/tiddlydock-64.png';dockIcon.alt='';
+    dockIcon.style.cssText='width:24px;height:24px;display:block;pointer-events:none;';
+    toolbarToggle.appendChild(dockIcon);
     function setToolbarExpanded(expanded){
       toolbarContent.hidden=!expanded;
       toolbarContent.style.display=expanded?'flex':'none';
-      toolbarToggle.textContent=expanded?'<':'>';
       toolbarToggle.setAttribute('aria-expanded',String(expanded));
       toolbarToggle.title=t(expanded?'Skjul TiddlyDock-værktøjer':'Vis TiddlyDock-værktøjer');
       toolbarToggle.setAttribute('aria-label',toolbarToggle.title);
     }
-    toolbarContent.style.cssText='flex-wrap:wrap;align-items:center;gap:4px 12px;';
+    toolbarContent.style.cssText='position:absolute;top:calc(100% + 6px);left:0;box-sizing:border-box;width:max-content;max-width:min(360px,calc(100vw - 24px));max-height:calc(100vh - 65px);overflow:auto;flex-direction:column;align-items:stretch;gap:4px;padding:7px;border:1px solid #d5e0dc;border-radius:12px;background:#fff;box-shadow:0 6px 20px #163c3326;';
     toolbarToggle.onclick=function(){setToolbarExpanded(toolbarContent.hidden);};
     toolbar.appendChild(toolbarToggle);toolbar.appendChild(toolbarContent);
+    toolbar.onkeydown=function(event){if(event.key==='Escape'&&!toolbarContent.hidden){setToolbarExpanded(false);toolbarToggle.focus();}};
     setToolbarExpanded(false);
 
-    toolbar.style.cssText='position:sticky;top:8px;z-index:2147483640;' +
-      'display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;width:max-content;' +
-      'max-width:calc(100% - 64px);box-sizing:border-box;margin:8px;padding:4px 12px;' +
-      'border:1px solid #d5e0dc;border-radius:12px;background:#fffffff2;' +
-      'box-shadow:0 3px 16px #163c3312;font:12px system-ui';
+    toolbar.style.cssText='position:fixed;top:max(6px,env(safe-area-inset-top));left:max(6px,env(safe-area-inset-left));z-index:2147483640;font:13px system-ui;color:#183d39;';
     var link=document.createElement('a');link.textContent=t("Filer");link.title=t("Åbn en anden fil");
     link.href=context.appUrl+(context.appUrl.indexOf('?')<0?'?':'&')+'choose=1';link.target='_top';
     link.style.cssText='display:inline-flex;align-items:center;min-height:32px;color:#184450;text-decoration:none';toolbarContent.appendChild(link);
     var entry=document.createElement('a');entry.id='dockCompanionLink';entry.textContent=t("Opretter genvej …");entry.style.cssText=link.style.cssText;
     toolbarContent.appendChild(entry);
-    // Keep the Dock actions in the document flow, clear of the wiki's sidebar toggle.
+    // The launcher and menu overlay the wiki without changing its layout.
     document.body.insertBefore(toolbar,document.body.firstChild);
     var audioFolder=wiki.getTiddlerText('$:/config/TiddlyDock/AudioFolder','').trim();
     if(/^[A-Za-z0-9_-]{10,200}$/.test(audioFolder)){
