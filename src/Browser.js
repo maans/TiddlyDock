@@ -181,7 +181,9 @@ function dockBrowserRuntime_() {
             .setCallback(function(result){
               if(result.action===api.Action.PICKED){
                 var files=result[api.Response.DOCUMENTS]||[];
-                var selection=audioSelection(files.map(function(file){return {id:file[api.Document.ID],name:file.name};}));
+                var picked=files.map(function(file){return {id:file[api.Document.ID],name:file.name};});
+                var selection=audioSelection(remembered.concat(picked));
+                remembered=selection;
                 rememberSelection(selection);
                 preloadAudio(selection).finally(function(){audioButton.disabled=false;});
                 return;
