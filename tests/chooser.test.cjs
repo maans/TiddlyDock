@@ -176,3 +176,14 @@ test('Drive links and raw IDs remain existing-file opens, never imports',()=>{
   const c=chooser();c.nodes.fileLink.value=value;c.nodes.openLink.click();assert.equal(c.opened[0].fileId,'existing-wiki-12345');assert.equal(c.imports.length,0);assert.equal(c.created.length,0);
  }
 });
+
+test('HTML launcher starts collapsed, toggles, and closes on Escape without losing actions',()=>{
+ const c=chooser();
+ assert.equal(c.nodes.viewerTools.hidden,true);
+ c.nodes.viewerToggle.click();
+ assert.equal(c.nodes.viewerTools.hidden,false);
+ let restored=false;c.nodes.viewerToggle.focus=()=>{restored=true;};
+ c.nodes.viewerDock.keydown({key:'Escape'});
+ assert.equal(c.nodes.viewerTools.hidden,true);
+ assert.equal(restored,true);
+});
