@@ -2,11 +2,17 @@
 
 Dato: 11. december 2026  
 Mål: En offentligt tilgængelig Google Drive-app i Google Workspace Marketplace.  
-Status: Marketplace-opslag og OAuth-dataadgang indsendt og under Googles review; branding verificeret.
+Status: Marketplace-opslaget er offentligt. En opdatering af beskrivelsen er indsendt til ny gennemgang.
 
 Denne plan gælder Marketplace-udgivelsen. Den supplerer [den overordnede færdiggørelsesplan](COMPLETION_PLAN.md). Ældre statusafsnit dér er historiske og må ikke bruges som aktuel teststatus.
 
-## Aktuel status – 11. december 2026
+## Aktuel status – 18. december 2026
+
+- [Det offentlige Marketplace-opslag](https://workspace.google.com/marketplace/app/tiddlydock/1027909989129) er live. TiddlyDock er installeret fra opslaget på en privat konto, hvor Drev-handlingen **Åbn med → TiddlyDock** er afprøvet. Der er ikke dermed bekræftet installation på skolens administrerede elevkonti.
+- [Webappen](https://xn--mns-ula.dk/td/) og linket i wikiens **Åbn**-dokument kan bruges uden Marketplace-installation. Installationen giver genvejen **Åbn med → TiddlyDock** i Drev. Begge veje kræver Google-login og passende filtilladelser; organisationen kan begrænse adgangen.
+- En præcisering af dette i opslagets danske og engelske beskrivelse er indsendt til Google. Den eksisterende butiksside er fortsat live under gennemgangen. Se [den offentlige vejledning](https://xn--mns-ula.dk/tiddlydock/support.html#start).
+
+## Historisk status – 11. december 2026
 
 - Marketplace-kladden er udfyldt med dansk og engelsk beskrivelse, gratis pris, Utilities, 32/128-pixel-ikoner, kortbanner, et 1280×800-skærmbillede og informationslinks. Offentlig Drive-app; individuel installation og administratorinstallation er valgt. Kladden er indsendt; konsollen bekræfter »Review submitted« og »The draft is in review and can't be edited«. Google oplyser, at godkendelse medfører automatisk publicering.
 - Ejerens private Google-konto anvendes. Google Auth-publikationsstatus er efter ejerens udtrykkelige godkendelse ændret fra Testing til In production. Dette er ikke en Google-godkendelse af appen.
