@@ -4,7 +4,13 @@
 
 Google Apps Script-webapp til at åbne, vise og gemme TiddlyWiki-HTML på Google Drev.
 
-## Projektstatus
+## Kom i gang · Getting started
+
+**Dansk.** [Åbn TiddlyDock i browseren](https://xn--mns-ula.dk/td/) eller brug linket i **Åbn**-dokumentet ved siden af din wiki på Drev. Ingen af delene kræver Marketplace-installation. [Installér TiddlyDock](https://workspace.google.com/marketplace/app/tiddlydock/1027909989129?hl=da) for at få **Åbn med → TiddlyDock** i Drev. Begge veje kræver Google-login og de nødvendige filtilladelser. Din organisation kan begrænse adgangen. [Dansk vejledning](https://xn--mns-ula.dk/tiddlydock/support.html#start).
+
+**English.** [Open TiddlyDock in your browser](https://xn--mns-ula.dk/td/) or follow the link in the **Open** document next to your wiki in Drive. Neither route requires a Marketplace installation. [Install TiddlyDock](https://workspace.google.com/marketplace/app/tiddlydock/1027909989129?hl=en) to get **Open with → TiddlyDock** in Drive. Both routes require Google sign-in and the appropriate file permissions. Your organisation may restrict access. [English guide](https://xn--mns-ula.dk/tiddlydock/en/support.html#start).
+
+## Udviklingshistorik
 Dette repository er oprettet til versionsstyret udvikling af den eksisterende **VisTWSite**-app. Den fungerende Apps Script-implementering må ikke overskrives under migreringen.
 
 **Kilde:** Apps Script-projekt `1FaNa4Z-kOElB2hpHhVk8BDuKpBt80uamA5u4TCSVlxptrp8FjvexF-fR`.
@@ -30,7 +36,6 @@ Den prioriterede plan frem til færdig udgivelse og GitHub → Apps Script-drift
 - Direkte Drive API-overførsel, hvor det er muligt, uden unødvendige Apps Script-rundture.
 - Åbn enhver autoriseret TiddlyWiki ved fil-ID og respekter læse-/skriverettigheder.
 - Google Picker til mappevalg ved »Gem til Drev« fra Forge.
-- »Åbn med« fra Drive samt et mobilvenligt åbningsdokument per wiki.
 - Google OAuth med mindst mulige tilladelser.
 
 ## Arbejdsgang
@@ -39,6 +44,6 @@ GitHub bliver kilde til kodeændringer, og Apps Script bliver deploy-mål. Push 
 
 ## GitHub → Apps Script
 
-Manual test/production publishing, exact version readback and rollback are implemented in [the deployment workflow](.github/workflows/deploy.yml). See [DEPLOYMENT.md](docs/DEPLOYMENT.md) for owner setup and first-run verification. The first real test publication and authenticated browser save/reload pass; see [the pipeline test result](docs/PIPELINE_TEST_RESULT.md). Production is still disabled.
+Manual test/production publishing, exact version readback and rollback are implemented in [the deployment workflow](.github/workflows/deploy.yml). See [DEPLOYMENT.md](docs/DEPLOYMENT.md) for owner setup and first-run verification. The first real test publication and authenticated browser save/reload pass; see [the pipeline test result](docs/PIPELINE_TEST_RESULT.md).
 
 The generic app now opens an authorized file by ID/link, binds saves to that file and supplies its own browser autosave controller. See [UNIVERSAL_SESSIONS.md](docs/UNIVERSAL_SESSIONS.md) and [live browser results](docs/UNIVERSAL_TEST_RESULT.md). Picker/Cloud setup and overall performance acceptance remain in progress.
