@@ -14,14 +14,15 @@ function browser(options={}) {
  const document={body:{appendChild:n=>nodes.push(n),insertBefore:n=>nodes.unshift(n)},head:{appendChild:n=>nodes.push(n)},createElement:()=>({appendChild:n=>nodes.push(n),style:{},attributes:{},setAttribute(k,v){this.attributes[k]=v;}})};
  const wiki={each:fn=>Object.entries(tiddlers).forEach(([name,t])=>fn(t,name)),getTiddler:n=>tiddlers[n]||shadows[n],tiddlerExists:n=>Object.prototype.hasOwnProperty.call(tiddlers,n),getTiddlerText:(name,fallback)=>name==='$:/language'?(options.language||'$:/languages/da-DK'):(tiddlers[name]?.fields.text??fallback),
   addEventListener:(event,fn)=>{listener=fn;},renderTiddler:()=> '<!doctype html><html><script class="tiddlywiki-tiddler-store">'+JSON.stringify(tiddlers)+'</script></html>'};
- const run={withSuccessHandler(fn){this.success=fn;return this;},withFailureHandler(fn){this.failure=fn;return this;},dockSaveSession(payload){pending.push({payload,success:this.success,failure:this.failure});}};
- const context=vm.createContext({document,console,Date,JSON,Promise,btoa:s=>Buffer.from(s,'binary').toString('base64'),
+ const mediaPending=[];
+ const run={dockReadMedia(payload){mediaPending.push({payload,success:this.success,failure:this.failure});},withSuccessHandler(fn){this.success=fn;return this;},withFailureHandler(fn){this.failure=fn;return this;},dockSaveSession(payload){pending.push({payload,success:this.success,failure:this.failure});}};
+ const context=vm.createContext({document,console,Date,JSON,Promise,Blob,Uint8Array,atob:s=>Buffer.from(s,'base64').toString('binary'),btoa:s=>Buffer.from(s,'binary').toString('base64'),
   setTimeout:(fn,delay)=>{const id=++counter;timers.set(id,{fn,delay});return id;},clearTimeout:id=>timers.delete(id),setInterval:()=>++counter,clearInterval(){}});
  context.window=context;context.addEventListener=()=>{};context.google={script:{run}};
- context.__TIDDLYDOCK_CONTEXT__={session:'signed-session',baseSha:'a'.repeat(64),fileId:'target-file-123',name:options.name,canEdit:!options.readOnly,waitMs:1000,appUrl:'https://example.invalid/exec',sourceTiddlerTitles:'sourceTiddlerTitles' in options?options.sourceTiddlerTitles:['A']};
+ context.__TIDDLYDOCK_CONTEXT__={session:'signed-session',account:options.account||'test@example.invalid',baseSha:'a'.repeat(64),fileId:'target-file-123',name:options.name,canEdit:!options.readOnly,waitMs:1000,appUrl:'https://example.invalid/exec',sourceTiddlerTitles:'sourceTiddlerTitles' in options?options.sourceTiddlerTitles:['A']};
  context.$tw={wiki,config:{},saverHandler:{saveWiki:nativeSave,savers:[downloadSaver]},boot:{executedStartupModules:{startup:true}},utils:{each:(obj,fn)=>Object.keys(obj).forEach(k=>fn(obj[k],k))}};
  vm.runInContext(fs.readFileSync(path.join(__dirname,'../src/Browser.js'),'utf8'),context);context.dockBrowserRuntime_();
- return {context,pending,timers,nodes,nativeSave,downloads,downloadSaver,
+ return {context,pending,mediaPending,timers,nodes,nativeSave,downloads,downloadSaver,
   edit(name,text,fields={}){tiddlers[name]={fields:{title:name,text,...fields}};if(listener)listener({[name]:{normal:true}});},
   hasSaveListener:()=>typeof listener==='function',
   async idle(){const entry=[...timers.entries()].find(([,x])=>x.delay===1000);assert.ok(entry);timers.delete(entry[0]);entry[1].fn();await Promise.resolve();await Promise.resolve();},
@@ -125,3 +126,20 @@ test('autosave messages follow native wiki language and fall back to English for
  assert.ok(b.nodes.some(n=>n.textContent==='Files'));
 });
 
+
+test('media bridge is lazy, account scoped and returns exact bytes without saving wiki',async()=>{
+ const b=browser(),c=browser({account:'other@example.invalid'});
+ assert.notEqual(b.context.tiddlyDockMedia.scope,c.context.tiddlyDockMedia.scope);
+ assert.equal(b.mediaPending.length,0);
+ const ref={id:'test-media-file-123',revision:'a'.repeat(64),mime:'application/pdf',size:5};
+ const promise=b.context.tiddlyDockMedia.read(ref);
+ assert.equal(b.mediaPending.length,1);
+ assert.equal(b.mediaPending[0].payload.session,'signed-session');
+ b.mediaPending[0].success({revision:ref.revision,mimeType:ref.mime,size:5,base64:Buffer.from('%PDF-').toString('base64')});
+ assert.equal(await (await promise).text(),'%PDF-');
+ assert.equal(b.pending.length,0);
+ await assert.rejects(b.context.tiddlyDockMedia.read({...ref,mime:'text/html'}),/Invalid media reference/);
+ const mismatch=b.context.tiddlyDockMedia.read(ref);
+ b.mediaPending[1].success({revision:'b'.repeat(64),mimeType:ref.mime,size:5,base64:'AAAA'});
+ await assert.rejects(mismatch,/mismatch/);
+});

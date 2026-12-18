@@ -174,3 +174,28 @@ function dockReadAudio(request) {
   if (bytes.length !== size) throw new Error('Lydfilen blev ændret under hentningen. Prøv igen.');
   return {mimeType, base64: Utilities.base64Encode(bytes)};
 }
+
+// Read-only immutable media reference. Existing drive.file grant is enforced by
+// Google; this does not broaden permissions or make the file public.
+function dockReadMedia(request) {
+  dockSessionFile_(request && request.session);
+  const fileId = dockFileId_(request.fileId);
+  const expected = String(request.revision || '').toLowerCase();
+  const mime = String(request.mime || '');
+  const size = Number(request.size);
+  if (!DOCK_SHA256_PATTERN.test(expected) ||
+      !(mime === 'application/pdf' || /^audio\/[a-z0-9.+-]+$/i.test(mime)) ||
+      !Number.isSafeInteger(size) || size <= 0 || size > 20000000) {
+    throw new Error('Ugyldig mediereference.');
+  }
+  const metadata = JSON.parse(dockDriveRequest_(fileId, 'metadata').getContentText('UTF-8'));
+  if (metadata.id !== fileId || metadata.trashed || metadata.mimeType !== mime ||
+      Number(metadata.size) !== size) throw new Error('Mediefilen matcher ikke den registrerede version.');
+  const sha = dockMetadataSha_(metadata);
+  if (sha && sha !== expected) throw new Error('Mediefilen er ændret. Vælg den nye version.');
+  const bytes = dockDriveRequest_(fileId, 'content').getBlob().getBytes();
+  if (bytes.length !== size || dockHash_(bytes) !== expected) {
+    throw new Error('Mediefilen blev ændret under hentningen.');
+  }
+  return {mimeType:mime, revision:expected, size:size, base64:Utilities.base64Encode(bytes)};
+}
