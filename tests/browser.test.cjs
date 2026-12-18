@@ -15,7 +15,7 @@ function browser(options={}) {
  const wiki={each:fn=>Object.entries(tiddlers).forEach(([name,t])=>fn(t,name)),getTiddler:n=>tiddlers[n]||shadows[n],tiddlerExists:n=>Object.prototype.hasOwnProperty.call(tiddlers,n),getTiddlerText:(name,fallback)=>name==='$:/language'?(options.language||'$:/languages/da-DK'):(tiddlers[name]?.fields.text??fallback),
   addEventListener:(event,fn)=>{listener=fn;},renderTiddler:()=> '<!doctype html><html><script class="tiddlywiki-tiddler-store">'+JSON.stringify(tiddlers)+'</script></html>'};
  const mediaPending=[];
- const run={dockReadMedia(payload){mediaPending.push({payload,success:this.success,failure:this.failure});},withSuccessHandler(fn){this.success=fn;return this;},withFailureHandler(fn){this.failure=fn;return this;},dockSaveSession(payload){pending.push({payload,success:this.success,failure:this.failure});}};
+ const run={dockPickerConfig(){this.success({projectNumber:'123',apiKey:'test-only-key',oauthToken:'test-only-token'});},dockReadMedia(payload){mediaPending.push({payload,success:this.success,failure:this.failure});},withSuccessHandler(fn){this.success=fn;return this;},withFailureHandler(fn){this.failure=fn;return this;},dockSaveSession(payload){pending.push({payload,success:this.success,failure:this.failure});}};
  const context=vm.createContext({document,console,Date,JSON,Promise,Blob,Uint8Array,atob:s=>Buffer.from(s,'base64').toString('binary'),btoa:s=>Buffer.from(s,'binary').toString('base64'),
   setTimeout:(fn,delay)=>{const id=++counter;timers.set(id,{fn,delay});return id;},clearTimeout:id=>timers.delete(id),setInterval:()=>++counter,clearInterval(){}});
  context.window=context;context.addEventListener=()=>{};context.google={script:{run}};
@@ -142,4 +142,19 @@ test('media bridge is lazy, account scoped and returns exact bytes without savin
  const mismatch=b.context.tiddlyDockMedia.read(ref);
  b.mediaPending[1].success({revision:'b'.repeat(64),mimeType:ref.mime,size:5,base64:'AAAA'});
  await assert.rejects(mismatch,/mismatch/);
+});
+
+test('media Picker selects only registered file with list view and a bounded dialog',async()=>{
+ const b=browser(),calls={},ref={id:'test-media-file-123',mime:'application/pdf'};
+ const view={setMimeTypes(x){calls.mime=x;return this;},setMode(x){calls.mode=x;return this;},setFileIds(x){calls.fileIds=x;return this;}};
+ const picker={ViewId:{DOCS:'docs'},DocsViewMode:{LIST:'list'},DocsView:function(){return view;},Action:{PICKED:'picked',CANCEL:'cancel'},Response:{DOCUMENTS:'docs'},Document:{ID:'id'}};
+ picker.PickerBuilder=function(){for(const key of ['setAppId','setDeveloperKey','setOAuthToken','setOrigin','setTitle','addView'])this[key]=()=>this;
+ this.setSize=(w,h)=>{calls.size=[w,h];return this;};this.setCallback=fn=>{calls.callback=fn;return this;};this.build=()=>({setVisible(v){calls.visible=v;}});};
+ b.context.google.picker=picker;b.context.location={origin:'https://test.invalid'};b.context.innerWidth=1024;b.context.innerHeight=768;
+ const result=b.context.tiddlyDockMedia.authorize(ref);
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.deepEqual(calls.size,[900,650]);assert.equal(calls.fileIds,ref.id);assert.equal(calls.mode,'list');assert.equal(calls.mime,'application/pdf');assert.equal(calls.visible,true);
+ calls.callback({action:'picked',docs:[{id:ref.id}]});await result;
+ const wrong=b.context.tiddlyDockMedia.authorize(ref);await new Promise(resolve=>setImmediate(resolve));calls.callback({action:'picked',docs:[{id:'wrong-file'}]});
+ await assert.rejects(wrong,/does not match/);
 });
