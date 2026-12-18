@@ -177,3 +177,24 @@ test('Forge bootstrap keeps the already selected Edition and does not ask for a 
  for(const edition of ['', '../secret', 'https://evil.example'])assert.throws(()=>h.context.dockForgeConfig_({create:'forge',edition}),/Edition/);
 });
 
+
+test('immutable media read uses current Google account and matches exact SHA before returning bytes',()=>{
+ const pdf='%PDF-1.7\nSynthetic fixture\n%%EOF',mediaId='test-media-file-123',h=app({current:pdf,mimeType:'application/pdf',files:{[mediaId]:pdf}});
+ const token=h.context.dockIssueSession_(fileId);
+ const ref={session:token,fileId:mediaId,revision:hash(pdf),mime:'application/pdf',size:Buffer.byteLength(pdf)};
+ const r=h.context.dockReadMedia(ref);
+ assert.equal(Buffer.from(r.base64,'base64').toString(),pdf);
+ assert.equal(r.revision,ref.revision); assert.equal(r.mimeType,ref.mime);
+ assert.deepEqual(h.calls.map(x=>x.kind),['metadata','content']);
+ assert.ok(h.calls.every(x=>x.fileId===mediaId && x.headers.Authorization==='Bearer test-only-token'));
+ for (const patch of [{revision:'a'.repeat(64)},{size:1},{mime:'audio/mpeg'},{session:token+'x'},{fileId:'not-authorized-wiki-12345'},{mime:'text/html'},{size:20000001}]){
+  assert.throws(()=>h.context.dockReadMedia({...ref,...patch}));
+ }
+ assert.equal(h.calls.some(c=>c.kind==='upload'),false);
+});
+test('media without metadata checksum still verifies downloaded bytes',()=>{
+ const pdf='%PDF-1.7\nTest\n%%EOF',mediaId='test-media-file-123',h=app({files:{[mediaId]:pdf},mimeType:'application/pdf',noPreSha:true});
+ const request={session:h.context.dockIssueSession_(fileId),fileId:mediaId,revision:hash(pdf),mime:'application/pdf',size:Buffer.byteLength(pdf)};
+ assert.equal(h.context.dockReadMedia(request).revision,request.revision);
+ assert.throws(()=>h.context.dockReadMedia({...request,revision:'0'.repeat(64)}),/ændret under hentningen/);
+});
