@@ -41,8 +41,12 @@ function dockBrowserRuntime_() {
         })]).then(function(results){
           return new Promise(function(resolve,reject){
             var config=results[1],api=window.google.picker,view=new api.DocsView(api.ViewId.DOCS);
-            view.setMimeTypes(ref.mime);
-            new api.PickerBuilder().addView(view).setAppId(config.projectNumber).setDeveloperKey(config.apiKey)
+            // drive.file does not grant thumbnail access. Make the file list usable
+            // in the nested Apps Script iframe and constrain it to the registered PDF.
+            view.setMimeTypes(ref.mime).setMode(api.DocsViewMode.LIST).setFileIds(ref.id);
+            var width=Math.max(300,Math.min(900,(window.innerWidth||900)-32));
+            var height=Math.max(360,Math.min(650,(window.innerHeight||650)-32));
+            new api.PickerBuilder().setSize(width,height).setTitle('Vælg den registrerede fil').addView(view).setAppId(config.projectNumber).setDeveloperKey(config.apiKey)
               .setOAuthToken(config.oauthToken).setOrigin((window.google.script.host&&window.google.script.host.origin)||window.location.origin)
               .setCallback(function(result){
                 if(result.action===api.Action.CANCEL){reject(Error('Media selection cancelled'));return;}
