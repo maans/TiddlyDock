@@ -17,6 +17,66 @@ function dockBrowserRuntime_() {
   var context=window.__TIDDLYDOCK_CONTEXT__;
   if (!context || window.__TIDDLYDOCK_STARTED__) return;
   window.__TIDDLYDOCK_STARTED__=true;
+  // Install before TiddlyWiki startup. The authenticated session remains in
+  // this closure; only scoped media reads are exposed, not the OAuth token.
+  if(context.account && context.fileId && context.session){
+    var mediaPickerReady;
+    function loadMediaPicker(){
+      if(!mediaPickerReady)mediaPickerReady=new Promise(function(resolve,reject){
+        if(window.google.picker){resolve();return;}
+        function loaded(){window.gapi.load('picker',{callback:resolve,onerror:reject,timeout:10000,ontimeout:reject});}
+        if(window.gapi){loaded();return;}
+        var script=document.createElement('script');script.src='https://apis.google.com/js/api.js';
+        script.onload=loaded;script.onerror=reject;document.head.appendChild(script);
+      }).catch(function(error){mediaPickerReady=null;throw error;});
+      return mediaPickerReady;
+    }
+    window.tiddlyDockMedia=Object.freeze({
+      scope:JSON.stringify(['tiddlydock-v1',context.account,context.fileId]),
+      authorize:function(ref){
+        if(!ref||!/^([A-Za-z0-9_-]{10,200})$/.test(ref.id||'')||
+            !(ref.mime==='application/pdf'||/^audio\/[a-z0-9.+-]+$/i.test(ref.mime||'')))return Promise.reject(Error('Invalid media reference'));
+        return Promise.all([loadMediaPicker(),new Promise(function(resolve,reject){
+          window.google.script.run.withSuccessHandler(resolve).withFailureHandler(reject).dockPickerConfig();
+        })]).then(function(results){
+          return new Promise(function(resolve,reject){
+            var config=results[1],api=window.google.picker,view=new api.DocsView(api.ViewId.DOCS);
+            view.setMimeTypes(ref.mime);
+            new api.PickerBuilder().addView(view).setAppId(config.projectNumber).setDeveloperKey(config.apiKey)
+              .setOAuthToken(config.oauthToken).setOrigin((window.google.script.host&&window.google.script.host.origin)||window.location.origin)
+              .setCallback(function(result){
+                if(result.action===api.Action.CANCEL){reject(Error('Media selection cancelled'));return;}
+                if(result.action!==api.Action.PICKED)return;
+                var files=result[api.Response.DOCUMENTS]||[];
+                if(files.some(function(file){return file[api.Document.ID]===ref.id;}))resolve();
+                else reject(Error('Selected file does not match registered media'));
+              }).build().setVisible(true);
+          });
+        });
+      },
+      read:function(ref){
+        return new Promise(function(resolve,reject){
+          if(!ref || !/^[A-Za-z0-9_-]{10,200}$/.test(ref.id||'') ||
+             !/^[a-f0-9]{64}$/.test(ref.revision||'') ||
+             !Number.isSafeInteger(ref.size)||ref.size<=0||ref.size>20000000||
+             !(ref.mime==='application/pdf'||/^audio\/[a-z0-9.+-]+$/i.test(ref.mime||''))){
+            reject(Error('Invalid media reference'));return;
+          }
+          window.google.script.run.withSuccessHandler(function(result){
+            try{
+              if(!result||result.revision!==ref.revision||result.mimeType!==ref.mime||result.size!==ref.size)throw Error('Media response mismatch');
+              var raw=atob(result.base64);
+              if(raw.length!==ref.size)throw Error('Media response size mismatch');
+              var bytes=new Uint8Array(raw.length);
+              for(var i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
+              resolve(new Blob([bytes],{type:ref.mime}));
+            }catch(error){reject(error);}
+          }).withFailureHandler(reject).dockReadMedia({session:context.session,fileId:ref.id,revision:ref.revision,mime:ref.mime,size:ref.size});
+        });
+      }
+    });
+  }
+
   var tries=0;
   function ready() {
     if (window.$tw && $tw.wiki && $tw.saverHandler && $tw.boot &&
