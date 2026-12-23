@@ -52,22 +52,78 @@ test('prefill writes text and opens the existing panel without triggering import
 });
 
 
-test('read-only copy UI requires confirmed metadata and does not open or write the source',()=>{
- const code=html.match(/function offerReadOnlyCopy\(html,result\) \{[\s\S]*?\n  \}/)[0];
- const fields={},calls=[];
+test('dedicated copy link cannot accidentally open a source with generic fileId',()=>{
+ const sourceId='test-wiki-source-123';
+ const value=bootstrap({copyFileId:sourceId,lang:'da'}).data;
+ assert.equal(value.copyFileId,sourceId);assert.equal(value.fileId,'');
+ assert.equal(new URLSearchParams(value.accountSwitchUrl).get('copyFileId'),sourceId);
+ assert.equal(bootstrap({fileId:sourceId}).data.copyFileId,'');
+ for(const p of [{copyFileId:''},{copyFileId:'../wrong'},{copyFileId:sourceId,fileId:sourceId},{copyFileId:sourceId,state:'{}'},{copyFileId:sourceId,create:'forge'},{copyFileId:sourceId,choose:'1'},{copyFileId:sourceId,importUrl:source}]){
+  assert.throws(()=>bootstrap(p),/Ugyldigt kopilink/);
+ }
+});
+test('copy UI accepts a confirmed source from reader or editor without executing it',()=>{
+ const code=html.match(/function offerDriveCopy\(html,result\) \{[\s\S]*?\n  \}/)[0];
+ const fields={},calls=[],sourceId='test-wiki-source-123';
  const context=vm.createContext({
   dockHtmlKind_:()=> 'tiddlywiki',t:s=>s,document:{getElementById:id=>fields[id]||=( {textContent:''})},
-  nameInput:{value:''},createStatus:{textContent:''},
+  nameInput:{value:''},createStatus:{textContent:''},copyLaunchId:sourceId,creationTicket:null,
   clearTicket:()=>calls.push('clear'),showCreate:()=>calls.push('show'),initializePicker:()=>calls.push('picker')
  });
  vm.runInContext(code,context);
- assert.throws(()=>context.offerReadOnlyCopy('original',{kind:'tiddlywiki',canEdit:true,copyOnly:true}),/komplet/);
+ for(const wrong of [{fileId:sourceId,copyOnly:false},{fileId:'different-id-123',copyOnly:true}]){
+  assert.throws(()=>context.offerDriveCopy('original',{kind:'tiddlywiki',...wrong}),/komplet/);
+ }
  assert.equal(calls.length,0);
- context.offerReadOnlyCopy('original',{kind:'tiddlywiki',canEdit:false,copyOnly:true,name:'MusikWiki.html'});
- assert.equal(context.sourceHtml,'original');assert.equal(context.readOnlyCopy,true);
- assert.equal(context.folderId,'');assert.equal(context.nameInput.value,'MusikWiki – kopi');
- assert.deepEqual(calls,['clear','show','picker']);
- assert.match(html,/readOnlyCopy\?t\("Opret kopi"\)/);
- assert.match(html,/if\(result.copyOnly\)\{offerReadOnlyCopy\(html,result\);return;\}/);
- assert.match(html,/creationComplete=true;selectedFileId=result.fileId/);
+ for(const canEdit of [false,true]){
+  calls.length=0;
+  context.offerDriveCopy('original',{kind:'tiddlywiki',canEdit,copyOnly:true,fileId:sourceId,name:'MusikWiki.html'});
+  assert.equal(context.sourceHtml,'original');assert.equal(context.driveCopy,true);
+  assert.equal(context.folderId,'');assert.equal(context.nameInput.value,'MusikWiki – kopi');
+  assert.deepEqual(calls,['clear','show','picker']);
+ }
+ assert.match(html,/driveCopy\?t\("Opret kopi"\)/);
+ assert.match(html,/if\(result.copyOnly\)\{offerDriveCopy\(html,result\);return;\}/);
+});
+test('creation completion opens only a new ID, preserves normal Forge creation',()=>{
+ const code=html.match(/function created\(result,generation\) \{[\s\S]*?\n  \}/)[0];
+ for(const copyLaunchId of ['test-wiki-source-123','']){
+  const opened=[],ctx=vm.createContext({
+   creationGeneration:1,creationComplete:false,creationBusy:true,copyLaunchId,selectedFileId:copyLaunchId,driveCopy:!!copyLaunchId,
+   sourceHtml:'original',fromPicker:false,createStatus:{textContent:''},t:x=>x,updateCreate:()=>{},clearTicket:()=>{},
+   google:{script:{}},loadWiki:()=>opened.push(ctx.selectedFileId)
+  });
+  vm.runInContext(code,ctx);
+  if(copyLaunchId){
+   ctx.created({ok:true,fileId:copyLaunchId},1);
+   assert.deepEqual(opened,[]);assert.match(ctx.createStatus.textContent,/Originalen åbnes ikke/);
+  }
+  ctx.created({ok:true,fileId:'new-wiki-file-234'},1);
+  assert.deepEqual(opened,['new-wiki-file-234']);assert.equal(ctx.copyLaunchId,'');
+  assert.equal(ctx.driveCopy,false);
+ }
+});
+test('copy loader does not inject source, change history or prepare a companion, including a stale server response',async()=>{
+ const code=html.match(/function loadWiki\(\) \{[\s\S]*?\n  \}/)[0];
+ const sourceId='test-wiki-source-123';
+ const received=[],action=[];
+ let callback;
+ const runner={withSuccessHandler(fn){callback=fn;return this;},withFailureHandler(){return this;},dockOpenWiki(req){received.push(req);}};
+ const context=vm.createContext({
+  loadGeneration:0,copyLaunchId:sourceId,selectedFileId:sourceId,fromPicker:false,attempt:0,window:{},t:x=>x,
+  showLoader:()=>{},showError:msg=>action.push(['error',msg]),phase:{},
+  google:{script:{run:runner,history:{replace:()=>action.push('history')}}},
+  prepareCompanion:()=>action.push('companion'),decode:r=>Promise.resolve(r.data),
+  offerDriveCopy:(data,r)=>action.push(['copy',data,r.fileId]),
+  document:{open:()=>action.push('open'),write:()=>action.push('write'),close:()=>action.push('close')}
+ });
+ vm.runInContext(code,context);
+ context.loadWiki();
+ assert.equal(received[0].copy,true);assert.equal(received[0].fileId,sourceId);
+ callback({ok:true,copyOnly:false,fileId:sourceId,kind:'tiddlywiki',data:'original'});
+ assert.match(action[0][1],/Originalen åbnes ikke/);assert.equal(action.length,1);
+ action.length=0;context.loadWiki();
+ callback({ok:true,copyOnly:true,fileId:sourceId,kind:'tiddlywiki',data:'original'});
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.deepEqual(action,[['copy','original',sourceId]]);
 });
