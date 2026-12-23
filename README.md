@@ -16,6 +16,12 @@ Tilføj `?importUrl=` efter webappens adresse med den URL-kodede HTTP(S)-adresse
 
 Append the URL-encoded public HTML address as `importUrl` to the webapp URL to prefill the editable link field. The user confirms the existing import and chooses the destination folder. No automatic import or additional OAuth scopes.
 
+### Skrivebeskyttede filer / Read-only files
+
+Når Google Drev bekræfter, at en fil ikke kan redigeres, men må kopieres, tilbydes **Opret kopi**. Vælg et nyt navn og en mappe, og bekræft; originalen åbnes ikke som redigerbar fil. **Åbn skrivebeskyttet** åbner den eksisterende fil uden at oprette en kopi. Filer med skriveadgang åbnes som hidtil. Kopiering må ikke bruges til at omgå Drev-restriktioner.
+
+When Drive confirms a file is read-only and copying is allowed, TiddlyDock offers **Make a copy** or **Open read-only**. The copy is a new file in the selected folder and does not modify the source. Editable files open as before.
+
 ## Udviklingshistorik
 Dette repository er oprettet til versionsstyret udvikling af den eksisterende **VisTWSite**-app. Den fungerende Apps Script-implementering må ikke overskrives under migreringen.
 
@@ -53,3 +59,4 @@ GitHub bliver kilde til kodeændringer, og Apps Script bliver deploy-mål. Push 
 Manual test/production publishing, exact version readback and rollback are implemented in [the deployment workflow](.github/workflows/deploy.yml). See [DEPLOYMENT.md](docs/DEPLOYMENT.md) for owner setup and first-run verification. The first real test publication and authenticated browser save/reload pass; see [the pipeline test result](docs/PIPELINE_TEST_RESULT.md).
 
 The generic app now opens an authorized file by ID/link, binds saves to that file and supplies its own browser autosave controller. See [UNIVERSAL_SESSIONS.md](docs/UNIVERSAL_SESSIONS.md) and [live browser results](docs/UNIVERSAL_TEST_RESULT.md). Picker/Cloud setup and overall performance acceptance remain in progress.
+
