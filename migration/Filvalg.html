@@ -510,6 +510,13 @@ window.__TIDDLYDOCK_BOOTSTRAP__ = <?!= bootstrapJson ?>;
       picker.setVisible(true);
     } catch (error) {setPickerStatus(t("Filvælgeren kunne ikke åbnes: ") + t(String(error.message || error)));}
   });
+  // Treat the launch address as text. The user must confirm via the existing Open button.
+  function prefillImportUrl(value) {
+    if(!value)return;
+    var field=document.getElementById('fileLink');
+    field.value=value;
+    field.closest('details').open=true;
+  }
   document.getElementById('openLink').addEventListener('click',function () {
     var generation=++linkGeneration,loadAt=loadGeneration;
     var value=document.getElementById('fileLink').value.trim(), id=value;
@@ -547,7 +554,7 @@ window.__TIDDLYDOCK_BOOTSTRAP__ = <?!= bootstrapJson ?>;
     showError(t("Google Apps Script blev ikke indlæst. Åbn webappens normale adresse."));
   } else {
     // Browseren kan nå at tegne loaderen før det asynkrone Google-kald starter.
-    if(selectedFileId)setTimeout(loadWiki,0);else {showPicker();if(!restoreCreate()&&forgeConfig)startForge();}
+    if(selectedFileId)setTimeout(loadWiki,0);else {showPicker();if(!restoreCreate()){if(forgeConfig)startForge();else prefillImportUrl(localeConfig.importUrl);}}
   }
 })();
 </script>
