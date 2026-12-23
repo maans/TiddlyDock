@@ -58,7 +58,7 @@ function harness(options = {}) {
       const meta = {id: options.wrongId ? 'wrong-file-12345' : call.fileId,
         name: options.fileName || 'wiki.html',parents:options.parents||[], mimeType: options.mimeType || 'text/html', size: String(Buffer.byteLength(current)),
         version: wrote ? '2' : '1', trashed: options.trashed || false,
-        capabilities: {canEdit: !options.readOnly, canModifyContent: !options.contentRestricted},
+        capabilities: {canEdit: !options.readOnly, canModifyContent: !options.contentRestricted, canCopy: !options.copyRestricted},
         ...(missingSha ? {} : {sha256Checksum: hash(current)})};
       if (options.missingCapabilities) delete meta.capabilities;
       const body = kind === 'content' ? current : options.invalidJson ? '{invalid' : JSON.stringify(meta);
@@ -73,3 +73,4 @@ function harness(options = {}) {
     request: data => ({fileId, baseSha: hash(options.current || html), encoding: 'plain', data})};
 }
 module.exports = {harness, fileId, html, hash};
+
