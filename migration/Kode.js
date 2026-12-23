@@ -30,8 +30,12 @@ function doGet(e) {
   }
   const choose=params.choose==='1';
   const forge=dockForgeConfig_(params);
-  const resume=forge?'create=forge&edition='+encodeURIComponent(forge.editionId)+'&lang='+(forge.language==='en-GB'?'en':'da'):requested&&!choose?'fileId='+encodeURIComponent(requested):'choose=1';
-  const initial={fileId:forge||choose?'':requested,account:dockUser_(),language:String(params.lang||''),forge,accountSwitchUrl:dockAccountSwitchUrl_(resume)};
+  // A launch link may prefill the existing input; it never fetches or creates a file.
+  // Explicit Drive opens and Forge launches retain their current precedence.
+  const candidate=typeof params.importUrl==='string'?params.importUrl.trim():'';
+  const importUrl=!forge&&(!requested||choose)&&candidate.length<=4096&&/^https?:\/\/[^/?#\s]+/i.test(candidate)&&!/[\s\\\u0000-\u001f\u007f]/.test(candidate)?candidate:'';
+  const resume=forge?'create=forge&edition='+encodeURIComponent(forge.editionId)+'&lang='+(forge.language==='en-GB'?'en':'da'):requested&&!choose?'fileId='+encodeURIComponent(requested):'choose=1'+(importUrl?'&importUrl='+encodeURIComponent(importUrl):'');
+  const initial={fileId:forge||choose?'':requested,account:dockUser_(),language:String(params.lang||''),forge,importUrl,accountSwitchUrl:dockAccountSwitchUrl_(resume)};
   const template=HtmlService.createTemplateFromFile('Filvalg');
   template.bootstrapJson=JSON.stringify(initial).replace(/</g,'\\u003c');
   return template.evaluate()
