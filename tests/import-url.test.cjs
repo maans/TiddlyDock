@@ -50,3 +50,24 @@ test('prefill writes text and opens the existing panel without triggering import
  context.prefillImportUrl(source);assert.equal(field.value,source);assert.equal(panel.open,true);
  assert.match(html,/else prefillImportUrl\(localeConfig.importUrl\)/);
 });
+
+
+test('read-only copy UI requires confirmed metadata and does not open or write the source',()=>{
+ const code=html.match(/function offerReadOnlyCopy\(html,result\) \{[\s\S]*?\n  \}/)[0];
+ const fields={},calls=[];
+ const context=vm.createContext({
+  dockHtmlKind_:()=> 'tiddlywiki',t:s=>s,document:{getElementById:id=>fields[id]||=( {textContent:''})},
+  nameInput:{value:''},createStatus:{textContent:''},
+  clearTicket:()=>calls.push('clear'),showCreate:()=>calls.push('show'),initializePicker:()=>calls.push('picker')
+ });
+ vm.runInContext(code,context);
+ assert.throws(()=>context.offerReadOnlyCopy('original',{kind:'tiddlywiki',canEdit:true,copyOnly:true}),/komplet/);
+ assert.equal(calls.length,0);
+ context.offerReadOnlyCopy('original',{kind:'tiddlywiki',canEdit:false,copyOnly:true,name:'MusikWiki.html'});
+ assert.equal(context.sourceHtml,'original');assert.equal(context.readOnlyCopy,true);
+ assert.equal(context.folderId,'');assert.equal(context.nameInput.value,'MusikWiki – kopi');
+ assert.deepEqual(calls,['clear','show','picker']);
+ assert.match(html,/readOnlyCopy\?t\("Opret kopi"\)/);
+ assert.match(html,/if\(result.copyOnly\)\{offerReadOnlyCopy\(html,result\);return;\}/);
+ assert.match(html,/creationComplete=true;selectedFileId=result.fileId/);
+});
