@@ -12,9 +12,14 @@ Google Apps Script-webapp til at åbne, vise og gemme TiddlyWiki-HTML på Google
 
 ### Link til en HTML-skabelon / Link to an HTML template
 
-Tilføj `?importUrl=` efter webappens adresse med den URL-kodede HTTP(S)-adresse til en offentlig HTML-fil, f.eks. `?importUrl=https%3A%2F%2Fexample.com%2Fwiki.html`. TiddlyDock åbner det eksisterende linkfelt med adressen udfyldt; brugeren vælger **Åbn fil**, dernæst mappe på Drev og bekræfter oprettelsen. Almindelig åbning uden parameter og direkte Drive- og Forge-links er uændrede. Brug kun betroede kilder; en Drive-adresse håndteres fortsat som en Drive-fil, ikke en webskabelon.
+**Dansk.** Brug `?importUrl=` med en URL-kodet adresse til en HTML-fil. Et link udfylder feltet, uden at der oprettes noget ved besøget.
 
-Append the URL-encoded public HTML address as `importUrl` to the webapp URL to prefill the editable link field. The user confirms the existing import and chooses the destination folder. No automatic import or additional OAuth scopes.
+- **Google Drev.** Indsæt filens delingslink eller et `?fileId=`-link fra samme TiddlyDock-udgivelse. Vælg **Gem til Drev**. Google kan bede dig bekræfte kildefilen. Når du vælger en mappe, opretter og åbner TiddlyDock en kopi. Vælg en privat mappe til din personlige kopi. Filer i delte mapper kan arve mappens deling. Den valgte konto skal kunne kopiere filen og oprette filer i mappen.
+- **Offentlig webadresse.** Brug eksempelvis `?importUrl=https%3A%2F%2Ftiddlywiki.com%2Fempty.html`. Tjek adressen, vælg **Åbn fil**, vælg mappe og bekræft med **Gem og åbn**.
+
+Et almindeligt Drev-link uden `importUrl` åbner fortsat den eksisterende fil. Forge bygger den valgte edition som hidtil. Brug kun filer, du har tillid til.
+
+**English.** Append a URL-encoded HTML source as `?importUrl=`. A Drive sharing link or a file link from the same TiddlyDock deployment offers **Save to Drive**. Confirm the source in Google Picker if prompted. Choosing a folder creates and opens a separate copy. Shared folders can grant access to others. Both copy and destination permissions are required. For public web pages, review the prefilled address, open it and confirm the save after choosing a folder. Direct file opening and Forge links remain unchanged. Only use trusted sources.
 
 ## Udviklingshistorik
 Dette repository er oprettet til versionsstyret udvikling af den eksisterende **VisTWSite**-app. Den fungerende Apps Script-implementering må ikke overskrives under migreringen.
