@@ -73,7 +73,7 @@ test('session belongs to its Google account, not merely the script',()=>{
  assert.throws(()=>b.context.dockSessionFile_(token),/anden konto/);assert.equal(b.calls.length,0);
 });
 test('read-only wiki opens with download mode; server still refuses writes',()=>{
- const h=app({readOnly:true}),result=h.context.dockOpenWiki({fileId,plain:true});
+ const h=app({readOnly:true}),result=h.context.dockOpenWiki({fileId,plain:true,readOnlyView:true});
  const c=JSON.parse(result.data.match(/window.__TIDDLYDOCK_CONTEXT__=(.*?);/)[1]);assert.equal(c.canEdit,false);
  assert.throws(()=>h.context.dockSaveSession({session:c.session,baseSha:hash(html),encoding:'plain',data:html.replace('xxx','yyy')}),/skriveadgang/);
  assert.equal(h.calls.some(x=>x.kind==='upload'),false);
@@ -197,4 +197,23 @@ test('media without metadata checksum still verifies downloaded bytes',()=>{
  const request={session:h.context.dockIssueSession_(fileId),fileId:mediaId,revision:hash(pdf),mime:'application/pdf',size:Buffer.byteLength(pdf)};
  assert.equal(h.context.dockReadMedia(request).revision,request.revision);
  assert.throws(()=>h.context.dockReadMedia({...request,revision:'0'.repeat(64)}),/ændret under hentningen/);
+});
+
+
+test('read-only copy prompt carries untouched HTML and issues no original save session',()=>{
+ const h=app({readOnly:true});
+ h.context.dockIssueSession_=()=>{throw Error('Must not issue a session for source');};
+ h.context.dockRememberFile_=()=>{throw Error('Must not remember source as opened');};
+ const r=h.context.dockOpenWiki({fileId,plain:true});
+ assert.equal(r.copyOnly,true);assert.equal(r.canEdit,false);assert.equal(r.data,html);
+ assert.doesNotMatch(r.data,/__TIDDLYDOCK_CONTEXT__/);
+ assert.deepEqual(h.calls.map(x=>x.kind),['metadata','content']);
+ assert.equal(h.current(),html);
+});
+test('editable and copy-restricted files never use the copy flow',()=>{
+ for(const args of [{},{readOnly:true,copyRestricted:true},{missingCapabilities:true}]){
+  const h=app(args),r=h.context.dockOpenWiki({fileId,plain:true});
+  assert.equal(r.copyOnly,false);assert.match(r.data,/__TIDDLYDOCK_CONTEXT__/);
+  assert.equal(h.calls.some(x=>x.kind==='upload'),false);
+ }
 });
