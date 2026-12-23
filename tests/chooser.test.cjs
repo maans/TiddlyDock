@@ -5,10 +5,10 @@ const vm=require('node:vm');
 const path=require('node:path');
 function chooser(options={}){
  const nodes={},opened=[],callbacks=[],views=[],created=[],creationHandlers=[],statusCalls=[],history=[],storage=options.storage||new Map();
- let openHandler,importHandler;const imports=[],events={},frames=[];
+ let openHandler,importHandler;const imports=[],events={},frames=[],templates=[],templateHandlers=[];
  const node=id=>nodes[id]||(nodes[id]={hidden:false,disabled:false,value:'',textContent:'',classList:{add(){},remove(){}},setAttribute(){},appendChild(){},addEventListener(event,fn){this[event]=fn;}});
  const document={getElementById:node,createElement:()=>({setAttribute(){},remove(){},contentWindow:{postMessage(){}}}),body:{appendChild:frame=>frames.push(frame)},head:{appendChild(script){script.onload();}}};
- const run={withSuccessHandler(fn){this.success=fn;return this;},withFailureHandler(){return this;},dockImportHtml(request){imports.push(request);importHandler=this.success;if(options.importResult)this.success(options.importResult);},dockRecentFiles(){this.success({account:'',items:[]});},dockEnsureCompanion(){},dockPickerConfig(){this.success({projectNumber:'123',apiKey:'key',oauthToken:'test-token'});},dockOpenWiki(request){openHandler=this.success;opened.push(request);if(options.needsPicker)this.success({ok:false,needsPicker:true});},dockCreateWiki(request){created.push(request);creationHandlers.push(this.success);},dockCreateStatus(request){statusCalls.push(request);this.success(options.creationStatus||{ok:false,state:'pending'});}};
+ const run={dockDriveTemplate(request){templates.push(request);templateHandlers.push(this.success);},withSuccessHandler(fn){this.success=fn;return this;},withFailureHandler(){return this;},dockImportHtml(request){imports.push(request);importHandler=this.success;if(options.importResult)this.success(options.importResult);},dockRecentFiles(){this.success({account:'',items:[]});},dockEnsureCompanion(){},dockPickerConfig(){this.success({projectNumber:'123',apiKey:'key',oauthToken:'test-token'});},dockOpenWiki(request){openHandler=this.success;opened.push(request);if(options.needsPicker)this.success({ok:false,needsPicker:true});},dockCreateWiki(request){created.push(request);creationHandlers.push(this.success);},dockCreateStatus(request){statusCalls.push(request);this.success(options.creationStatus||{ok:false,state:'pending'});}};
  const google={script:{run,history:{replace:(_,params)=>history.push(params)},host:{origin:'https://script.google.com'}},picker:{Action:{CANCEL:'cancel',PICKED:'picked'},Response:{DOCUMENTS:'docs'},Document:{ID:'id'},ViewId:{DOCS:'docs',FOLDERS:'folders'},DocsView:function(id){this.id=id;views.push(this);this.setIncludeFolders=()=>this;this.setSelectFolderEnabled=()=>this;this.setMimeTypes=()=>this;this.setFileIds=ids=>{assert.equal(typeof ids,'string');this.fileIds=ids;return this;};},PickerBuilder:function(){
   for(const name of ['addView','setOAuthToken','setDeveloperKey','setAppId','setOrigin','setLocale'])this[name]=()=>this;
   this.setCallback=fn=>{callbacks.push(fn);return this;};this.build=()=>({setVisible(){}});
@@ -18,8 +18,9 @@ function chooser(options={}){
   setInterval:()=>1,clearInterval(){},setTimeout:fn=>fn(),localStorage:{getItem:()=>null,setItem(){}},location:{origin:'https://example.invalid'}});
  context.window=context;
  const source=fs.readFileSync(path.join(__dirname,'../migration/Filvalg.html'),'utf8').match(/<script>([\s\S]*?)<\/script>/)[1].replace('<?!= bootstrapJson ?>',JSON.stringify(options.bootstrap||{fileId:''}));
- node('fileLink');vm.runInContext(source,context);node('pick').click();
- return {imports,importRespond:result=>importHandler(result),nodes,opened,views,callbacks,created,creationHandlers,statusCalls,history,storage,frames,message:event=>events.message(event),respond:result=>openHandler(result),picked:callbacks[0]};
+ node('fileLink').closest=()=>node('linkBox');vm.runInContext(source,context);
+ if(!options.bootstrap?.importUrl)node('pick').click();
+ return {templates,templateHandlers,imports,importRespond:result=>importHandler(result),nodes,opened,views,callbacks,created,creationHandlers,statusCalls,history,storage,frames,message:event=>events.message(event),respond:result=>openHandler(result),picked:callbacks[0]};
 }
 test('Picker accepts any selected valid wiki, without the legacy expectedFileId setting',()=>{
  const c=chooser();c.picked({action:'picked',docs:[{id:'first-wiki-12345'}]});
@@ -186,4 +187,91 @@ test('HTML launcher starts collapsed, toggles, and closes on Escape without losi
  c.nodes.viewerDock.keydown({key:'Escape'});
  assert.equal(c.nodes.viewerTools.hidden,true);
  assert.equal(restored,true);
+});
+
+const templateId='template-123456789';
+const templateUrl='https://drive.google.com/file/d/'+templateId+'/view?usp=sharing';
+const testTemplate={ok:true,fileId:templateId,name:'Music',size:9000000,sha:'a'.repeat(64)};
+const folderChoice={action:'picked',docs:[{id:'my-folder-123456',name:'My folder'}]};
+function templateChooser(options={}){
+ return chooser({bootstrap:{importUrl:templateUrl},...options});
+}
+test('a Drive launch uses the Forge folder flow and only the new ID is opened',()=>{
+ const c=templateChooser();
+ assert.equal(c.nodes.fileLink.value,templateUrl);
+ assert.equal(c.nodes.openLink.textContent,'Gem til Drev');
+ assert.equal(c.nodes.linkBox.open,true);
+ assert.equal(c.templates.length+c.created.length+c.opened.length+c.imports.length+c.frames.length,0);
+ c.nodes.openLink.click();
+ assert.equal(c.templates[0].fileId,templateId);
+ c.templateHandlers[0](testTemplate);
+ assert.equal(c.nodes.createName.value,'Kopi af Music');
+ assert.equal(c.views.at(-1).id,'folders');
+ assert.equal(c.nodes.createWiki.hidden,true);
+ assert.equal(c.created.length,0);
+ const folder=c.callbacks.at(-1);
+ folder(folderChoice);folder(folderChoice);
+ assert.equal(c.created.length,1);
+ assert.equal(c.created[0].templateId,templateId);
+ assert.equal(c.created[0].templateSha,testTemplate.sha);
+ assert.equal(c.created[0].folderId,folderChoice.docs[0].id);
+ assert.equal(c.created[0].data,undefined);
+ assert.equal(c.opened.length,0);
+ c.creationHandlers[0]({ok:true,fileId:'my-copy-12345678'});
+ assert.deepEqual(c.opened.map(x=>x.fileId),['my-copy-12345678']);
+ assert.equal(c.history.at(-1).fileId,'my-copy-12345678');
+ assert.equal(c.imports.length+c.frames.length,0);
+});
+test('grant through file Picker targets only the specified source, then selects the folder',()=>{
+ const c=templateChooser({language:'en'});
+ assert.equal(c.nodes.openLink.textContent,'Save to Drive');
+ c.nodes.openLink.click();c.templateHandlers[0]({ok:false,needsPicker:true});
+ assert.equal(c.views[0].fileIds,templateId);
+ c.callbacks[0]({action:'picked',docs:[{id:templateId}]});
+ assert.equal(c.templates[1].fileId,templateId);
+ c.templateHandlers[1](testTemplate);
+ assert.equal(c.nodes.createName.value,'Copy of Music');
+ assert.equal(c.views.at(-1).id,'folders');
+ assert.equal(c.opened.length+c.imports.length,0);
+});
+test('no source fallback on denial, misleading picker selection, stale input, or cancel',()=>{
+ for(const data of [{action:'cancel'},{action:'picked',docs:[{id:'wrong-id-12345'}]},{action:'picked',docs:[{id:templateId},{id:'other'}]}]){
+  const c=templateChooser();c.nodes.openLink.click();c.templateHandlers[0]({ok:false,needsPicker:true});
+  c.callbacks[0](data);
+  assert.equal(c.templates.length,1);
+  assert.equal(c.opened.length+c.created.length+c.imports.length,0);
+ }
+ const c=templateChooser();c.nodes.openLink.click();c.templateHandlers[0]({ok:false,needsPicker:true});
+ c.callbacks[0]({action:'picked',docs:[{id:templateId}]});c.templateHandlers[1]({ok:false,needsPicker:true});
+ assert.equal(c.views.length,1);assert.equal(c.opened.length+c.created.length,0);
+ const d=templateChooser();d.nodes.openLink.click();d.nodes.fileLink.input();d.templateHandlers[0](testTemplate);
+ assert.equal(d.views.length,0);
+ const e=templateChooser();e.nodes.openLink.click();e.templateHandlers[0](testTemplate);e.nodes.cancelCreate.click();
+ e.callbacks.at(-1)(folderChoice);assert.equal(e.created.length,0);assert.equal(e.nodes.fileLink.value,'');
+ e.nodes.fileLink.value=templateUrl;e.nodes.openLink.click();assert.equal(e.opened[0].fileId,templateId);
+});
+test('no source opening when Drive returns a mismatched template or echoes the original ID',()=>{
+ const c=templateChooser();c.nodes.openLink.click();c.templateHandlers[0]({...testTemplate,fileId:'wrong-wiki-id'});
+ assert.equal(c.views.length+c.created.length+c.opened.length,0);
+ const d=templateChooser();d.nodes.openLink.click();d.templateHandlers[0](testTemplate);d.callbacks.at(-1)(folderChoice);
+ d.creationHandlers[0]({ok:true,fileId:templateId});
+ assert.equal(d.opened.length+d.history.length,0);
+});
+test('copy retry keeps the original request, source and folder without a local upload',async()=>{
+ const c=templateChooser();c.nodes.openLink.click();c.templateHandlers[0](testTemplate);c.callbacks.at(-1)(folderChoice);
+ const restored=templateChooser({storage:c.storage});assert.equal(restored.views.length,0);
+ assert.equal(restored.nodes.resumeFile.hidden,true);await restored.nodes.createWiki.click();
+ assert.equal(restored.created[0].requestId,c.created[0].requestId);
+ assert.equal(restored.created[0].templateId,templateId);assert.equal(restored.created[0].templateSha,testTemplate.sha);
+ assert.equal(restored.created[0].folderId,folderChoice.docs[0].id);
+});
+test('same-deployment school links can be templates, other webapps cannot supply the source',()=>{
+ const accountSwitchUrl='https://accounts.google.com/AccountChooser?continue='+encodeURIComponent('https://script.google.com/macros/s/test-launch-12345/exec?choose=1');
+ for(const [deployment,expected] of [['test-launch-12345',1],['unknown-12345',0]]){
+  const importUrl='https://script.google.com/a/macros/example.org/s/'+deployment+'/exec?fileId='+templateId+'&lang=da';
+  const c=chooser({bootstrap:{importUrl,accountSwitchUrl}});
+  c.nodes.openLink.click();assert.equal(c.templates.length,expected);
+  if(expected)assert.equal(c.templates[0].fileId,templateId);
+  assert.equal(c.imports.length+c.opened.length+c.created.length,0);
+ }
 });

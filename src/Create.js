@@ -85,14 +85,34 @@ function dockCreateFetch_(path,options) {
 function dockCreateGet_(id) {
   return dockCreateFetch_('drive/v3/files/'+encodeURIComponent(dockFileId_(id))+'?supportsAllDrives=true&fields='+encodeURIComponent(DOCK_CREATE_FIELDS));
 }
+/** Metadata only. A template never opens a session or appears in recent files. */
+function dockDriveTemplate(request) {
+  dockUser_();
+  const fileId=dockFileId_(request&&request.fileId);
+  const result=dockCreateFetch_('drive/v3/files/'+encodeURIComponent(fileId)+'?supportsAllDrives=true&fields='+
+    encodeURIComponent('id,name,mimeType,trashed,size,sha256Checksum,capabilities(canCopy)'));
+  if(result.status===403||result.status===404)return {ok:false,needsPicker:true};
+  const meta=result.data;
+  if(result.status!==200||meta?.id!==fileId||meta.trashed!==false||meta.mimeType!=='text/html') {
+    throw new Error('Drev kunne ikke bekræfte en HTML-skabelon.');
+  }
+  if(meta.capabilities?.canCopy!==true)throw new Error('Du har ikke tilladelse til at kopiere skabelonen.');
+  const size=Number(meta.size),sha=dockMetadataSha_(meta);
+  if(!/^[1-9]\d*$/.test(String(meta.size))||!Number.isSafeInteger(size)||size>DOCK_MAX_WIKI_BYTES||!sha) {
+    throw new Error('Skabelonen skal være på højst 40 MB og have en gyldig kontrolsum på Drev.');
+  }
+  const name=String(meta.name||'').trim().replace(/\.html?$/i,'').replace(/[\u0000-\u001f/\\]/g,'-').trim()||'Min wiki';
+  return {ok:true,fileId,name,size,sha};
+}
 function dockCreationReceipt_(meta,ticket) {
   if(!meta||meta.id!==ticket.fileId||meta.trashed||meta.mimeType!=='text/html'||
+    (ticket.templateId&&(meta.id===ticket.templateId||meta.appProperties?.tiddlyDockTarget!=null))||
     !Array.isArray(meta.parents)||!meta.parents.includes(ticket.folderId)||
     meta.appProperties?.tiddlyDockCreation!==ticket.requestId||meta.appProperties?.sourceSha256!==ticket.sha) {
     throw new Error('Drev har ikke bekræftet den oprettede wiki. Intet eksisterende indhold er overskrevet.');
   }
   if(!ticket.confirmedAt) {
-    const confirmedSha=dockMetadataSha_(meta)||dockHash_(dockReadWikiBlob_(ticket.fileId).getBytes());
+    const confirmedSha=dockMetadataSha_(meta)||(!ticket.templateId&&dockHash_(dockReadWikiBlob_(ticket.fileId).getBytes()));
     if(confirmedSha!==ticket.sha)throw new Error('Drev har ikke bekræftet wikiens indhold. Genoptag oprettelsen.');
     ticket.confirmedAt=Date.now();dockCreateProperties_().setProperty('dock-create:'+ticket.requestId,JSON.stringify(ticket));
   }
@@ -109,18 +129,30 @@ function dockCreateStatus(request) {
 }
 function dockCreateWiki(request) {
   const requestId=dockCreateRequestId_(request&&request.requestId),properties=dockCreateProperties_();
-  const folderId=dockFileId_(request.folderId),html=dockUnpack_(request);dockHtmlKind_(html);
-  const size=dockUtf8Size_(html);if(size>DOCK_MAX_WIKI_BYTES)throw new Error('Wikien er for stor til oprettelse (maks. 40 MB).');
-  const sha=dockHash_(html),name=String(request.name||'Min wiki').trim().replace(/[\u0000-\u001f/\\]/g,'-').slice(0,150).replace(/\.html?$/i,'')+'.html';
+  const folderId=dockFileId_(request.folderId);
+  let templateId,sha,html;
+  if('templateId' in request||'templateSha' in request) {
+    templateId=dockFileId_(request.templateId);
+    sha=request.templateSha;
+    if(typeof sha!=='string'||!DOCK_SHA256_PATTERN.test(sha)||'encoding' in request||'data' in request||'sourceHtml' in request) {
+      throw new Error('Ugyldig skabelon. Vælg filen igen.');
+    }
+  } else {
+    html=dockUnpack_(request);dockHtmlKind_(html);
+    const size=dockUtf8Size_(html);if(size>DOCK_MAX_WIKI_BYTES)throw new Error('Wikien er for stor til oprettelse (maks. 40 MB).');
+    sha=dockHash_(html);
+  }
+  const name=String(request.name||'Min wiki').trim().replace(/[\u0000-\u001f/\\]/g,'-').slice(0,150).replace(/\.html?$/i,'')+'.html';
   const key='dock-create:'+requestId,lock=LockService.getScriptLock();
   if(!lock.tryLock(30000))throw new Error('Drev er optaget. Prøv igen.');
   try {
     const raw=properties.getProperty(key);let ticket=raw?JSON.parse(raw):null;
     if(ticket) {
-      if(ticket.sha!==sha||ticket.folderId!==folderId||ticket.name!==name)throw new Error('Denne oprettelse har andre valg. Genoptag den oprindelige oprettelse.');
+      if(ticket.templateId!==templateId||ticket.sha!==sha||ticket.folderId!==folderId||ticket.name!==name)throw new Error('Denne oprettelse har andre valg. Genoptag den oprindelige oprettelse.');
       const existing=dockCreateGet_(ticket.fileId);
       if(existing.status===200)return dockCreationReceipt_(existing.data,ticket);
       if(existing.status!==404)throw new Error('Drev kunne ikke kontrollere oprettelsen (HTTP '+existing.status+').');
+      if(templateId&&ticket.confirmedAt)throw new Error('Den tidligere bekræftede kopi er ikke længere tilgængelig.');
     }
     const folder=dockCreateFetch_('drive/v3/files/'+encodeURIComponent(folderId)+'?supportsAllDrives=true&fields='+
       encodeURIComponent('id,mimeType,trashed,capabilities(canAddChildren)'));
@@ -128,28 +160,44 @@ function dockCreateWiki(request) {
       folder.data?.mimeType!=='application/vnd.google-apps.folder'||folder.data?.capabilities?.canAddChildren!==true) {
       throw new Error('Du kan ikke oprette filer i den valgte mappe. Vælg en mappe med skriveadgang.');
     }
+    // A lost acknowledgement must be recoverable even after access to the
+    // template expires. Re-check the source only when a new POST is necessary.
+    if(templateId) {
+      const source=dockDriveTemplate({fileId:templateId});
+      if(!source.ok)throw new Error('Vælg skabelonen igen i Google Drev for at give adgang.');
+      if(source.sha!==sha)throw new Error('Skabelonen er ændret. Vælg den igen for at kopiere den nye version.');
+    }
     if(!ticket) {
       const generated=dockCreateFetch_('drive/v3/files/generateIds?count=1&space=drive&type=files');
       const id=generated.data?.ids?.[0];
-      if(generated.status!==200||!id)throw new Error('Drev kunne ikke reservere en ny fil.');
+      if(generated.status!==200||!id||id===templateId)throw new Error('Drev kunne ikke reservere en ny fil.');
       ticket={fileId:dockFileId_(id),requestId,folderId,name,sha,createdAt:Date.now()};
-      // Persist BEFORE sending bytes. Any retry uses this same unique ID.
+      if(templateId)ticket.templateId=templateId;
+      // Persist BEFORE sending the create or copy request. Retries reuse this ID.
       properties.setProperty(key,JSON.stringify(ticket));
     }
-    const boundary='tiddlydock_'+Utilities.getUuid();
     const meta={id:ticket.fileId,name,mimeType:'text/html',parents:[folderId],
       appProperties:{tiddlyDockCreation:requestId,sourceSha256:sha}};
-    const body='--'+boundary+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+JSON.stringify(meta)+
-      '\r\n--'+boundary+'\r\nContent-Type: text/html; charset=UTF-8\r\n\r\n'+html+'\r\n--'+boundary+'--';
-    const result=dockCreateFetch_('upload/drive/v3/files?uploadType=multipart&supportsAllDrives=true&fields='+encodeURIComponent(DOCK_CREATE_FIELDS),
-      {method:'post',contentType:'multipart/related; boundary='+boundary,payload:body});
+    let result;
+    if(templateId) {
+      // files.copy patches inherited properties. Clear the Docs launcher marker.
+      meta.appProperties.tiddlyDockTarget=null;
+      result=dockCreateFetch_('drive/v3/files/'+encodeURIComponent(templateId)+'/copy?supportsAllDrives=true&ignoreDefaultVisibility=true&fields='+encodeURIComponent(DOCK_CREATE_FIELDS),
+        {method:'post',contentType:'application/json',payload:JSON.stringify(meta)});
+    } else {
+      const boundary='tiddlydock_'+Utilities.getUuid();
+      const body='--'+boundary+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+JSON.stringify(meta)+
+        '\r\n--'+boundary+'\r\nContent-Type: text/html; charset=UTF-8\r\n\r\n'+html+'\r\n--'+boundary+'--';
+      result=dockCreateFetch_('upload/drive/v3/files?uploadType=multipart&supportsAllDrives=true&fields='+encodeURIComponent(DOCK_CREATE_FIELDS),
+        {method:'post',contentType:'multipart/related; boundary='+boundary,payload:body});
+    }
     if(result.status===409) {
       const existing=dockCreateGet_(ticket.fileId);
       if(existing.status===200)return dockCreationReceipt_(existing.data,ticket);
     }
     if(result.status<200||result.status>=300)throw new Error('Drev har ikke bekræftet oprettelsen. Genoptag for at kontrollere samme fil (HTTP '+result.status+').');
     let confirmed=result.data;
-    if(!dockMetadataSha_(confirmed)) {
+    if(!confirmed||!dockMetadataSha_(confirmed)) {
       const fetched=dockCreateGet_(ticket.fileId);if(fetched.status===200)confirmed=fetched.data;
     }
     return dockCreationReceipt_(confirmed,ticket);
