@@ -1,7 +1,7 @@
 /** TiddlyDock Drive storage. Client download savers are deliberately independent. */
 const DOCK_MAX_WIKI_BYTES = 40000000;
 const DOCK_SHA256_PATTERN = /^[0-9a-f]{64}$/;
-const DOCK_METADATA_FIELDS = 'id,name,mimeType,trashed,size,sha256Checksum,version,parents,capabilities(canEdit,canModifyContent)';
+const DOCK_METADATA_FIELDS = 'id,name,mimeType,trashed,size,sha256Checksum,version,parents,capabilities(canEdit,canModifyContent,canCopy)';
 
 function dockFileId_(value) {
   if (typeof value !== 'string' || !/^[A-Za-z0-9_-]{10,200}$/.test(value)) {
@@ -189,4 +189,5 @@ function dockSaveWiki(request) {
     lock.releaseLock();
   }
 }
+
 
