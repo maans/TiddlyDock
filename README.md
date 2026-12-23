@@ -10,6 +10,12 @@ Google Apps Script-webapp til at åbne, vise og gemme TiddlyWiki-HTML på Google
 
 **English.** [Open TiddlyDock in your browser](https://xn--mns-ula.dk/td/) or follow the link in the **Open** document next to your wiki in Drive. Neither route requires a Marketplace installation. [Install TiddlyDock](https://workspace.google.com/marketplace/app/tiddlydock/1027909989129?hl=en) to get **Open with → TiddlyDock** in Drive. Both routes require Google sign-in and the appropriate file permissions. Your organisation may restrict access. [English guide](https://xn--mns-ula.dk/tiddlydock/en/support.html#start).
 
+### Link til en HTML-skabelon / Link to an HTML template
+
+Tilføj `?importUrl=` efter webappens adresse med den URL-kodede HTTP(S)-adresse til en offentlig HTML-fil, f.eks. `?importUrl=https%3A%2F%2Fexample.com%2Fwiki.html`. TiddlyDock åbner det eksisterende linkfelt med adressen udfyldt; brugeren vælger **Åbn fil**, dernæst mappe på Drev og bekræfter oprettelsen. Almindelig åbning uden parameter og direkte Drive- og Forge-links er uændrede. Brug kun betroede kilder; en Drive-adresse håndteres fortsat som en Drive-fil, ikke en webskabelon.
+
+Append the URL-encoded public HTML address as `importUrl` to the webapp URL to prefill the editable link field. The user confirms the existing import and chooses the destination folder. No automatic import or additional OAuth scopes.
+
 ## Udviklingshistorik
 Dette repository er oprettet til versionsstyret udvikling af den eksisterende **VisTWSite**-app. Den fungerende Apps Script-implementering må ikke overskrives under migreringen.
 
