@@ -73,7 +73,7 @@ test('session belongs to its Google account, not merely the script',()=>{
  assert.throws(()=>b.context.dockSessionFile_(token),/anden konto/);assert.equal(b.calls.length,0);
 });
 test('read-only wiki opens with download mode; server still refuses writes',()=>{
- const h=app({readOnly:true}),result=h.context.dockOpenWiki({fileId,plain:true,readOnlyView:true});
+ const h=app({readOnly:true}),result=h.context.dockOpenWiki({fileId,plain:true});
  const c=JSON.parse(result.data.match(/window.__TIDDLYDOCK_CONTEXT__=(.*?);/)[1]);assert.equal(c.canEdit,false);
  assert.throws(()=>h.context.dockSaveSession({session:c.session,baseSha:hash(html),encoding:'plain',data:html.replace('xxx','yyy')}),/skriveadgang/);
  assert.equal(h.calls.some(x=>x.kind==='upload'),false);
@@ -200,20 +200,31 @@ test('media without metadata checksum still verifies downloaded bytes',()=>{
 });
 
 
-test('read-only copy prompt carries untouched HTML and issues no original save session',()=>{
- const h=app({readOnly:true});
- h.context.dockIssueSession_=()=>{throw Error('Must not issue a session for source');};
- h.context.dockRememberFile_=()=>{throw Error('Must not remember source as opened');};
- const r=h.context.dockOpenWiki({fileId,plain:true});
- assert.equal(r.copyOnly,true);assert.equal(r.canEdit,false);assert.equal(r.data,html);
- assert.doesNotMatch(r.data,/__TIDDLYDOCK_CONTEXT__/);
- assert.deepEqual(h.calls.map(x=>x.kind),['metadata','content']);
- assert.equal(h.current(),html);
+test('explicit Drive copy works for reader and editor without opening or saving source',()=>{
+ for(const args of [{readOnly:true},{}]){
+  const h=app(args);
+  let sessions=0,remembered=0;
+  h.context.dockIssueSession_=()=>{sessions++;throw Error('Must not issue a session for source');};
+  h.context.dockRememberFile_=()=>{remembered++;throw Error('Must not remember source as opened');};
+  const r=h.context.dockOpenWiki({fileId,plain:true,copy:true});
+  assert.equal(r.copyOnly,true);assert.equal(r.fileId,fileId);assert.equal(r.canEdit,!args.readOnly);assert.equal(r.data,html);
+  assert.doesNotMatch(r.data,/__TIDDLYDOCK_CONTEXT__/);
+  assert.deepEqual(h.calls.map(x=>x.kind),['metadata','content']);
+  assert.equal(h.current(),html);assert.equal(sessions,0);assert.equal(remembered,0);
+ }
 });
-test('editable and copy-restricted files never use the copy flow',()=>{
- for(const args of [{},{readOnly:true,copyRestricted:true},{missingCapabilities:true}]){
+test('normal links still open users’ files according to their current permissions',()=>{
+ for(const args of [{},{readOnly:true},{readOnly:true,copyRestricted:true},{missingCapabilities:true}]){
   const h=app(args),r=h.context.dockOpenWiki({fileId,plain:true});
-  assert.equal(r.copyOnly,false);assert.match(r.data,/__TIDDLYDOCK_CONTEXT__/);
+  assert.equal(r.copyOnly,false);assert.equal(r.canEdit,!args.readOnly&&!args.missingCapabilities);
+  assert.match(r.data,/__TIDDLYDOCK_CONTEXT__/);
   assert.equal(h.calls.some(x=>x.kind==='upload'),false);
+ }
+});
+test('copy restrictions or missing capabilities block an explicit copy before content is read',()=>{
+ for(const args of [{copyRestricted:true},{readOnly:true,copyRestricted:true},{missingCapabilities:true}]){
+  const h=app(args);
+  assert.throws(()=>h.context.dockOpenWiki({fileId,plain:true,copy:true}),/tillader ikke kopiering/);
+  assert.deepEqual(h.calls.map(x=>x.kind),['metadata']);
  }
 });
