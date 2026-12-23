@@ -127,6 +127,9 @@ function dockOpenWiki(request) {
   try {
     const meta=dockMetadata_(dockDriveRequest_(fileId,'metadata'),fileId);
     timings.metadataMs=Date.now()-started;
+    // Explicit copy requests are independent of write permission. Fail closed before reading the file.
+    const copyOnly=request.copy===true;
+    if(copyOnly && meta.capabilities?.canCopy!==true)throw new Error('Drev tillader ikke kopiering af denne fil.');
     const contentStarted=Date.now(),blob=dockReadWikiBlob_(fileId);
     const source=blob.getDataAsString('UTF-8'),sourceBytes=dockUtf8Size_(source),baseSha=dockHash_(source);
     // Matching Drive SHA proves UTF-8 round-tripping without a full Byte[].
@@ -140,16 +143,18 @@ function dockOpenWiki(request) {
     const canEdit=!!(meta.capabilities && meta.capabilities.canEdit===true && meta.capabilities.canModifyContent===true);
     const kind=dockHtmlKind_(source);
     const sourceTiddlerTitles=kind==='tiddlywiki'?dockWikiSourceTitles_(source):null;
-    try {dockRememberFile_(fileId,meta.name,kind,false);}catch(_){}
-    const context=kind==='tiddlywiki'?{session:dockIssueSession_(fileId),baseSha:baseSha,
+    // No original save session or recent-open entry during a copy request.
+    if(copyOnly && kind==='tiddlywiki')dockCheckHtml_(source);
+    if(!copyOnly)try {dockRememberFile_(fileId,meta.name,kind,false);}catch(_){}
+    const context=!copyOnly&&kind==='tiddlywiki'?{session:dockIssueSession_(fileId),baseSha:baseSha,
       fileId,name:String(meta.name || 'wiki.html'),canEdit,waitMs:1000,account:dockUser_(),appUrl:dockAccountUrl_(),sourceTiddlerTitles}:null;
-    const html=kind==='tiddlywiki'?dockPrepareHtml_(blob,context):source;
+    const html=context?dockPrepareHtml_(blob,context):source;
     timings.prepareMs=Date.now()-prepareStarted;
     const transportStarted=Date.now();
     const plain=request.plain===true;
     const packed=plain?null:Utilities.gzip(Utilities.newBlob(html,'text/html','wiki.html'),'wiki.html.gz').getBytes();
     timings.compressMs=Date.now()-transportStarted;timings.totalMs=Date.now()-started;
-    return {ok:true,kind,name:String(meta.name||'fil.html'),timings,encoding:plain?'plain':'gzip-base64',data:plain?html:Utilities.base64Encode(packed),
+    return {ok:true,fileId,kind,canEdit,copyOnly,name:String(meta.name||'fil.html'),timings,encoding:plain?'plain':'gzip-base64',data:plain?html:Utilities.base64Encode(packed),
       sourceBytes:sourceBytes,transportBytes:plain?dockUtf8Size_(html):packed.length};
   } catch(error) {
     if(error.dockNeedsPicker)return {ok:false,needsPicker:true};
@@ -199,3 +204,4 @@ function dockReadMedia(request) {
   }
   return {mimeType:mime, revision:expected, size:size, base64:Utilities.base64Encode(bytes)};
 }
+

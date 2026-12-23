@@ -16,6 +16,13 @@ Tilføj `?importUrl=` efter webappens adresse med den URL-kodede HTTP(S)-adresse
 
 Append the URL-encoded public HTML address as `importUrl` to the webapp URL to prefill the editable link field. The user confirms the existing import and chooses the destination folder. No automatic import or additional OAuth scopes.
 
+### Opret en kopi af en Drev-fil / Make a copy of a Drive file
+
+Brug et særskilt link til webappen med `?copyFileId=DRIVE_FILE_ID&lang=da`. Dette er en kopihandling, ikke et almindeligt åbningslink. Både læsere og redaktører kan kopiere, når Drev tillader det. Navn og mappe vælges i den eksisterende oprettelsesdialog (samme mappevalg som Forge); kun den nye fil åbnes. Kilde-ID må ikke samtidig angives som `fileId`. Almindelige `fileId`-links, Forge og TiddlyWikis lokale Gem er uændrede. Kopiering må ikke omgå Drev-restriktioner. Funktionaliteten kræver en opdateret Apps Script-webapp, ikke en ny Chrome-udvidelse; faktisk Google-test med begge adgangstyper skal bestås før publicering.
+
+
+Use a separate `?copyFileId=DRIVE_FILE_ID&lang=en` link to copy a permitted Drive file, whether you are a reader or editor. The existing destination folder and creation flow is reused, and only the new file is opened. Existing direct open links and Forge launches remain unchanged. The Apps Script web app must be updated and tested before the link is used.
+
 ## Udviklingshistorik
 Dette repository er oprettet til versionsstyret udvikling af den eksisterende **VisTWSite**-app. Den fungerende Apps Script-implementering må ikke overskrives under migreringen.
 
@@ -53,3 +60,4 @@ GitHub bliver kilde til kodeændringer, og Apps Script bliver deploy-mål. Push 
 Manual test/production publishing, exact version readback and rollback are implemented in [the deployment workflow](.github/workflows/deploy.yml). See [DEPLOYMENT.md](docs/DEPLOYMENT.md) for owner setup and first-run verification. The first real test publication and authenticated browser save/reload pass; see [the pipeline test result](docs/PIPELINE_TEST_RESULT.md).
 
 The generic app now opens an authorized file by ID/link, binds saves to that file and supplies its own browser autosave controller. See [UNIVERSAL_SESSIONS.md](docs/UNIVERSAL_SESSIONS.md) and [live browser results](docs/UNIVERSAL_TEST_RESULT.md). Picker/Cloud setup and overall performance acceptance remain in progress.
+

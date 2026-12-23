@@ -24,6 +24,9 @@ function doGet(e) {
       .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
   }
   const params=e && e.parameter || {};
+  const hasCopy=Object.prototype.hasOwnProperty.call(params,'copyFileId');
+  const copyFileId=hasCopy?String(params.copyFileId||''):'';
+  if(hasCopy&&(!/^[A-Za-z0-9_-]{10,200}$/.test(copyFileId)||['fileId','state','choose','create','edition','importUrl'].some(k=>Object.prototype.hasOwnProperty.call(params,k))))throw new Error('Ugyldigt kopilink.');
   let requested=String(params.fileId || '');
   if (!requested && params.state) {
     try {const state=JSON.parse(params.state);if(state.action==='open' && Array.isArray(state.ids))requested=String(state.ids[0] || '');}catch (_) {}
@@ -34,8 +37,8 @@ function doGet(e) {
   // Explicit Drive opens and Forge launches retain their current precedence.
   const candidate=typeof params.importUrl==='string'?params.importUrl.trim():'';
   const importUrl=!forge&&(!requested||choose)&&candidate.length<=4096&&/^https?:\/\/[^/?#\s]+/i.test(candidate)&&!/[\s\\\u0000-\u001f\u007f]/.test(candidate)?candidate:'';
-  const resume=forge?'create=forge&edition='+encodeURIComponent(forge.editionId)+'&lang='+(forge.language==='en-GB'?'en':'da'):requested&&!choose?'fileId='+encodeURIComponent(requested):'choose=1'+(importUrl?'&importUrl='+encodeURIComponent(importUrl):'');
-  const initial={fileId:forge||choose?'':requested,account:dockUser_(),language:String(params.lang||''),forge,importUrl,accountSwitchUrl:dockAccountSwitchUrl_(resume)};
+  const resume=copyFileId?'copyFileId='+encodeURIComponent(copyFileId)+'&lang='+encodeURIComponent(String(params.lang||'da')):forge?'create=forge&edition='+encodeURIComponent(forge.editionId)+'&lang='+(forge.language==='en-GB'?'en':'da'):requested&&!choose?'fileId='+encodeURIComponent(requested):'choose=1'+(importUrl?'&importUrl='+encodeURIComponent(importUrl):'');
+  const initial={fileId:copyFileId||forge||choose?'':requested,copyFileId,account:dockUser_(),language:String(params.lang||''),forge,importUrl,accountSwitchUrl:dockAccountSwitchUrl_(resume)};
   const template=HtmlService.createTemplateFromFile('Filvalg');
   template.bootstrapJson=JSON.stringify(initial).replace(/</g,'\\u003c');
   return template.evaluate()
@@ -44,4 +47,5 @@ function doGet(e) {
     .setFaviconUrl('https://raw.githubusercontent.com/maans/TiddlyDock/main/assets/tiddlydock-256.png')
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 }
+
 

@@ -198,3 +198,33 @@ test('media without metadata checksum still verifies downloaded bytes',()=>{
  assert.equal(h.context.dockReadMedia(request).revision,request.revision);
  assert.throws(()=>h.context.dockReadMedia({...request,revision:'0'.repeat(64)}),/ændret under hentningen/);
 });
+
+
+test('explicit Drive copy works for reader and editor without opening or saving source',()=>{
+ for(const args of [{readOnly:true},{}]){
+  const h=app(args);
+  let sessions=0,remembered=0;
+  h.context.dockIssueSession_=()=>{sessions++;throw Error('Must not issue a session for source');};
+  h.context.dockRememberFile_=()=>{remembered++;throw Error('Must not remember source as opened');};
+  const r=h.context.dockOpenWiki({fileId,plain:true,copy:true});
+  assert.equal(r.copyOnly,true);assert.equal(r.fileId,fileId);assert.equal(r.canEdit,!args.readOnly);assert.equal(r.data,html);
+  assert.doesNotMatch(r.data,/__TIDDLYDOCK_CONTEXT__/);
+  assert.deepEqual(h.calls.map(x=>x.kind),['metadata','content']);
+  assert.equal(h.current(),html);assert.equal(sessions,0);assert.equal(remembered,0);
+ }
+});
+test('normal links still open users’ files according to their current permissions',()=>{
+ for(const args of [{},{readOnly:true},{readOnly:true,copyRestricted:true},{missingCapabilities:true}]){
+  const h=app(args),r=h.context.dockOpenWiki({fileId,plain:true});
+  assert.equal(r.copyOnly,false);assert.equal(r.canEdit,!args.readOnly&&!args.missingCapabilities);
+  assert.match(r.data,/__TIDDLYDOCK_CONTEXT__/);
+  assert.equal(h.calls.some(x=>x.kind==='upload'),false);
+ }
+});
+test('copy restrictions or missing capabilities block an explicit copy before content is read',()=>{
+ for(const args of [{copyRestricted:true},{readOnly:true,copyRestricted:true},{missingCapabilities:true}]){
+  const h=app(args);
+  assert.throws(()=>h.context.dockOpenWiki({fileId,plain:true,copy:true}),/tillader ikke kopiering/);
+  assert.deepEqual(h.calls.map(x=>x.kind),['metadata']);
+ }
+});
