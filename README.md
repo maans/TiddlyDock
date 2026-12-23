@@ -16,11 +16,12 @@ Tilføj `?importUrl=` efter webappens adresse med den URL-kodede HTTP(S)-adresse
 
 Append the URL-encoded public HTML address as `importUrl` to the webapp URL to prefill the editable link field. The user confirms the existing import and chooses the destination folder. No automatic import or additional OAuth scopes.
 
-### Skrivebeskyttede filer / Read-only files
+### Opret en kopi af en Drev-fil / Make a copy of a Drive file
 
-Når Google Drev bekræfter, at en fil ikke kan redigeres, men må kopieres, tilbydes **Opret kopi**. Vælg et nyt navn og en mappe, og bekræft; originalen åbnes ikke som redigerbar fil. **Åbn skrivebeskyttet** åbner den eksisterende fil uden at oprette en kopi. Filer med skriveadgang åbnes som hidtil. Kopiering må ikke bruges til at omgå Drev-restriktioner.
+Brug et særskilt link til webappen med `?copyFileId=DRIVE_FILE_ID&lang=da`. Dette er en kopihandling, ikke et almindeligt åbningslink. Både læsere og redaktører kan kopiere, når Drev tillader det. Navn og mappe vælges i den eksisterende oprettelsesdialog (samme mappevalg som Forge); kun den nye fil åbnes. Kilde-ID må ikke samtidig angives som `fileId`. Almindelige `fileId`-links, Forge og TiddlyWikis lokale Gem er uændrede. Kopiering må ikke omgå Drev-restriktioner. Funktionaliteten kræver en opdateret Apps Script-webapp, ikke en ny Chrome-udvidelse; faktisk Google-test med begge adgangstyper skal bestås før publicering.
 
-When Drive confirms a file is read-only and copying is allowed, TiddlyDock offers **Make a copy** or **Open read-only**. The copy is a new file in the selected folder and does not modify the source. Editable files open as before.
+
+Use a separate `?copyFileId=DRIVE_FILE_ID&lang=en` link to copy a permitted Drive file, whether you are a reader or editor. The existing destination folder and creation flow is reused, and only the new file is opened. Existing direct open links and Forge launches remain unchanged. The Apps Script web app must be updated and tested before the link is used.
 
 ## Udviklingshistorik
 Dette repository er oprettet til versionsstyret udvikling af den eksisterende **VisTWSite**-app. Den fungerende Apps Script-implementering må ikke overskrives under migreringen.
