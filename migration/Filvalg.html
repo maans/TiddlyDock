@@ -13,7 +13,7 @@ main{max-width:1056px;margin:0 auto;padding:32px 28px 48px}h1{font-family:Georgi
 <header id="appHeader" class="app-header"><div class="brand"><img src="https://raw.githubusercontent.com/maans/TiddlyDock/main/assets/tiddlydock-256.png" alt=""><div><span class="brand-name">TiddlyDock</span><span class="brand-note">Et hjem til dine filer</span></div></div><div class="account-chip"><span class="account-dot"></span><div>Google-konto<strong id="account"></strong></div><a id="accountSwitch" href="#">Skift konto ↗</a></div></header>
 <main id="loadPanel" role="status" aria-live="polite"><div class="load-icon" aria-hidden="true"></div><div class="eyebrow">TiddlyDock</div><h1>Åbner din fil</h1><p id="phase" class="subtle">Forbinder til Google Drev …</p><div class="track" aria-label="Indlæsning i gang"></div><div class="timing-row"><p id="eta" class="eta">Beregner tid …</p><p id="elapsed">Forløbet: 0 sek.</p></div><div class="panel-actions"><button id="retry" type="button" hidden>Prøv igen</button><button id="chooseAnother" class="secondary" type="button">Vælg en anden fil</button></div></main>
 <main id="pickerPanel" hidden><section class="intro"><div class="eyebrow">Dit personlige arbejdsrum</div><h1>Plads til dine idéer.</h1><p class="lead">Åbn en wiki eller HTML-fil. Arbejd videre, og find den igen, når du vender tilbage.</p></section><div class="action-grid"><label class="action-card"><span class="action-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10z"/><path d="M13 3v7h7M8 14h8M8 18h5"/></svg></span><span><strong>Fra din enhed</strong><small>Vælg en HTML-fil fra disk</small></span><span class="action-arrow">↗</span><input id="localWiki" class="disk-input" aria-label="Vælg HTML-fil fra disk" type="file" accept=".html,.htm,.xhtml,text/html,application/xhtml+xml"></label><button id="pick" class="action-card" disabled type="button"><span class="action-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="m9 3 6 0 7 12-3 6H5l-3-6zM9 3l7 12H2M15 3 5 21M16 15l3 6"/></svg></span><span><strong>Fra Google Drev</strong><small>Åbn en fil på din konto</small></span><span class="action-arrow">↗</span></button></div><p id="pickerStatus" role="status" aria-live="polite">Klargør filvælgeren …</p><details class="link-box"><summary>Har du et link til filen?</summary><div class="link-form"><label for="fileLink">HTML-adresse, Drev-link eller fil-ID<input id="fileLink" type="text" placeholder="Fx måns.dk/wiki/musik eller et Google Drev-link"></label><button id="openLink" type="button">Åbn fil</button></div></details><section aria-labelledby="recentTitle"><div class="recent-heading"><h2 id="recentTitle">Dine filer</h2><div class="filters"><button id="recentAll" aria-pressed="true" type="button">Seneste</button><button id="recentCreated" aria-pressed="false" type="button">Oprettet her</button></div></div><p id="recentStatus" role="status">Henter din oversigt …</p><div id="recentList" class="recent-list"></div></section><footer class="picker-footer"><span>TiddlyWiki genkendes automatisk · Andre HTML-filer åbnes til visning.</span><span>Kun adgang til de filer, du vælger.</span></footer></main>
-<main id="createPanel" hidden><div class="eyebrow">Din fil på Google Drev</div><h1 id="createTitle">Gem og åbn</h1><p id="createAccount"></p><div class="source-card"><span class="action-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10z"/><path d="M13 3v7h7M8 14h8M8 18h5"/></svg></span><div><p id="createSource"></p><p id="createType" class="subtle"></p></div></div><p id="nameRow"><label class="field-label" for="createName">Filnavn<input id="createName" type="text" maxlength="150"></label></p><div class="folder-row"><button id="folderPick" class="secondary" type="button" disabled>Vælg mappe på Drev</button><span id="folderName">Ingen mappe valgt</span></div><p id="createStatus" role="status" aria-live="polite"></p><p class="subtle">Filen får et <strong>Åbn-dokument</strong> i Drev med et enkelt link til at vende tilbage.</p><div class="resume-row"><label id="resumeLabel" for="resumeFile" hidden>Vælg den oprindelige HTML-fil igen</label><input id="resumeFile" type="file" accept=".html,.htm,.xhtml,text/html" hidden></div><div class="panel-actions"><button id="createWiki" type="button" disabled>Gem og åbn</button><button id="cancelCreate" class="secondary" type="button">Start forfra</button></div><p class="restart-note">Din lokale original bevares. Start forfra sletter ingen filer på Drev.</p></main>
+<main id="createPanel" hidden><div class="eyebrow">Din fil på Google Drev</div><h1 id="createTitle">Gem og åbn</h1><p id="createAccount"></p><div class="source-card"><span class="action-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10z"/><path d="M13 3v7h7M8 14h8M8 18h5"/></svg></span><div><p id="createSource"></p><p id="createType" class="subtle"></p></div></div><p id="nameRow"><label class="field-label" for="createName">Filnavn<input id="createName" type="text" maxlength="150"></label></p><div class="folder-row"><button id="folderPick" class="secondary" type="button" disabled>Vælg mappe på Drev</button><span id="folderName">Ingen mappe valgt</span></div><p id="createStatus" role="status" aria-live="polite"></p><p class="subtle">Filen får et <strong>Åbn-dokument</strong> i Drev med et enkelt link til at vende tilbage.</p><div class="resume-row"><label id="resumeLabel" for="resumeFile" hidden>Vælg den oprindelige HTML-fil igen</label><input id="resumeFile" type="file" accept=".html,.htm,.xhtml,text/html" hidden></div><div class="panel-actions"><button id="createWiki" type="button" disabled>Gem og åbn</button><button id="readOnlyView" class="secondary" type="button" hidden>Åbn skrivebeskyttet</button><button id="cancelCreate" class="secondary" type="button">Start forfra</button></div><p id="restartNote" class="restart-note">Din lokale original bevares. Start forfra sletter ingen filer på Drev.</p></main>
 <section id="htmlViewer" hidden><div id="viewerDock" class="viewer-dock"><button id="viewerToggle" type="button" aria-controls="viewerTools" aria-expanded="false" aria-label="Vis TiddlyDock-værktøjer" title="Vis TiddlyDock-værktøjer"><img src="https://raw.githubusercontent.com/maans/TiddlyDock/main/assets/tiddlydock-64.png" alt=""></button><nav id="viewerTools" class="viewer-tools" aria-label="TiddlyDock" hidden><button id="viewerBack" type="button">Filer</button><button id="viewerCopy" type="button" hidden>Opret kopi på Drev</button><a id="htmlDownload">Hent HTML-fil</a><a id="dockCompanionLink" href="#">Opretter genvej …</a></nav></div><iframe id="htmlFrame" title="HTML-fil" sandbox="allow-scripts" referrerpolicy="no-referrer"></iframe></section>
 <script>
 window.__TIDDLYDOCK_BOOTSTRAP__ = <?!= bootstrapJson ?>;
@@ -39,6 +39,14 @@ window.__TIDDLYDOCK_BOOTSTRAP__ = <?!= bootstrapJson ?>;
     "Adressen returnerede ikke en HTML-fil.":"The address did not return an HTML file.",
     "Hjemmesiden kunne ikke hentes (HTTP ":"Could not fetch the website (HTTP ",
     "). Brug en offentlig HTML-adresse uden login.":"). Use a public HTML address that does not require sign-in."
+  });
+  Object.assign(english,{
+    "Opret kopi":"Make a copy",
+    "Åbn skrivebeskyttet":"Open read-only",
+    "Fra Google Drev: ":"From Google Drive: ",
+    " – kopi":" – copy",
+    "Originalen på Drev bevares. Start forfra sletter ingen filer på Drev.":"The original on Drive stays unchanged. Starting over does not delete any Drive files.",
+    "Du har kun læseadgang til denne fil. Vælg et navn og en mappe til din egen kopi, eller åbn den skrivebeskyttet.":"You have read-only access to this file. Choose a name and a folder for your own copy, or open it read-only."
   });
   function t(text) {
     var language=window.__TIDDLYDOCK_LANGUAGE__;
@@ -83,6 +91,7 @@ window.__TIDDLYDOCK_BOOTSTRAP__ = <?!= bootstrapJson ?>;
   var createPanel=document.getElementById('createPanel'),createStatus=document.getElementById('createStatus');
   var folderButton=document.getElementById('folderPick'),createButton=document.getElementById('createWiki');
   var nameInput=document.getElementById('createName'),resumeInput=document.getElementById('resumeFile');
+  var readOnlyCopy=false,readOnlyView=false;
   var sourceHtml='',folderId='',creationBusy=false,creationTicket=null,creationComplete=false,creationGeneration=0,linkGeneration=0;
   var createStorageKey='tiddlydock-create:'+account;
   var forgeConfig=(window.__TIDDLYDOCK_BOOTSTRAP__||{}).forge||null;
@@ -142,19 +151,21 @@ window.__TIDDLYDOCK_BOOTSTRAP__ = <?!= bootstrapJson ?>;
     createButton.hidden=forgeActive&&(creationBusy||!creationTicket);
     document.getElementById('cancelCreate').disabled=false;
     createButton.disabled=creationBusy||(!creationTicket&&(!sourceHtml||!folderId));
-    createButton.textContent=creationBusy?t("Gemmer filen …"):creationTicket?t("Prøv igen"):t("Gem og åbn");
+    createButton.textContent=creationBusy?t("Gemmer filen …"):creationTicket?t("Prøv igen"):readOnlyCopy?t("Opret kopi"):t("Gem og åbn");
+    document.getElementById("readOnlyView").hidden=!readOnlyCopy||!!creationTicket||creationBusy;
     resumeInput.hidden=!!sourceHtml||!creationTicket;
     document.getElementById('resumeLabel').hidden=resumeInput.hidden;
   }
   function showCreate() {
     stopTimer();document.getElementById('appHeader').hidden=false;document.getElementById('htmlViewer').hidden=true;pickerPanel.hidden=true;loadPanel.hidden=true;createPanel.hidden=false;
-    document.getElementById('createTitle').textContent=forgeActive?t("Vælg en mappe"):t("Gem og åbn");
+    document.getElementById('createTitle').textContent=forgeActive?t("Vælg en mappe"):readOnlyCopy?t("Opret kopi"):t("Gem og åbn");
     document.getElementById('createAccount').textContent=account?t("Google-konto: ")+account:'';
+    document.getElementById('restartNote').textContent=readOnlyCopy?t("Originalen på Drev bevares. Start forfra sletter ingen filer på Drev."):t("Din lokale original bevares. Start forfra sletter ingen filer på Drev.");
     updateCreate();
   }
   async function localFile(file,resume) {
     if(!file)return;
-    ++linkGeneration;
+    ++linkGeneration;readOnlyCopy=false;readOnlyView=false;
     try {
       if(file.size>40000000)throw Error(t("HTML-filen er større end 40 MB."));
       var html=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer());
@@ -171,6 +182,10 @@ window.__TIDDLYDOCK_BOOTSTRAP__ = <?!= bootstrapJson ?>;
   resumeInput.addEventListener('change',function(){return localFile(this.files[0],true);});
   document.getElementById('cancelCreate').addEventListener('click',function(){
     startOver();
+  });
+  document.getElementById('readOnlyView').addEventListener('click',function(){
+    if(!readOnlyCopy||creationBusy||creationTicket)return;
+    readOnlyView=true;readOnlyCopy=false;sourceHtml='';folderId='';loadWiki();
   });
   folderButton.addEventListener('click',function(){
     if(!pickerReady||!config||creationBusy||creationTicket)return;
@@ -219,7 +234,7 @@ window.__TIDDLYDOCK_BOOTSTRAP__ = <?!= bootstrapJson ?>;
     ++creationGeneration;creationBusy=false;forgeActive=false;
     if(forgeFrame){forgeFrame.remove();forgeFrame=null;}
     window.__TIDDLYDOCK_COMPANION__=null;
-    ++loadGeneration;clearTicket();sourceHtml='';folderId='';selectedFileId='';fromPicker=false;attempt=0;
+    ++loadGeneration;clearTicket();readOnlyCopy=false;readOnlyView=false;sourceHtml='';folderId='';selectedFileId='';fromPicker=false;attempt=0;
     document.getElementById('localWiki').value='';resumeInput.value='';
     if(downloadUrl){URL.revokeObjectURL(downloadUrl);downloadUrl='';}
     if(google.script.history&&google.script.history.replace){var params={choose:'1',lang:uiLanguage};if(account)params.authuser=account;google.script.history.replace({},params,'');}
@@ -257,7 +272,7 @@ window.__TIDDLYDOCK_BOOTSTRAP__ = <?!= bootstrapJson ?>;
     if(!result||!result.ok||!/^[A-Za-z0-9_-]{10,200}$/.test(result.fileId||'')){createStatus.textContent=t("Afventer bekræftelse fra Drev. Genoptag for at kontrollere samme oprettelse.");updateCreate();return;}
     creationComplete=true;selectedFileId=result.fileId;
     if(google.script.history&&google.script.history.replace){var params={fileId:selectedFileId,lang:uiLanguage};if(account)params.authuser=account;google.script.history.replace({},params,'');}
-    clearTicket();sourceHtml='';fromPicker=true;loadWiki();
+    clearTicket();readOnlyCopy=false;readOnlyView=false;sourceHtml='';fromPicker=true;loadWiki();
   }
   function createFailure(error,generation) {
     if(generation!==creationGeneration)return;
@@ -384,6 +399,17 @@ window.__TIDDLYDOCK_BOOTSTRAP__ = <?!= bootstrapJson ?>;
     eta.textContent = t("Indlæsningen blev ikke fuldført");
     retryButton.hidden = false;
   }
+  function offerReadOnlyCopy(html,result) {
+    var kind=dockHtmlKind_(html);
+    if(result.canEdit!==false||result.copyOnly!==true||kind!==result.kind)throw Error(t("Drev returnerede ikke en komplet TiddlyWiki."));
+    readOnlyCopy=true;readOnlyView=false;sourceHtml=html;forgeActive=false;creationComplete=false;clearTicket();folderId='';
+    nameInput.value=String(result.name||'wiki.html').replace(/\.html?$/i,'').slice(0,100)+t(" – kopi");
+    document.getElementById('folderName').textContent=t("Ingen mappe valgt");
+    document.getElementById('createType').textContent=kind==='tiddlywiki'?t("TiddlyWiki · automatisk gemning på Drev"):t("HTML · visning uden automatisk gemning");
+    document.getElementById('createSource').textContent=t("Fra Google Drev: ")+String(result.name||'wiki.html');
+    createStatus.textContent=t("Du har kun læseadgang til denne fil. Vælg et navn og en mappe til din egen kopi, eller åbn den skrivebeskyttet.");
+    showCreate();initializePicker();
+  }
   function loadWiki() {
     var generation=++loadGeneration;
     showLoader(fromPicker ? t("Åbner den valgte fil på Google Drev …") :
@@ -399,17 +425,18 @@ window.__TIDDLYDOCK_BOOTSTRAP__ = <?!= bootstrapJson ?>;
         } else showError(t("Google Drev kunne ikke indlæse HTML-filen."));
         return;
       }
-      if (google.script.history && google.script.history.replace) {
+      if (!result.copyOnly && google.script.history && google.script.history.replace) {
         var historyParams={fileId:selectedFileId,lang:uiLanguage};if(account)historyParams.authuser=account;
         google.script.history.replace({}, historyParams, '');
       }
-      prepareCompanion(selectedFileId);
+      if(!result.copyOnly&&result.canEdit!==false)prepareCompanion(selectedFileId);
       loadTimings.rpcMs=Date.now()-loadTimings.startedAt;
       loadTimings.server=result.timings || null;
       var decodeStarted=Date.now();
       phase.textContent = result.kind==='html'?t("Viser HTML …"):(plain?t("Starter TiddlyWiki …"):t("Pakker TiddlyWiki ud …"));
       decode(result).then(function (html) {
         if(generation!==loadGeneration)return;
+        if(result.copyOnly){offerReadOnlyCopy(html,result);return;}
         if(result.kind==='html'){stopTimer();showHtml(html,result.name||'fil.html',false);return;}
         if (typeof html !== 'string' || dockHtmlKind_(html)!=='tiddlywiki' ||
             html.indexOf('__TIDDLYDOCK_CONTEXT__') < 0) {
@@ -434,7 +461,7 @@ window.__TIDDLYDOCK_BOOTSTRAP__ = <?!= bootstrapJson ?>;
       if(generation!==loadGeneration)return;
       showError(t("Google Drev svarede ikke: ") + t(String(err && err.message || err)));
     });
-    runner.dockOpenWiki({fileId:selectedFileId,plain:plain});
+    runner.dockOpenWiki({fileId:selectedFileId,plain:plain,readOnlyView:readOnlyView});
   }
   async function decode(result) {
     if (result.encoding === 'plain') return result.data;
@@ -465,9 +492,12 @@ window.__TIDDLYDOCK_BOOTSTRAP__ = <?!= bootstrapJson ?>;
     loadPanel.hidden = true;
     createPanel.hidden = true;
     pickerPanel.hidden = false;
+    initializePicker();
+  }
+  function initializePicker() {
     if (pickerLoading) {maybeOpenLinkedFile();return;}
     pickerLoading = true;
-    setPickerStatus(t("Klargør Googles filvælger …"));
+    if(createPanel.hidden)setPickerStatus(t("Klargør Googles filvælger …"));
     var script = document.createElement('script');
     script.src = 'https://apis.google.com/js/api.js';
     script.onload = function () {
@@ -486,7 +516,8 @@ window.__TIDDLYDOCK_BOOTSTRAP__ = <?!= bootstrapJson ?>;
     var docs = data[google.picker.Response.DOCUMENTS] || data.docs || [];
     var file = docs.length ? String(docs[0][google.picker.Document.ID] || docs[0].id || '') : '';
     if (!/^[A-Za-z0-9_-]{10,200}$/.test(file)) {setPickerStatus(t("Vælg én HTML-fil."));return;}
-    selectedFileId=file;
+    if(file!==selectedFileId)readOnlyView=false;
+    selectedFileId=file;readOnlyCopy=false;
     ++linkGeneration;
     pickButton.disabled = true;
     setPickerStatus(t("Filen er valgt. Henter HTML …"));
@@ -530,7 +561,7 @@ window.__TIDDLYDOCK_BOOTSTRAP__ = <?!= bootstrapJson ?>;
             decode(result).then(function(html){
               if(generation!==linkGeneration||loadAt!==loadGeneration)return;
               var kind=dockHtmlKind_(html);
-              sourceHtml=html;forgeActive=false;creationComplete=false;clearTicket();folderId='';
+              readOnlyCopy=false;readOnlyView=false;sourceHtml=html;forgeActive=false;creationComplete=false;clearTicket();folderId='';
               nameInput.value=String(result.name||'Min HTML').slice(0,100);
               document.getElementById('folderName').textContent=t("Ingen mappe valgt");
               document.getElementById('createType').textContent=kind==='tiddlywiki'?t("TiddlyWiki · automatisk gemning på Drev"):t("HTML · visning uden automatisk gemning");
@@ -547,7 +578,7 @@ window.__TIDDLYDOCK_BOOTSTRAP__ = <?!= bootstrapJson ?>;
       } catch (_) {id='';}
     }
     if (!/^[A-Za-z0-9_-]{10,200}$/.test(id || '')) {setPickerStatus(t("Indsæt en HTML-adresse, et Google Drev-link eller et fil-ID."));return;}
-    selectedFileId=id;fromPicker=true;loadWiki();
+    selectedFileId=id;readOnlyCopy=false;readOnlyView=false;fromPicker=true;loadWiki();
   });
   retryButton.addEventListener('click', function () {attempt = 0;fromPicker = false;loadWiki();});
   if (!window.google || !google.script || !google.script.run) {
@@ -560,4 +591,5 @@ window.__TIDDLYDOCK_BOOTSTRAP__ = <?!= bootstrapJson ?>;
 </script>
 </body>
 </html>
+
 
