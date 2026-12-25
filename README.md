@@ -12,14 +12,16 @@ Google Apps Script-webapp til at åbne, vise og gemme TiddlyWiki-HTML på Google
 
 ### Link til en HTML-skabelon / Link to an HTML template
 
-**Dansk.** Brug `?importUrl=` med en URL-kodet adresse til en HTML-fil. Linket henter selv filen og går videre til mappevalget. Der oprettes først en kopi, når du vælger en mappe.
+**Dansk.** Skriv adressen på en HTML-fil lige efter spørgsmålstegnet: `https://måns.dk/td/?tiddlywiki.com/empty.html`. `https://` kan udelades. Linket henter selv filen og går videre til mappevalget. Der oprettes først en kopi, når du vælger en mappe.
 
 - **Google Drev.** Indsæt filens delingslink eller et `?fileId=`-link fra samme TiddlyDock-udgivelse. Google kan bede dig bekræfte kildefilen. Når du vælger en mappe, opretter og åbner TiddlyDock en kopi. Vælg en privat mappe til din personlige kopi. Filer i delte mapper kan arve mappens deling. Den valgte konto skal kunne kopiere filen og oprette filer i mappen.
-- **Offentlig webadresse.** Brug eksempelvis `?importUrl=https%3A%2F%2Ftiddlywiki.com%2Fempty.html`. Når du vælger en mappe, gemmes og åbnes kopien.
+- **Offentlig webadresse.** Filen skal kunne hentes uden login. Når du vælger en mappe, gemmes og åbnes kopien.
+
+Kortformen findes kun på `måns.dk/td/`, som omsætter den til `importUrl`. Den fulde form er `https://måns.dk/td/?importUrl=` efterfulgt af en URL-kodet adresse. Brug den, hvis adressen selv indeholder specialtegn som `#`, eller hvis du linker direkte til Apps Script-adressen. Annullerer du mappevalget, gemmes der ikke noget. Kan filen ikke hentes, bliver adressen stående i feltet, så du kan rette den.
 
 Et almindeligt Drev-link uden `importUrl` åbner fortsat den eksisterende fil. Forge bygger den valgte edition som hidtil. Brug kun filer, du har tillid til.
 
-**English.** Append a URL-encoded HTML source as `?importUrl=`. The link continues straight to the folder choice; nothing is saved before you choose a folder. Drive sharing links and file links from the same TiddlyDock deployment also work. Confirm the source in Google Picker if prompted. Choosing a folder creates and opens a separate copy. Shared folders can grant access to others. Both copy and destination permissions are required. Public web pages are fetched automatically and saved when you choose a folder. Direct file opening and Forge links remain unchanged. Only use trusted sources.
+**English.** Put the address of an HTML file right after the question mark: `https://måns.dk/td/?tiddlywiki.com/empty.html`. You can leave out `https://`. The short form exists only on `måns.dk/td/`, which turns it into `importUrl`. The full form is `https://måns.dk/td/?importUrl=` followed by a URL-encoded address; use it when the address contains special characters such as `#`, or when linking directly to the Apps Script address. Cancelling the folder choice saves nothing, and an address that cannot be fetched stays in the field for correction. The link continues straight to the folder choice; nothing is saved before you choose a folder. Drive sharing links and file links from the same TiddlyDock deployment also work. Confirm the source in Google Picker if prompted. Choosing a folder creates and opens a separate copy. Shared folders can grant access to others. Both copy and destination permissions are required. Public web pages are fetched automatically and saved when you choose a folder. Direct file opening and Forge links remain unchanged. Only use trusted sources.
 
 ## Udviklingshistorik
 Dette repository er oprettet til versionsstyret udvikling af den eksisterende **VisTWSite**-app. Den fungerende Apps Script-implementering må ikke overskrives under migreringen.
