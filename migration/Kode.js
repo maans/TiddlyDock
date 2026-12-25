@@ -30,7 +30,7 @@ function doGet(e) {
   }
   const choose=params.choose==='1';
   const forge=dockForgeConfig_(params);
-  // A launch link may prefill the existing input; it never fetches or creates a file.
+  // A launch link may start an import; no file is created before the user chooses a folder.
   // Explicit Drive opens and Forge launches retain their current precedence.
   const candidate=typeof params.importUrl==='string'?params.importUrl.trim():'';
   const importUrl=!forge&&(!requested||choose)&&candidate.length<=4096&&/^https?:\/\/[^/?#\s]+/i.test(candidate)&&!/[\s\\\u0000-\u001f\u007f]/.test(candidate)?candidate:'';

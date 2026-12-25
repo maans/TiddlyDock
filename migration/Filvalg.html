@@ -104,8 +104,8 @@ window.__TIDDLYDOCK_BOOTSTRAP__ = <?!= bootstrapJson ?>;
   var createStorageKey='tiddlydock-create:'+account;
   var forgeConfig=(window.__TIDDLYDOCK_BOOTSTRAP__||{}).forge||null;
   var forgeActive=false,forgeFrame=null,forgeNonce='',folderOpened=false;
-  var driveTemplate=null,templateConsent=null,importLaunch=!!localeConfig.importUrl;
-  function guidedCreate() {return forgeActive||!!driveTemplate;}
+  var driveTemplate=null,templateConsent=null,importLaunch=!!localeConfig.importUrl,importGuided=false;
+  function guidedCreate() {return forgeActive||!!driveTemplate||importGuided;}
   function sourceReady() {return !!sourceHtml||!!driveTemplate;}
   var forgeOrigin='https://forge.xn--mns-ula.dk';
   function maybeChooseFolder() {
@@ -181,7 +181,7 @@ window.__TIDDLYDOCK_BOOTSTRAP__ = <?!= bootstrapJson ?>;
       var kind=dockHtmlKind_(html);
       sourceHtml=html;
       document.getElementById('createType').textContent=kind==='tiddlywiki'?t("TiddlyWiki · automatisk gemning på Drev"):t("HTML · visning uden automatisk gemning");
-      if(!resume){creationComplete=false;clearTicket();folderId='';nameInput.value=file.name.replace(/\.html?$/i,'');document.getElementById('folderName').textContent=t("Ingen mappe valgt");}
+      if(!resume){importGuided=false;creationComplete=false;clearTicket();folderId='';nameInput.value=file.name.replace(/\.html?$/i,'');document.getElementById('folderName').textContent=t("Ingen mappe valgt");}
       document.getElementById('createSource').textContent=t("Fra disk: ")+file.name+' · '+(file.size/1000000).toFixed(2)+' MB';
       createStatus.textContent=t("Vælg en mappe på Drev. Den lokale original bevares.");
       showCreate();
@@ -237,7 +237,7 @@ window.__TIDDLYDOCK_BOOTSTRAP__ = <?!= bootstrapJson ?>;
   }
   function startOver() {
     ++linkGeneration;
-    ++creationGeneration;creationBusy=false;forgeActive=false;folderOpened=false;
+    ++creationGeneration;creationBusy=false;forgeActive=false;importGuided=false;folderOpened=false;
     driveTemplate=templateConsent=null;
     if(importLaunch) {
       importLaunch=false;
@@ -485,7 +485,7 @@ window.__TIDDLYDOCK_BOOTSTRAP__ = <?!= bootstrapJson ?>;
   function setPickerStatus(message) {pickerStatus.textContent = message;if(!createPanel.hidden&&!config)createStatus.textContent=message;}
   function enablePicker() {
     pickButton.disabled = !(pickerReady && config);
-    if (!pickButton.disabled) setPickerStatus(t("Klar til at vælge filen."));
+    if (!pickButton.disabled&&!importLaunch) setPickerStatus(t("Klar til at vælge filen."));
     updateCreate();maybeChooseFolder();maybeOpenLinkedFile();maybeConfirmTemplate();
   }
   function maybeOpenLinkedFile() {
@@ -601,7 +601,7 @@ window.__TIDDLYDOCK_BOOTSTRAP__ = <?!= bootstrapJson ?>;
     }catch(_){}
     return '';
   }
-  // Treat the launch address as text. The user must confirm via the existing Open button.
+  // Keep the launch address visible so a failed import can be corrected and retried.
   function prefillImportUrl(value) {
     if(!value)return;
     var field=document.getElementById('fileLink');
@@ -633,13 +633,13 @@ window.__TIDDLYDOCK_BOOTSTRAP__ = <?!= bootstrapJson ?>;
             decode(result).then(function(html){
               if(generation!==linkGeneration||loadAt!==loadGeneration)return;
               var kind=dockHtmlKind_(html);
-              sourceHtml=html;forgeActive=false;creationComplete=false;clearTicket();folderId='';
+              sourceHtml=html;forgeActive=false;importGuided=importLaunch;folderOpened=false;creationComplete=false;clearTicket();folderId='';
               nameInput.value=String(result.name||'Min HTML').slice(0,100);
               document.getElementById('folderName').textContent=t("Ingen mappe valgt");
               document.getElementById('createType').textContent=kind==='tiddlywiki'?t("TiddlyWiki · automatisk gemning på Drev"):t("HTML · visning uden automatisk gemning");
               document.getElementById('createSource').textContent=t("Fra nettet: ")+result.sourceUrl+' · '+(result.size/1000000).toFixed(2)+' MB';
               createStatus.textContent=t("Vælg en mappe på Drev. Der oprettes en kopi; originalen på nettet ændres ikke.");
-              showCreate();
+              showCreate();maybeChooseFolder();
             }).catch(function(error){if(generation===linkGeneration)setPickerStatus(t(String(error.message||error)));});
           }).withFailureHandler(function(error){if(generation===linkGeneration&&loadAt===loadGeneration)setPickerStatus(t(String(error&&error.message||error)));})
             .dockImportHtml({url:url.href,plain:!window.DecompressionStream});
@@ -664,7 +664,8 @@ window.__TIDDLYDOCK_BOOTSTRAP__ = <?!= bootstrapJson ?>;
       if(!restoreCreate()){
         if(forgeConfig)startForge();
         else prefillImportUrl(localeConfig.importUrl);
-        if(importLaunch)labelLinkAction();
+        // The link continues by itself; nothing is written until the user chooses a folder.
+        if(importLaunch){labelLinkAction();openLink.click();}
       }
     }
   }
