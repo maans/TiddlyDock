@@ -201,8 +201,8 @@ test('a Drive launch uses the Forge folder flow and only the new ID is opened',(
  assert.equal(c.nodes.fileLink.value,templateUrl);
  assert.equal(c.nodes.openLink.textContent,'Gem til Drev');
  assert.equal(c.nodes.linkBox.open,true);
- assert.equal(c.templates.length+c.created.length+c.opened.length+c.imports.length+c.frames.length,0);
- c.nodes.openLink.click();
+ assert.equal(c.templates.length,1);
+ assert.equal(c.created.length+c.opened.length+c.imports.length+c.frames.length,0);
  assert.equal(c.templates[0].fileId,templateId);
  c.templateHandlers[0](testTemplate);
  assert.equal(c.nodes.createName.value,'Kopi af Music');
@@ -225,7 +225,7 @@ test('a Drive launch uses the Forge folder flow and only the new ID is opened',(
 test('grant through file Picker targets only the specified source, then selects the folder',()=>{
  const c=templateChooser({language:'en'});
  assert.equal(c.nodes.openLink.textContent,'Save to Drive');
- c.nodes.openLink.click();c.templateHandlers[0]({ok:false,needsPicker:true});
+ c.templateHandlers[0]({ok:false,needsPicker:true});
  assert.equal(c.views[0].fileIds,templateId);
  c.callbacks[0]({action:'picked',docs:[{id:templateId}]});
  assert.equal(c.templates[1].fileId,templateId);
@@ -236,29 +236,29 @@ test('grant through file Picker targets only the specified source, then selects 
 });
 test('no source fallback on denial, misleading picker selection, stale input, or cancel',()=>{
  for(const data of [{action:'cancel'},{action:'picked',docs:[{id:'wrong-id-12345'}]},{action:'picked',docs:[{id:templateId},{id:'other'}]}]){
-  const c=templateChooser();c.nodes.openLink.click();c.templateHandlers[0]({ok:false,needsPicker:true});
+  const c=templateChooser();c.templateHandlers[0]({ok:false,needsPicker:true});
   c.callbacks[0](data);
   assert.equal(c.templates.length,1);
   assert.equal(c.opened.length+c.created.length+c.imports.length,0);
  }
- const c=templateChooser();c.nodes.openLink.click();c.templateHandlers[0]({ok:false,needsPicker:true});
+ const c=templateChooser();c.templateHandlers[0]({ok:false,needsPicker:true});
  c.callbacks[0]({action:'picked',docs:[{id:templateId}]});c.templateHandlers[1]({ok:false,needsPicker:true});
  assert.equal(c.views.length,1);assert.equal(c.opened.length+c.created.length,0);
- const d=templateChooser();d.nodes.openLink.click();d.nodes.fileLink.input();d.templateHandlers[0](testTemplate);
+ const d=templateChooser();d.nodes.fileLink.input();d.templateHandlers[0](testTemplate);
  assert.equal(d.views.length,0);
- const e=templateChooser();e.nodes.openLink.click();e.templateHandlers[0](testTemplate);e.nodes.cancelCreate.click();
+ const e=templateChooser();e.templateHandlers[0](testTemplate);e.nodes.cancelCreate.click();
  e.callbacks.at(-1)(folderChoice);assert.equal(e.created.length,0);assert.equal(e.nodes.fileLink.value,'');
  e.nodes.fileLink.value=templateUrl;e.nodes.openLink.click();assert.equal(e.opened[0].fileId,templateId);
 });
 test('no source opening when Drive returns a mismatched template or echoes the original ID',()=>{
- const c=templateChooser();c.nodes.openLink.click();c.templateHandlers[0]({...testTemplate,fileId:'wrong-wiki-id'});
+ const c=templateChooser();c.templateHandlers[0]({...testTemplate,fileId:'wrong-wiki-id'});
  assert.equal(c.views.length+c.created.length+c.opened.length,0);
- const d=templateChooser();d.nodes.openLink.click();d.templateHandlers[0](testTemplate);d.callbacks.at(-1)(folderChoice);
+ const d=templateChooser();d.templateHandlers[0](testTemplate);d.callbacks.at(-1)(folderChoice);
  d.creationHandlers[0]({ok:true,fileId:templateId});
  assert.equal(d.opened.length+d.history.length,0);
 });
 test('copy retry keeps the original request, source and folder without a local upload',async()=>{
- const c=templateChooser();c.nodes.openLink.click();c.templateHandlers[0](testTemplate);c.callbacks.at(-1)(folderChoice);
+ const c=templateChooser();c.templateHandlers[0](testTemplate);c.callbacks.at(-1)(folderChoice);
  const restored=templateChooser({storage:c.storage});assert.equal(restored.views.length,0);
  assert.equal(restored.nodes.resumeFile.hidden,true);await restored.nodes.createWiki.click();
  assert.equal(restored.created[0].requestId,c.created[0].requestId);
@@ -270,8 +270,30 @@ test('same-deployment school links can be templates, other webapps cannot supply
  for(const [deployment,expected] of [['test-launch-12345',1],['unknown-12345',0]]){
   const importUrl='https://script.google.com/a/macros/example.org/s/'+deployment+'/exec?fileId='+templateId+'&lang=da';
   const c=chooser({bootstrap:{importUrl,accountSwitchUrl}});
-  c.nodes.openLink.click();assert.equal(c.templates.length,expected);
+  assert.equal(c.templates.length,expected);
   if(expected)assert.equal(c.templates[0].fileId,templateId);
   assert.equal(c.imports.length+c.opened.length+c.created.length,0);
  }
+});
+
+test('a public launch link imports by itself, and only the folder choice creates the file',async()=>{
+ const result={ok:true,encoding:'plain',data:diskHtml,name:'empty',sourceUrl:'https://example.com/empty.html',size:Buffer.byteLength(diskHtml)};
+ const c=chooser({bootstrap:{importUrl:'https://example.com/empty.html'},importResult:result});
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(c.imports.length,1);assert.equal(c.imports[0].url,'https://example.com/empty.html');
+ assert.equal(c.nodes.createPanel.hidden,false);assert.equal(c.views.at(-1).id,'folders');
+ assert.equal(c.created.length+c.opened.length,0);
+ c.callbacks.at(-1)({action:'cancel'});assert.equal(c.created.length,0);
+ c.callbacks.at(-1)(folderChoice);await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(c.created.length,1);assert.equal(c.created[0].data,diskHtml);assert.equal(c.created[0].folderId,folderChoice.docs[0].id);
+});
+test('a cancelled public launch does not make later imports automatic',async()=>{
+ const c=chooser({bootstrap:{importUrl:'https://example.com/empty.html'}});
+ c.importRespond({encoding:'plain',data:diskHtml,name:'empty',sourceUrl:'https://example.com/empty.html',size:50});
+ await new Promise(resolve=>setImmediate(resolve));
+ c.nodes.cancelCreate.click();await selectDisk(c);selectFolder(c);
+ assert.equal(c.created.length,0);
+});
+test('without a launch link nothing is imported on arrival',()=>{
+ const c=chooser();assert.equal(c.imports.length+c.templates.length+c.created.length,0);
 });

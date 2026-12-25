@@ -41,7 +41,7 @@ test('invalid schemes, controls and oversized values are ignored; script text is
  const value='https://example.com/</script><script>alert(1)</script>';
  const output=bootstrap({importUrl:value});assert.equal(output.raw.includes('<'),false);assert.equal(output.data.importUrl,value);
 });
-test('prefill writes text and opens the existing panel without triggering import',()=>{
+test('prefill writes text and opens the existing panel',()=>{
  const code=html.match(/function prefillImportUrl\(value\) \{[\s\S]*?\n  \}/)[0];
  const panel={open:false},field={value:'',closest:selector=>{assert.equal(selector,'details');return panel;}};
  const context=vm.createContext({document:{getElementById:id=>{assert.equal(id,'fileLink');return field;}}});
