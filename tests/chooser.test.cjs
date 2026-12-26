@@ -6,7 +6,7 @@ const path=require('node:path');
 function chooser(options={}){
  const nodes={},opened=[],callbacks=[],views=[],created=[],creationHandlers=[],statusCalls=[],history=[],storage=options.storage||new Map();
  let openHandler,importHandler;const imports=[],events={},frames=[],templates=[],templateHandlers=[];
- const node=id=>nodes[id]||(nodes[id]={hidden:false,disabled:false,value:'',textContent:'',classList:{add(){},remove(){}},setAttribute(){},appendChild(){},addEventListener(event,fn){this[event]=fn;}});
+ const node=id=>nodes[id]||(nodes[id]={hidden:false,disabled:false,value:'',textContent:'',classes:new Set(),classList:{add(name){nodes[id].classes.add(name);},remove(name){nodes[id].classes.delete(name);}},setAttribute(){},appendChild(){},addEventListener(event,fn){this[event]=fn;}});
  const document={getElementById:node,createElement:()=>({setAttribute(){},remove(){},contentWindow:{postMessage(){}}}),body:{appendChild:frame=>frames.push(frame)},head:{appendChild(script){script.onload();}}};
  const run={dockDriveTemplate(request){templates.push(request);templateHandlers.push(this.success);},withSuccessHandler(fn){this.success=fn;return this;},withFailureHandler(){return this;},dockImportHtml(request){imports.push(request);importHandler=this.success;if(options.importResult)this.success(options.importResult);},dockRecentFiles(){this.success({account:'',items:[]});},dockEnsureCompanion(){},dockPickerConfig(){this.success({projectNumber:'123',apiKey:'key',oauthToken:'test-token'});},dockOpenWiki(request){openHandler=this.success;opened.push(request);if(options.needsPicker)this.success({ok:false,needsPicker:true});},dockCreateWiki(request){created.push(request);creationHandlers.push(this.success);},dockCreateStatus(request){statusCalls.push(request);this.success(options.creationStatus||{ok:false,state:'pending'});}};
  const google={script:{run,history:{replace:(_,params)=>history.push(params)},host:{origin:'https://script.google.com'}},picker:{Action:{CANCEL:'cancel',PICKED:'picked'},Response:{DOCUMENTS:'docs'},Document:{ID:'id'},ViewId:{DOCS:'docs',FOLDERS:'folders'},DocsView:function(id){this.id=id;views.push(this);this.setIncludeFolders=()=>this;this.setSelectFolderEnabled=()=>this;this.setMimeTypes=()=>this;this.setFileIds=ids=>{assert.equal(typeof ids,'string');this.fileIds=ids;return this;};},PickerBuilder:function(){
@@ -56,6 +56,15 @@ test('disk input reads a wiki, requires folder choice and preserves source bytes
  assert.equal(c.nodes.createWiki.disabled,true);selectFolder(c);assert.equal(c.nodes.createWiki.disabled,false);
  await c.nodes.createWiki.click();assert.equal(c.created.length,1);assert.equal(c.created[0].data,diskHtml);
  assert.equal(c.created[0].folderId,'selected-folder-12345');assert.equal(c.created[0].name,'Min wiki');
+});
+test('saving replaces the form until Drive confirms, and an interrupted save returns to it',async()=>{
+ const c=chooser(),saving=()=>c.nodes.createPanel.classes.has('saving');await selectDisk(c);selectFolder(c);
+ assert.equal(saving(),false);const click=c.nodes.createWiki.click();assert.equal(saving(),true,'before compression or upload finishes');
+ await click;assert.equal(saving(),true);assert.equal(c.nodes.savingElapsed.textContent,'Forløbet: 0 sek.');
+ c.creationHandlers[0]({ok:false,state:'pending'});assert.equal(saving(),false);
+ await c.nodes.createWiki.click();assert.equal(saving(),true);
+ c.creationHandlers[1]({ok:true,fileId:'new-created-wiki-12345'});assert.equal(saving(),false);
+ assert.equal(c.opened.at(-1).fileId,'new-created-wiki-12345');
 });
 test('double create clicks issue one call and verified creation opens that new file',async()=>{
  const c=chooser();await selectDisk(c);selectFolder(c);
