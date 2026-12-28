@@ -5,8 +5,10 @@ const root=path.resolve(__dirname,'../..'),forge=path.resolve(process.argv[2]);
 const read=file=>fs.readFileSync(path.resolve(root,file),'utf8');
 const out=path.resolve(root,'build/media-lab');
 fs.mkdirSync(out,{recursive:true});
-const owner=process.env.LAB_OWNER?.toLowerCase(),key=process.env.LAB_KEY;
-assert(/^[^@\s]+@[^@\s]+$/.test(owner||'')&&/^[a-f0-9]{16}$/.test(key||''));
+const key=process.env.LAB_KEY;
+// The address itself is not needed; the server compares SHA-256 values.
+const owner=process.env.LAB_OWNER_SHA256||(process.env.LAB_OWNER?crypto.createHash('sha256').update(process.env.LAB_OWNER.toLowerCase()).digest('hex'):'');
+assert(/^[a-f0-9]{64}$/.test(owner)&&/^[a-f0-9]{16}$/.test(key||''));
 const files=['pdf.js','pdf-worker.js'];
 for(const [i,name] of files.entries()){
  const src=read(forge+'/plugins/instantwiki/vendor/'+name);

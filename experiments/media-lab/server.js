@@ -1,7 +1,7 @@
 // Only in the temporary development build. Never accept wiki IDs from the page.
 function labOwner_(){
  const user=dockUser_();
- if(user!==LAB_OWNER || Session.getActiveUser().getEmail().toLowerCase()!==user)throw Error('Owner only');
+ if(dockHash_(user)!==LAB_OWNER || Session.getActiveUser().getEmail().toLowerCase()!==user)throw Error('Owner only');
 }
 function labIds_(){
  labOwner_();
