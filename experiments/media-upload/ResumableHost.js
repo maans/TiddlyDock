@@ -18,7 +18,21 @@ function dockResumeHeader_(r,key){
 function dockResumeUri_(uri){
  // Strict destination allowlist. Do not follow redirects, forward arbitrary
  // caller headers, or include session URI in error messages.
- if(typeof uri!=='string'||uri.length>2048||!/^https:\/\/www\.googleapis\.com\/upload\/drive\/v3\/files\?uploadType=resumable&upload_id=[A-Za-z0-9_.~-]+$/.test(uri))throw Error('Unexpected Google resumable endpoint');
+ const base='https://www.googleapis.com/upload/drive/v3/files?';
+ if(typeof uri!=='string'||uri.length>2048||!uri.startsWith(base))throw Error('Unexpected Google resumable endpoint (origin or path)');
+ const query=uri.slice(base.length).split('&');
+ const names=new Set();
+ for(const part of query){
+  const pair=/^([A-Za-z_]+)=([A-Za-z0-9._~+%=-]+)$/.exec(part);
+  if(!pair||names.has(pair[1]))throw Error('Unexpected Google resumable endpoint (query)');
+  names.add(pair[1]);
+  // Google can add opaque routing parameters to Location. Only the authenticated
+  // initiation response supplies this URI; never take a URI from an RPC argument.
+  if(['alt','access_token','oauth_token','key'].includes(pair[1].toLowerCase())||
+   (pair[1]==='uploadType'&&pair[2]!=='resumable')||/%(?![a-fA-F0-9]{2})/.test(pair[2]))
+   throw Error('Unexpected Google resumable endpoint (parameter)');
+ }
+ if(!names.has('upload_id'))throw Error('Unexpected Google resumable endpoint (missing ID: '+Array.from(names).map(x=>x.length<=18?x:'other').join(',')+')');
  return uri;
 }
 function dockResumeFetch_(url,opts){
@@ -55,9 +69,11 @@ function dockResumeStartPrototype(request){
  const state={operation,wikiId,user,folderId,id:dockFileId_(ids[0]),expires:Date.now()+24*3600000,...d,uri:null};
  // Persist first, so an ambiguous response cannot start a second upload.
  dockResumeSave_(state);
- const response=dockResumeFetch_('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&supportsAllDrives=true&fields='+encodeURIComponent(DOCK_MEDIA_PROTOTYPE_FIELDS),{method:'post',contentType:'application/json',headers:{'X-Upload-Content-Type':d.mime,'X-Upload-Content-Length':String(d.size)},payload:JSON.stringify({id:state.id,name:d.name,mimeType:d.mime,parents:[folderId]})});
+ const response=dockResumeFetch_('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable',{method:'post',contentType:'application/json',headers:{'X-Upload-Content-Type':d.mime,'X-Upload-Content-Length':String(d.size)},payload:JSON.stringify({id:state.id,name:d.name,mimeType:d.mime,parents:[folderId]})});
  if(response.getResponseCode()!==200)throw Error('Upload initialization unconfirmed; manual recovery required');
- state.uri=dockResumeUri_(dockResumeHeader_(response,'Location'));dockResumeSave_(state);
+ const location=dockResumeHeader_(response,'Location');
+ if(!location)throw Error('Missing Google session header');
+ state.uri=dockResumeUri_(location);dockResumeSave_(state);
  return {operation,chunkSize:DOCK_RESUME_CHUNK};
  });
 }

@@ -45,3 +45,11 @@ test('require stored full checksum and authorized partial read',()=>{const x=set
 
 test('range read requires a verified registered reference and exact current version',()=>{const x=setup(),a=x.begin();let n=0;while(n<size)n=x.send(a.operation,n,Math.min(a.chunkSize,size-n)).offset;const ref={version:1,storage:'tiddlydock',id:'ReservedFile12345',mime,size,revision};const read=(extra={})=>x.call('dockRangeReadPrototype',a.operation,{reference:ref,start:1024,length:4096,version:'1',...extra});assert.throws(()=>read(),/not registered/);x.call('dockResumeConfirmPrototype',a.operation);assert.equal(x.call('dockRangeCheckPrototype',a.operation,{reference:ref}).version,'1');assert.equal(read().base64,bytes.subarray(1024,5120).toString('base64'));assert.throws(()=>read({length:2*1024*1024}),/Invalid media range/);assert.throws(()=>read({reference:{...ref,revision:'a'.repeat(64)}}),/not registered/);x.tweak({edit:false});assert.equal(read().length,4096);x.tweak({account:'other'});assert.throws(()=>read(),/not registered/);});
 test('range read rejects changes during fetch and range-ignoring response',()=>{const x=setup(),a=x.begin();let n=0;while(n<size)n=x.send(a.operation,n,Math.min(a.chunkSize,size-n)).offset;const ref=x.call('dockResumeConfirmPrototype',a.operation).reference;const read=()=>x.call('dockRangeReadPrototype',a.operation,{reference:ref,start:100,length:100,version:'1'});x.tweak({rangeOk:false});assert.throws(read,/exact media range/);x.tweak({rangeOk:true,mutateRange:true});assert.throws(read,/changed during/);assert.throws(read,/version changed/);});
+test('session URI allows reordered Google upload parameters only on the exact upload endpoint',()=>{
+ const context=vm.createContext({});vm.runInContext(code,context);
+ const base='https://www.googleapis.com/upload/drive/v3/files?';
+ const uri=base+'upload_id=abc-123&upload_protocol=resumable&uploadType=resumable';
+ assert.equal(context.dockResumeUri_(uri),uri);
+ for(const bad of [uri+'&upload_id=x',uri+'&alt=media',uri+'#x',uri.replace('.com/','.com.example/'),base+'uploadType=resumable',uri.replace('files?', 'files/abc?')])
+  assert.throws(()=>context.dockResumeUri_(bad),/Unexpected Google/);
+});
