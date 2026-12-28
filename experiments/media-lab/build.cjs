@@ -61,12 +61,29 @@ const bundle=require('esbuild').buildSync({
  alias:{'lab-viewer':stage+'/experiments/media-lab/viewer.js','suite-modules':path.resolve(root,'build/suite-modules.json'),
  '$:/plugins/huwiki/media-services':stage+'/plugins/media-services/src'}
 }).outputFiles[0].text;
+// Large wikis: start page, and the save step inside the opened wiki.
+const appSource=read('src/App.js')+'\n'+read('src/DriveStore.js'),app=vm.createContext({});vm.runInContext(appSource,app);
+fs.writeFileSync(path.resolve(root,'build/wiki-tools.js'),['dockHtmlKind_','dockCheckHtml_','dockWikiSourceTitles_'].map(x=>app[x].toString()).join('\n')+'\nmodule.exports={check:dockCheckHtml_,titles:dockWikiSourceTitles_};');
+const pack=entry=>require('esbuild').buildSync({entryPoints:[path.resolve(root,'experiments/large-wiki/'+entry)],write:false,bundle:true,platform:'browser',minify:true,charset:'ascii',alias:{'wiki-tools':path.resolve(root,'build/wiki-tools.js')}}).outputFiles[0].text;
+const startScript=pack('start.js').replace(/<\/script/gi,'<\\/script'),saveScript=pack('save.js');
+const saveFrom='var payload = await packHtml(html);',saveTo='.dockSaveSession(Object.assign(payload,{session:context.session}));';
+function largeBrowser(source){
+ const a=source.indexOf(saveFrom),b=source.indexOf(saveTo,a);assert(a>0&&b>a&&source.indexOf(saveFrom,a+1)<0);
+ return source.slice(0,a)+`if (largeSave) {
+          phases.compressMs=0;phases.rpcStartedAt=Date.now();
+          var largeResult=await largeSave({html:html,baseSha:baseSha});
+          afterCall(largeResult, seq, sentSnapshot,phases);
+          return;
+        }
+        `+source.slice(a);
+}
 const seed=read(forge+'/core/empty.html').replace(/(<script class="tiddlywiki-tiddler-store" type="application\/json">\[)/,(_,start)=>start+JSON.stringify({
  title:'Media Lab',text:'Private medier kræver den godkendte TiddlyDock-testvært. En lokal HTML-kopi indeholder kun referencer.'
 })+',');
 assert(seed.includes('Private medier kræver'));
 function packed(text){return JSON.stringify(zlib.gzipSync(text).toString('base64'));}
 const server=[
+ 'const LAB_START=labUnpack_('+packed(startScript)+');',
  'const LAB_OWNER='+JSON.stringify(owner)+',LAB_KEY='+JSON.stringify('dock.lab.'+key)+';',
  'function labUnpack_(data){return Utilities.ungzip(Utilities.newBlob(Utilities.base64Decode(data),"application/gzip")).getDataAsString("UTF-8");}',
  read(__dirname+'/server.js').replace('LAB_SEED',()=> 'labUnpack_('+packed(seed)+')'),
@@ -81,14 +98,16 @@ const server=[
  .replace("injected+'</head>'","()=>injected+'</head>'")
  .replace('dockBrowserScript_().replace',()=>"(dockBrowserScript_()+labUnpack_("+packed(bundle)+")).replace"),
  read('src/DriveStore.js').replace('function dockSaveWiki(','function dockSaveWiki_('),
- read('src/Browser.js'),
+  largeBrowser(read('src/Browser.js')).replace('window.__TIDDLYDOCK_STARTED__=true;','window.__TIDDLYDOCK_STARTED__=true;var largeSave=window.__DOCK_LARGE_SAVE__;delete window.__DOCK_LARGE_SAVE__;'),
  read('experiments/media-upload/MediaUpload.js').split('function dockMediaReservePrototype')[0]
  .replace('function dockMediaPrototypeFolder_(folderId) {',"function dockMediaPrototypeFolder_(folderId) { if(!folderId||folderId!==labIds_().folder)throw Error('Wrong lab folder');"),
+ read('src/Create.js').replaceAll(/^function (dock\w*[a-zA-Z])\(/gm,'function $1_(').replace(/dockDriveTemplate\(/g,'dockDriveTemplate_('),
+ read('experiments/large-wiki/LargeWiki.js').replace('function dockLargeCommitPrototype(','function dockLargeCommitPrototype_(').replace('script:dockBrowserScript_()',()=>'script:labUnpack_('+packed(saveScript)+')+dockBrowserScript_()'),
  ...['RangeRead','ResumableHost'].map(x=>read('experiments/media-upload/'+x+'.js'))
 ].join('\n');
 new vm.Script(server);
 const exposed=Array.from(server.matchAll(/^function (\w+)\(/gm),m=>m[1]).filter(x=>!x.endsWith('_')).sort();
-assert.deepEqual(exposed,['doGet','labOpen','dockPickerConfig','dockSaveSession',...['MediaSelectFolder','MediaLink','MediaMissing','MediaAccept','RangeCheck','RangeRead','RangeGrant','ResumeStart','ResumeDirect','ResumeProbe','ResumeChunk','ResumeConfirm'].map(x=>'dock'+x+'Prototype')].sort());
+assert.deepEqual(exposed,['doGet','labOpen','dockPickerConfig','dockSaveSession','labLargeCommit','labLargeCreate','labLargeList','labLargeOpen','dockLargeProbePrototype','dockLargeSavePrototype',...['MediaSelectFolder','MediaLink','MediaMissing','MediaAccept','RangeCheck','RangeRead','RangeGrant','ResumeStart','ResumeDirect','ResumeProbe','ResumeChunk','ResumeConfirm'].map(x=>'dock'+x+'Prototype')].sort());
 const manifest=JSON.parse(read('migration/appsscript.json'));
 manifest.webapp.access='MYSELF';
 fs.writeFileSync(out+'/appsscript.json',JSON.stringify(manifest,null,2));

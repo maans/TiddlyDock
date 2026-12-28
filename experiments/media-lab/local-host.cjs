@@ -9,13 +9,13 @@ module.exports=function create({file,owner}){
   ['TIDDLYDOCK_GCP_PROJECT_NUMBER','123456'],['TIDDLYDOCK_PICKER_API_KEY','AIza'+'x'.repeat(35)]])};
  const origins={upload:true,read:true};let cutUpload=0,expireToken=false,refuseOrigin=false;
  const stats={directUpload:0,directRead:0,serverChunks:0,rangeBytes:0,wholeMediaReads:0,wikiSaves:0,bumps:0};
- const unpicked=new Set();let bumpAfterRange=0,denied=false,next=0,account=owner;
+ const unpicked=new Set();let beforeCommit=null,beforeRead=null,loseAnswer=false,bumpAfterRange=0,denied=false,next=0,account=owner;
  const newId=()=>'LocalFile'+String(++next).padStart(8,'0');
- const store=p=>{const v=props[p];return {getProperty:k=>v.get(k)??null,setProperty:(k,x)=>{v.set(k,String(x));}};};
+ const store=p=>{const v=props[p];return {deleteProperty:k=>{v.delete(k);},getProperty:k=>v.get(k)??null,setProperty:(k,x)=>{v.set(k,String(x));}};};
  const lock={tryLock:()=>true,releaseLock(){}};
  function meta(id,f){
   const folder=f.mimeType==='application/vnd.google-apps.folder';
-  return {id,name:f.name,mimeType:f.mimeType,parents:f.parents,trashed:false,shared:!!f.shared,ownedByMe:f.ownedByMe!==false,permissions:(f.permissions||['user']).map(type=>({type})),version:String(f.version),
+  return {id,name:f.name,mimeType:f.mimeType,parents:f.parents,trashed:false,appProperties:f.appProperties,shared:!!f.shared,ownedByMe:f.ownedByMe!==false,permissions:(f.permissions||['user']).map(type=>({type})),version:String(f.version),
    ...(folder?{}:{size:String(f.data.length),sha256Checksum:sha(f.data)}),
    capabilities:{canEdit:true,canModifyContent:true,canAddChildren:folder,canDownload:!folder}};
  }
@@ -26,20 +26,24 @@ module.exports=function create({file,owner}){
   const json=(code,v,h)=>res(code,JSON.stringify(v),h),u=new URL(url),method=opts.method||'get';
   if(u.origin!=='https://www.googleapis.com')throw Error('Unexpected host');
   if(u.pathname.endsWith('/files/generateIds'))return json(200,{ids:[newId()]});
-  if(u.pathname==='/upload/drive/v3/files'){
-   const key=u.searchParams.get('upload_id');
+  if(u.pathname.startsWith('/upload/drive/v3/files')&&u.searchParams.get('uploadType')==='resumable'){
+   const key=u.searchParams.get('upload_id'),target=u.pathname.split('/')[5];
    if(!key){
-    const session=crypto.randomUUID();uploads.set(session,{...JSON.parse(opts.payload),origin:opts.headers.Origin||null,size:Number(opts.headers['X-Upload-Content-Length']),got:Buffer.alloc(0)});
+    if(target&&!files.has(target))return res(404);
+    const session=crypto.randomUUID();uploads.set(session,{...JSON.parse(opts.payload),target,origin:opts.headers.Origin||null,size:Number(opts.headers['X-Upload-Content-Length']),got:Buffer.alloc(0)});
     // Parameter order and extra routing field as Google may return them.
-    return res(200,'',{Location:'https://www.googleapis.com/upload/drive/v3/files?upload_id='+session+'&upload_protocol=resumable&uploadType=resumable'});
+    return res(200,'',{Location:'https://www.googleapis.com/upload/drive/v3/files'+(target?'/'+target:'')+'?upload_id='+session+'&upload_protocol=resumable&uploadType=resumable'});
    }
-   const up=uploads.get(key),range=opts.headers['Content-Range'];
+   const up=uploads.get(key),range=(opts.headers||{})['Content-Range'];
+   if(method==='delete'){uploads.delete(key);return res(499);}
+   if(!up)return res(404);
+   if(up.done)return json(200,meta(up.target||up.id,files.get(up.target||up.id)));
    const pending=()=>res(308,'',up.got.length?{Range:'bytes=0-'+(up.got.length-1)}:{});
    if(range.startsWith('bytes */'))return pending();
    stats.serverChunks++;
    const m=/^bytes (\d+)-(\d+)\/(\d+)$/.exec(range),data=Buffer.from(opts.payload);
    if(Number(m[1])!==up.got.length||data.length!==m[2]-m[1]+1||Number(m[3])!==up.size)return res(400);
-   return accept(up,data)?json(200,meta(up.id,files.get(up.id))):pending();
+   return accept(up,data)?(loseAnswer?(loseAnswer=false,(()=>{throw Error('Connection lost');})()):json(200,meta(up.target||up.id,files.get(up.target||up.id)))):pending();
   }
   if(u.pathname==='/drive/v3/files'&&method==='post'){
    const d=JSON.parse(opts.payload),id=newId();
@@ -61,7 +65,9 @@ module.exports=function create({file,owner}){
  function accept(up,data){
   up.got=Buffer.concat([up.got,data]);
   if(up.got.length<up.size)return false;
-  files.set(up.id,{name:up.name,mimeType:up.mimeType,parents:up.parents,data:up.got,version:1});
+  up.done=true;
+  if(up.target){const f=files.get(up.target);f.data=up.got;f.version++;stats.wikiSaves++;return true;}
+  files.set(up.id,{name:up.name,mimeType:up.mimeType,parents:up.parents,appProperties:up.appProperties,data:up.got,version:1});
   return true;
  }
  // What the browser itself sees at www.googleapis.com, with real CORS rules.
@@ -80,7 +86,7 @@ module.exports=function create({file,owner}){
    req.on('data',c=>{
     parts.push(c);n+=c.length;
     if(cutUpload&&n>cutUpload&&!cut){
-     cut=true;cutUpload=0;const all=Buffer.concat(parts);accept(up,all.subarray(0,all.length-all.length%262144));req.destroy();
+     cut=true;cutUpload=0;stats.cuts=(stats.cuts||0)+1;const all=Buffer.concat(parts);accept(up,all.subarray(0,all.length-all.length%262144));req.destroy();
     }
    });
    req.on('end',()=>{if(!cut)end(accept(up,Buffer.concat(parts))?200:308);});
@@ -90,13 +96,14 @@ module.exports=function create({file,owner}){
   const id=u.pathname.split('/').pop(),f=files.get(id);
   if(!f||unpicked.has(id))return end(404);
   if(denied)return end(403);
+  if(beforeRead&&u.searchParams.get('alt')==='media'){beforeRead();beforeRead=null;}
   if(u.searchParams.get('alt')!=='media')return end(200,JSON.stringify(meta(id,f)),{'Content-Type':'application/json'});
-  const m=/^bytes=(\d+)-(\d+)$/.exec(req.headers.range),part=f.data.subarray(Number(m[1]),Number(m[2])+1);
+  const m=/^bytes=(\d+)-(\d+)$/.exec(req.headers.range||''),part=m?f.data.subarray(Number(m[1]),Number(m[2])+1):f.data;
   stats.directRead++;stats.rangeBytes+=part.length;
-  end(206,part,{'Content-Type':f.mimeType});
+  end(m?206:200,part,{'Content-Type':f.mimeType});
  }
  const email=()=>({getEmail:()=>account});
- const context=vm.createContext({console,
+ const context=vm.createContext({console,HtmlService:{createHtmlOutput:html=>({html,setTitle(){return this;}})},
   Session:{getEffectiveUser:email,getActiveUser:email},
   ScriptApp:{getOAuthToken:()=>'local-only',getService:()=>({getUrl:()=>'https://script.google.com/macros/s/local/dev'})},
   PropertiesService:{getUserProperties:()=>store('user'),getScriptProperties:()=>store('script')},
@@ -113,6 +120,7 @@ module.exports=function create({file,owner}){
  return {
   call(method,arg){
    if(!/^[A-Za-z]\w*[A-Za-z]$/.test(method)||typeof context[method]!=='function')throw Error('Unknown server method');
+   if(method==='labLargeCommit'&&beforeCommit){beforeCommit();beforeCommit=null;}
    return JSON.parse(JSON.stringify(context[method](arg===undefined?undefined:JSON.parse(JSON.stringify(arg)))??null));
   },
   stats,files:()=>[...files.values()],data:name=>find(name)?.[1].data,id:name=>find(name)?.[0],
@@ -123,6 +131,8 @@ module.exports=function create({file,owner}){
   // As a member under drive.file: media is unknown until selected, and nothing is registered.
   forget(){for(const k of [...props.user.keys()])if(k.startsWith('dock.range.'))props.user.delete(k);for(const [id,f] of files)if(f.mimeType!=='text/html'&&!f.mimeType.endsWith('folder'))unpicked.add(id);},
   picked(ids){for(const id of ids)unpicked.delete(id);},
+  page:()=>context.doGet().html,beforeCommit(f){beforeCommit=f;},beforeRead(f){beforeRead=f;},
+  lose(){loseAnswer=true;},properties:()=>props.user,byId:id=>files.get(id),
   bump(n){bumpAfterRange=n;},deny(v){denied=v;},as(v){account=v||owner;}
  };
 };

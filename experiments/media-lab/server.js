@@ -8,7 +8,7 @@ function labIds_(){
  return JSON.parse(PropertiesService.getUserProperties().getProperty(LAB_KEY)||'{}');
 }
 function labWiki_(id){
- if(!id||labIds_().wiki!==id)throw Error('Wrong test wiki');
+ if(!id||labIds_().wiki!==id&&!(labIds_().large||[]).some(x=>x.id===id))throw Error('Wrong test wiki');
  const m=dockMediaPrototypeMetadata_(id);
  if(m.trashed||m.shared!==false||m.driveId||m.mimeType!=='text/html'||!m.parents||m.parents[0]!==labIds_().folder)throw Error('Invalid test wiki');
  return id;
@@ -38,7 +38,23 @@ function labOpen(){
   return opened.data;
  }finally{lock.releaseLock();}
 }
+// Large wikis: see experiments/large-wiki. They live in the same private folder.
+function labLargeList(){return labIds_().large||[];}
+function labLargeRemember_(result){
+ if(!result||!result.created)return;
+ const lock=LockService.getUserLock();if(!lock.tryLock(5000))throw Error('Busy');
+ try{
+  const ids=labIds_();ids.large=(ids.large||[]).filter(x=>x.id!==result.fileId).concat({id:result.fileId,name:result.name}).slice(-20);
+  PropertiesService.getUserProperties().setProperty(LAB_KEY,JSON.stringify(ids));
+ }finally{lock.releaseLock();}
+}
+function labLargeCreate(request){
+ const folder=labIds_().folder;if(!folder)throw Error('Åbn medietesten én gang først.');
+ const made=dockLargeCreate_(dockMediaPrototypeFolder_(folder),request);labLargeRemember_(made.result);return made;
+}
+function labLargeCommit(request){labOwner_();const made=dockLargeCommitPrototype_(request);labLargeRemember_(made.result);return made;}
+function labLargeOpen(request){return dockLargeOpen_(labWiki_(dockFileId_(request&&request.fileId)));}
 function doGet(){
  labOwner_();
- return HtmlService.createHtmlOutput('<!doctype html><meta charset="utf-8"><h2>TiddlyDock Media Lab '+LAB_KEY.slice(-6)+'</h2><button onclick="start(this)">Opret eller genåbn privat testwiki</button><p></p><script>function start(b){b.disabled=true;google.script.run.withSuccessHandler(function(html){document.open();document.write(html);document.close()}).withFailureHandler(function(e){document.querySelector("p").textContent=e.message}).labOpen()}</script>').setTitle('TiddlyDock Media Lab');
+ return HtmlService.createHtmlOutput('<!doctype html><meta charset="utf-8"><h2>TiddlyDock Media Lab '+LAB_KEY.slice(-6)+'</h2><button onclick="start(this)">Opret eller genåbn privat testwiki</button><p></p><section id="large"></section><script>'+LAB_START+'</script><script>function start(b){b.disabled=true;google.script.run.withSuccessHandler(function(html){document.open();document.write(html);document.close()}).withFailureHandler(function(e){document.querySelector("p").textContent=e.message}).labOpen()}</script>').setTitle('TiddlyDock Media Lab');
 }

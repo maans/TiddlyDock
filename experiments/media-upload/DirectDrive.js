@@ -15,34 +15,36 @@
 })(typeof globalThis==='undefined'?this:globalThis,function(){
  'use strict';
  const MiB=1024*1024;
- const UPLOAD=/^https:\/\/www\.googleapis\.com\/upload\/drive\/v3\/files\?/;
- function put({uri,blob,offset,signal,onProgress,XHR,stallMs}){
+ const UPLOAD=/^https:\/\/www\.googleapis\.com\/upload\/drive\/v3\/files(?:\/[A-Za-z0-9_-]{10,200})?\?/;
+ function put({uri,blob,offset,until,signal,onProgress,XHR,stallMs}){
   return new Promise(resolve=>{
    const xhr=new XHR();let timer=null;
    const done=()=>{clearTimeout(timer);if(signal)signal.removeEventListener('abort',stop);resolve();};
    const stop=()=>xhr.abort();
    const alive=()=>{clearTimeout(timer);timer=setTimeout(stop,stallMs);};
    xhr.open('PUT',uri);
-   if(offset)xhr.setRequestHeader('Content-Range','bytes '+offset+'-'+(blob.size-1)+'/'+blob.size);
+   const part=offset>0||until<blob.size;
+   if(part)xhr.setRequestHeader('Content-Range','bytes '+offset+'-'+(until-1)+'/'+blob.size);
    xhr.upload.onprogress=e=>{alive();onProgress(Math.min(blob.size,offset+e.loaded),blob.size);};
    xhr.onloadend=done;
    if(signal)signal.addEventListener('abort',stop,{once:true});
-   alive();xhr.send(offset?blob.slice(offset):blob);
+   alive();xhr.send(part?blob.slice(offset,until):blob);
   });
  }
+ // `until` stops earlier, so that somebody else can send the last piece.
  // Returns the server-confirmed state. Incomplete means: carry on with chunks.
- async function upload({blob,session,probe,signal,onProgress=()=>{},XHR=globalThis.XMLHttpRequest,stallMs=60000,attempts=4}){
+ async function upload({blob,until=blob.size,session,probe,signal,onProgress=()=>{},XHR=globalThis.XMLHttpRequest,stallMs=60000,attempts=4}){
   const abort=()=>{if(signal&&signal.aborted)throw Error('Upload cancelled; source retained');};
   let state=await probe();
-  if(state.complete)return state;
+  if(state.complete||state.offset===until)return state;
   const uri=await session();
   if(typeof uri!=='string'||!UPLOAD.test(uri))return state;
   for(let idle=0,n=0;n<attempts&&idle<2;n++){
    abort();
-   await put({uri,blob,offset:state.offset,signal,onProgress,XHR,stallMs});
+   await put({uri,blob,offset:state.offset,until,signal,onProgress,XHR,stallMs});
    abort();
    const next=await probe();
-   if(next.complete)return next;
+   if(next.complete||next.offset===until)return next;
    if(!Number.isSafeInteger(next.offset)||next.offset<state.offset)throw Error('Unexpected confirmed offset');
    idle=next.offset===state.offset?idle+1:0;
    state=next;onProgress(state.offset,blob.size);
