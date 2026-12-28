@@ -11,4 +11,4 @@ Not part of any release. The build for the test project puts it on the Media Lab
     node experiments/media-lab/build.cjs <forge>
     node experiments/large-wiki/browser-check.cjs <forge> theseus-ship
 
-Open before release: the token on the wiki page (same question as for media), Safari/iPad memory, `dockSaveWiki` and this path sharing one route, Forge's own 40 MB checks, and the amount uploaded per autosave.
+Open before release: Safari/iPad memory, `dockSaveWiki` and this path sharing one route, Forge's own 40 MB checks, and the amount uploaded per autosave.
