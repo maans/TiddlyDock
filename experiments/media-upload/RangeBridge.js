@@ -7,7 +7,7 @@
  else root.createDockRangeBridgePrototype=factory;
 })(typeof globalThis==='undefined'?this:globalThis,function create(opts){
  'use strict';
- const {rpc,createReader}=opts||{};
+ const {rpc,createReader,wrapReader=x=>x}=opts||{};
  if(typeof rpc!=='function'||typeof createReader!=='function')throw Error('Missing private media host');
  return Object.freeze({async openRangeReader(reference){
   // The reader validates shape locally; the server verifies registration and
@@ -16,7 +16,7 @@
   try{
    const status=await rpc('dockRangeCheckPrototype',{reference:reader.reference});
    if(!status||status.size!==reader.size||status.revision!==reader.reference.revision||typeof status.version!=='string'||!/^[0-9]+$/.test(status.version))throw Error('Private media not authorized');
-   return reader;
+   return wrapReader(reader);
   }catch(error){reader.close();throw error;}
  }});
 });

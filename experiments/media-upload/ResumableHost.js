@@ -35,9 +35,20 @@ function dockResumeUri_(uri){
  if(!names.has('upload_id'))throw Error('Unexpected Google resumable endpoint (missing ID: '+Array.from(names).map(x=>x.length<=18?x:'other').join(',')+')');
  return uri;
 }
+function dockResumeOrigin_(origin){
+ // Google only answers cross-origin uploads from the origin named when the
+ // session is created. Accept Apps Script's own sandbox origins, nothing else.
+ if(origin===undefined||origin===null)return null;
+ if(typeof origin!=='string'||origin.length>200||!/^https:\/\/[a-z0-9-]+\.googleusercontent\.com$/.test(origin))throw Error('Invalid upload origin');
+ return origin;
+}
 function dockResumeFetch_(url,opts){
  opts=opts||{};try{return UrlFetchApp.fetch(url,{...opts,headers:{...(opts.headers||{}),Authorization:'Bearer '+ScriptApp.getOAuthToken()},muteHttpExceptions:true,followRedirects:false});}
- catch(_){throw Error('Drive transfer outcome unknown; probe same operation');}
+ catch(error){
+  // Rejected by Apps Script itself before anything was sent, e.g. a header.
+  if(/attribute|header/i.test(String(error&&error.message)))throw Error('Request header refused locally');
+  throw Error('Drive transfer outcome unknown; probe same operation');
+ }
 }
 function dockResumeProps_(){return PropertiesService.getUserProperties();}
 function dockResumeKey_(op){if(typeof op!=='string'||! /^[a-f0-9]{64}$/.test(op))throw Error('Invalid operation');return 'dock.resume.prototype.'+op;}
@@ -56,7 +67,7 @@ function dockResumeStartPrototype(request){
  const wikiId=dockMediaPrototypeWiki_(request&&request.session),folder=dockMediaPrototypeVerify_(request.destination,'media-folder',wikiId),folderId=dockMediaPrototypeFolder_(folder.folderId),d=dockResumeDescriptor_(request);
  // A caller-generated random operation nonce must be kept for retry. Identity
  // includes the user, wiki, folder and complete descriptor, not the file name alone.
- const nonce=request.nonce;
+ const nonce=request.nonce,origin=dockResumeOrigin_(request.origin);
  if(typeof nonce!=='string'||!/^[a-f0-9]{32,64}$/.test(nonce))throw Error('Invalid upload nonce');
  const user=dockMediaPrototypeUser_(),operation=dockHash_(Utilities.newBlob(JSON.stringify([user,wikiId,folderId,d,nonce])).getBytes()),raw=dockResumeProps_().getProperty(dockResumeKey_(operation));
  if(raw){
@@ -66,15 +77,30 @@ function dockResumeStartPrototype(request){
  }
  const ids=dockMediaPrototypeJson_(dockMediaPrototypeRequest_('https://www.googleapis.com/drive/v3/files/generateIds?count=1&space=drive&type=files'),[200]).ids;
  if(!Array.isArray(ids)||ids.length!==1)throw Error('No reserved Drive ID');
- const state={operation,wikiId,user,folderId,id:dockFileId_(ids[0]),expires:Date.now()+24*3600000,...d,uri:null};
+ const state={operation,wikiId,user,folderId,id:dockFileId_(ids[0]),expires:Date.now()+24*3600000,...d,origin,uri:null};
  // Persist first, so an ambiguous response cannot start a second upload.
  dockResumeSave_(state);
- const response=dockResumeFetch_('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable',{method:'post',contentType:'application/json',headers:{'X-Upload-Content-Type':d.mime,'X-Upload-Content-Length':String(d.size)},payload:JSON.stringify({id:state.id,name:d.name,mimeType:d.mime,parents:[folderId]})});
+ const initiate=extra=>dockResumeFetch_('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable',{method:'post',contentType:'application/json',headers:{'X-Upload-Content-Type':d.mime,'X-Upload-Content-Length':String(d.size),...extra},payload:JSON.stringify({id:state.id,name:d.name,mimeType:d.mime,parents:[folderId]})});
+ let response;
+ try{response=initiate(origin?{Origin:origin}:{});}
+ catch(error){
+  if(!origin||error.message!=='Request header refused locally')throw error;
+  state.origin=null;response=initiate({}); // nothing was sent; use server chunks
+ }
  if(response.getResponseCode()!==200)throw Error('Upload initialization unconfirmed; manual recovery required');
  const location=dockResumeHeader_(response,'Location');
  if(!location)throw Error('Missing Google session header');
  state.uri=dockResumeUri_(location);dockResumeSave_(state);
  return {operation,chunkSize:DOCK_RESUME_CHUNK};
+ });
+}
+// The session URI can only fill this one reserved file, and expires. It goes to
+// the host closure in the page, never into the wiki, a log or an error message.
+function dockResumeDirectPrototype(request){
+ return dockResumeLocked_(()=>{
+ const state=dockResumeLoad_(request);
+ if(!state.origin||state.origin!==dockResumeOrigin_(request.origin))return {uri:null};
+ return {uri:dockResumeUri_(state.uri)};
  });
 }
 function dockResumeStatus_(response,state){

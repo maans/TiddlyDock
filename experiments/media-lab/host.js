@@ -27,15 +27,17 @@ async function chooseFolder(){
    }).build().setVisible(true);
  });
 }
-const viewer=require('lab-viewer');
+const viewer=require('lab-viewer'),drive=require('../media-upload/DirectDrive');
+let readRoute=null;
 const host=require('../media-upload/LargeMediaBridge')({
  rpc:call,chooseFolder,createHasher:()=>require('hash.js').sha256(),
  createRpc:require('../media-upload/ResumableRpc'),transfer:require('../media-upload/ResumableTransfer'),
- isRendererReady:viewer.supports
+ directUpload:drive.upload,origin:location.origin,isRendererReady:viewer.supports
 });
-const bridge=require('../media-upload/RangeBridge')({rpc:call,createReader:require('../media-upload/RangeReader')});
+const bridge=require('../media-upload/RangeBridge')({rpc:call,createReader:require('../media-upload/RangeReader'),
+ wrapReader:fallback=>drive.reader({rpc:call,fallback,onRoute:x=>{readRoute=x;}})});
 const timer=setInterval(()=>{
  if(!window.tiddlyDockState||!window.$tw?.wiki)return;
  clearInterval(timer);
- viewer.start($tw,host,bridge,LAB_SUFFIX);
+ viewer.start($tw,host,bridge,LAB_SUFFIX,()=>readRoute);
 },150);

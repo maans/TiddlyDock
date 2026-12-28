@@ -1,6 +1,6 @@
 // node experiments/media-lab/browser-check.cjs <dir with test media> [screenshot dir]
 // Real built server + real TiddlyWiki in Chrome against local-host.cjs (no Google).
-const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),http=require('node:http'),crypto=require('node:crypto');
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),https=require('node:https'),os=require('node:os'),{execFileSync}=require('node:child_process'),crypto=require('node:crypto');
 const {chromium}=require('playwright');
 const root=path.resolve(__dirname,'../..'),dir=path.resolve(process.argv[2]),shots=process.argv[3];
 const owner=process.env.LAB_OWNER||'owner@example.org';
@@ -11,11 +11,19 @@ const errors=[],done=[];const ok=t=>{done.push(t);console.log('ok',done.length,'
 (async()=>{
  lab.as('someone@example.org');assert.throws(()=>lab.call('labOpen'),/Owner only/);lab.as();
  ok('another account cannot open the lab');
- const server=http.createServer((_,res)=>{res.setHeader('Content-Type','text/html; charset=utf-8');res.end(lab.call('labOpen'));});
+ // One local HTTPS server plays both the Apps Script page and googleapis.com, so
+ // the browser applies its real CORS rules. Every other host ends here as well.
+ const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'lab-'));
+ execFileSync('openssl',['req','-x509','-newkey','rsa:2048','-nodes','-days','2','-subj','/CN=localhost','-keyout',tmp+'/k','-out',tmp+'/c'],{stdio:'ignore'});
+ const host='n-local-0lu-script.googleusercontent.com',url='https://'+host+'/';
+ const server=https.createServer({key:fs.readFileSync(tmp+'/k'),cert:fs.readFileSync(tmp+'/c')},(req,res)=>{
+  if(req.headers.host==='www.googleapis.com')return lab.browser(req,res);
+  if(req.headers.host!==host||req.url!=='/'){res.writeHead(404);return res.end();}
+  res.setHeader('Content-Type','text/html; charset=utf-8');res.end(lab.call('labOpen'));
+ });
  await new Promise(r=>server.listen(0,'127.0.0.1',r));
- const url='http://127.0.0.1:'+server.address().port+'/';
- const browser=await chromium.launch({executablePath:process.env.CHROME||'/usr/bin/google-chrome',args:['--no-sandbox','--autoplay-policy=no-user-gesture-required']});
- const context=await browser.newContext({viewport:{width:1200,height:850},acceptDownloads:true}),outside=[];
+ const browser=await chromium.launch({executablePath:process.env.CHROME||'/usr/bin/google-chrome',args:['--no-sandbox','--autoplay-policy=no-user-gesture-required','--no-proxy-server','--host-resolver-rules=MAP * 127.0.0.1:'+server.address().port]});
+ const context=await browser.newContext({viewport:{width:1200,height:850},acceptDownloads:true,ignoreHTTPSErrors:true}),outside=[];
  await context.exposeFunction('localRpc',(method,arg)=>{try{return {value:lab.call(method,arg)};}catch(e){return {error:e.message};}});
  await context.addInitScript(folder=>{
   const make=(ok,bad)=>new Proxy({},{get:(_,k)=>k==='withSuccessHandler'?f=>make(f,bad):k==='withFailureHandler'?f=>make(ok,f):
@@ -26,7 +34,7 @@ const errors=[],done=[];const ok=t=>{done.push(t);console.log('ok',done.length,'
   window.google={script:{run:make(),host:{origin:location.origin}},picker:{DocsView:View,PickerBuilder:Builder,ViewId:{},DocsViewMode:{},Action:{PICKED:'picked',CANCEL:'cancel'},Response:{DOCUMENTS:'docs'},Document:{ID:'id'}}};
   window.gapi={load:(_,o)=>(o.callback||o)()};
  });
- await context.route('**/*',route=>{const u=route.request().url();if(u.startsWith(url)||/^(?:blob|data):/.test(u))return route.continue();if(u!=='https://raw.githubusercontent.com/maans/TiddlyDock/main/assets/tiddlydock-64.png')outside.push(u);return route.abort();});
+ context.on('request',q=>{const u=q.url();if(!u.startsWith(url)&&!/^(?:blob|data):/.test(u)&&!u.startsWith('https://www.googleapis.com/')&&u!=='https://raw.githubusercontent.com/maans/TiddlyDock/main/assets/tiddlydock-64.png')outside.push(u);});
  async function open(){
   const page=await context.newPage();
   global.labPage=page;page.on('console',m=>{if(m.type()==='warning'&&/Waveform/.test(m.text()))errors.push(m.text());});page.on('pageerror',e=>errors.push(e.message));
@@ -38,6 +46,7 @@ const errors=[],done=[];const ok=t=>{done.push(t);console.log('ok',done.length,'
  const panel=page.locator('#media-lab'),box=page.locator('.forge-lightbox');
  await panel.getByRole('button',{name:'Vælg privat testmappe'}).click();
  await panel.getByText('Testmappen er klar').waitFor();
+ lab.cut(Math.floor(Math.max(...names.map(n=>source(n).length))/3));
  for(const name of names){
   await panel.locator('input[type=file]').setInputFiles(path.join(dir,name));
   await panel.getByRole('button',{name:'Upload og tilføj'}).click();
@@ -45,7 +54,8 @@ const errors=[],done=[];const ok=t=>{done.push(t);console.log('ok',done.length,'
   assert.equal(Buffer.compare(lab.data(name),source(name)),0);
  }
  assert.deepEqual(await page.evaluate(()=>$tw.wiki.filterTiddlers('[has[forge-media-ref]!has[modified]]')),[]);
- ok(names.length+' files uploaded through the native file input, byte-identical');
+ assert.equal(lab.stats.serverChunks,0);assert.equal(lab.stats.directUpload,names.length+1);
+ ok(names.length+' files uploaded directly and byte-identical, one resumed after a broken connection');
  const saved=p=>p.waitForFunction(()=>{const s=tiddlyDockState();return s.status==='saved'&&!s.pending&&!s.busy;},null,{timeout:60000});
  await saved(page);
  const html=()=>lab.data('Media Lab.html').toString('utf8');
@@ -53,7 +63,7 @@ const errors=[],done=[];const ok=t=>{done.push(t);console.log('ok',done.length,'
   assert(!html().includes(source(n).toString('base64').slice(0,400)),'media bytes in wiki');
   assert(html().includes(crypto.createHash('sha256').update(source(n)).digest('hex')));
  }
- assert(!html().includes('blob:http')&&!html().includes('upload_id')&&!html().includes('local-only'));
+ assert(!html().includes('blob:http')&&!html().includes('Bearer local')&&!html().includes('upload_id')&&!html().includes('local-only'));
  ok('autosave stored references only');
  await page.close();page=await open();
  const p2=page.locator('#media-lab'),dlg=page.locator('.forge-lightbox');
@@ -61,9 +71,10 @@ const errors=[],done=[];const ok=t=>{done.push(t);console.log('ok',done.length,'
  const close=async()=>{await dlg.getByRole('button',{name:'Luk'}).click();await dlg.waitFor({state:'detached'});};
  const shot=n=>shots?page.screenshot({path:path.join(shots,n+'.png')}):null;
  const png=pick('.png'),wav=pick('.wav'),mp4=(pick('.mp4')||pick('.m4v')),pdf=pick('.pdf');
- lab.bump(1);await show(png);await dlg.locator('img').waitFor();
+ lab.origins.read=false;lab.bump(1);await show(png);await dlg.locator('img').waitFor();
  assert(await dlg.locator('img').evaluate(i=>i.naturalWidth>0));assert.equal(lab.stats.bumps,1);
- ok('image opens after reload although Drive bumps the version during the first read');
+ await dlg.getByText('gennem serveren').waitFor();lab.origins.read=true;
+ ok('direct read blocked by CORS: server path takes over, although Drive bumps the version during the first read');
  await dlg.getByRole('button',{name:'Fuld størrelse'}).click();
  assert(await dlg.locator('img').evaluate(i=>i.clientWidth===i.naturalWidth));await shot('billede');
  await dlg.getByRole('button',{name:'Tilpas til skærm'}).click();
@@ -102,10 +113,10 @@ const errors=[],done=[];const ok=t=>{done.push(t);console.log('ok',done.length,'
  await show(wav);await dlg.locator('audio').waitFor();await dlg.getByRole('button',{name:'Redigér udsnit i AudioSuite'}).click();
  assert((await dlg.locator('.AudioSuite-waveform-editor').count())===1);await close();
  ok('region autosaved and reopened');
- await show(mp4);await dlg.locator('video').waitFor();
+ lab.expire();await show(mp4);await dlg.locator('video').waitFor();await dlg.getByText('direkte fra Drev').waitFor();
  await dlg.locator('video').evaluate(async v=>{v.muted=true;v.currentTime=v.duration/2;await new Promise(r=>v.onseeked=r);});
  assert(await dlg.locator('video').evaluate(v=>v.videoWidth>0&&Math.abs(v.currentTime-v.duration/2)<.1));
- await shot('video');await close();ok('video plays metadata and seeks');
+ await shot('video');await close();ok('video read directly, with an expired token renewed once; seeks');
  const before=lab.stats.rangeBytes;await show(pdf);await dlg.locator('canvas').waitFor();
  await page.waitForFunction(()=>{const c=document.querySelector('.forge-lightbox canvas');if(!c||!c.width)return false;const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let dark=0;for(let i=0;i<d.length;i+=4)if(d[i+3]>0&&d[i]<200)dark++;return dark>20;},null,{timeout:30000});
  const read=lab.stats.rangeBytes-before;await shot('pdf');await close();
@@ -113,6 +124,8 @@ const errors=[],done=[];const ok=t=>{done.push(t);console.log('ok',done.length,'
  if(source(pdf).length>8*1024*1024)assert(read<source(pdf).length/4);ok('PDF renders from range reads');
  lab.deny(true);await show(png);await dlg.getByText('Den private fil kunne ikke læses').waitFor();assert.equal(await dlg.locator('img').count(),0);await close();lab.deny(false);
  ok('revoked access shows an error and no image');
+ const kept=lab.data(png);lab.tamper(png);await show(png);await dlg.getByText('Den private fil kunne ikke læses').waitFor();assert.equal(await dlg.locator('img').count(),0);await close();lab.restore(png,kept);
+ ok('changed content is refused on both paths');
  // Closing while a large file is still loading must cancel quietly.
  await show(wav);await dlg.getByRole('button',{name:'Luk'}).click();await dlg.waitFor({state:'detached'});
  const [download]=await Promise.all([page.waitForEvent('download'),page.evaluate(()=>$tw.rootWidget.dispatchEvent({type:'tm-save-wiki'}))]);
@@ -123,6 +136,19 @@ const errors=[],done=[];const ok=t=>{done.push(t);console.log('ok',done.length,'
  await dlg.getByRole('button',{name:'Redigér udsnit i AudioSuite'}).click();
  assert(await dlg.evaluate(d=>d.getBoundingClientRect().right<=innerWidth&&d.scrollWidth<=d.clientWidth+1),'dialog overflows on phone width');
  await shot('mobil');await close();ok('fits a 390 px wide screen');
+ // The fallback for uploads: no CORS answer, and Apps Script refusing the header.
+ await page.setViewportSize({width:1200,height:850});await page.evaluate(id=>{window.localFolder=id;},lab.folder());
+ await p2.getByRole('button',{name:'Vælg privat testmappe'}).click();await p2.getByText('Testmappen er klar').waitFor();
+ for(const [title,on,off] of [['Uden CORS',()=>{lab.origins.upload=false;},()=>{lab.origins.upload=true;}],['Uden Origin',()=>lab.refuse(true),()=>lab.refuse(false)]]){
+  const before=lab.stats.serverChunks;on();
+  await p2.locator('input[type=file]').setInputFiles(path.join(dir,wav));await p2.getByLabel('Ny titel').fill(title);
+  await p2.getByRole('button',{name:'Upload og tilføj'}).click();await p2.getByRole('button',{name:'Vis '+title}).waitFor({timeout:120000});
+  assert(lab.stats.serverChunks>before);off();
+ }
+ ok('uploads fall back to server chunks when the direct path is refused');
+ // The token must not be reachable as page state.
+ assert.equal(await page.evaluate(()=>{const seen=[];for(const k of Object.getOwnPropertyNames(window)){try{const v=window[k];if(typeof v==='string'&&v.includes('local-only')||v&&typeof v==='object'&&Object.getPrototypeOf(v)===Object.prototype&&JSON.stringify(v).includes('local-only'))seen.push(k);}catch(_){}}return seen.concat(JSON.stringify([{...localStorage},{...sessionStorage}]).includes('local-only')?['storage']:[]).join();}),'');
+ ok('no token in window, storage or wiki');
  assert.equal(lab.stats.wholeMediaReads,0);assert.deepEqual(outside,[]);assert.deepEqual(errors,[]);
  ok('no whole-file server reads, outside requests or page errors');
  await browser.close();server.close();console.log('PASS',done.length);

@@ -36,6 +36,14 @@ function dockRangeCheckPrototype(request){
  const grant=dockRangeGrant_(request);
  return {version:dockRangeMeta_(grant),size:grant.ref.size,revision:grant.ref.revision};
 }
+// Direct reads need a bearer token; Drive has no one-file read address. The token
+// has the user's existing drive.file grant. dockPickerConfig already returns the
+// same kind of token to this page; this call adds registration and access checks.
+function dockRangeGrantPrototype(request){
+ const grant=dockRangeGrant_(request);
+ dockRangeMeta_(grant);
+ return {token:ScriptApp.getOAuthToken(),size:grant.ref.size,revision:grant.ref.revision};
+}
 function dockRangeReadPrototype(request){
  const grant=dockRangeGrant_(request),ref=grant.ref,start=request.start,length=request.length;
  if(!Number.isSafeInteger(start)||start<0||!Number.isSafeInteger(length)||length<=0||length>DOCK_RANGE_MAX||start+length>ref.size)throw Error('Invalid media range');

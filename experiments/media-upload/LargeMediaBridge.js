@@ -8,7 +8,7 @@
  else root.createDockLargeMediaBridgePrototype=factory;
 })(typeof globalThis==='undefined'?this:globalThis,function create(opts){
  'use strict';
- const {rpc,chooseFolder,createHasher,createRpc,transfer,isRendererReady=()=>false,randomNonce=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('')}=opts||{};
+ const {rpc,chooseFolder,createHasher,createRpc,transfer,directUpload=null,origin=null,isRendererReady=()=>false,randomNonce=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('')}=opts||{};
  const maxSize=1024*1024*1024,block=1024*1024,pattern=/^(?:image\/(?:png|jpeg|webp|gif|avif)|audio\/(?:mpeg|mp3|mp4|wav|x-wav|ogg|webm|aac|flac|aiff|x-aiff)|video\/(?:mp4|webm)|application\/pdf)$/;
  if([rpc,chooseFolder,createHasher,createRpc,transfer].some(fn=>typeof fn!=='function'))throw Error('Missing direct media dependencies');
  let destination=null,selecting=false,active=false;
@@ -45,8 +45,12 @@
     const nonce=randomNonce();if(typeof nonce!=='string'||!/^[a-f0-9]{32,64}$/.test(nonce))throw Error('Invalid operation nonce');
     operations.set(key,nonce);
    }
-   const adapter=await createRpc({rpc,destination:dest.token,nonce:operations.get(key),name,mime,size,revision,signal});
-   const result=await transfer({blob,...adapter,signal,onProgress:(done,total)=>onProgress({phase:'upload',done,total})});
+   const adapter=await createRpc({rpc,destination:dest.token,nonce:operations.get(key),name,mime,size,revision,signal,...(directUpload&&origin?{origin}:{})});
+   const report=(done,total)=>onProgress({phase:'upload',done,total});
+   // Optional accelerator. Whatever it achieves is probed again and confirmed by
+   // the ordinary transfer below, which also finishes anything left over.
+   if(directUpload&&origin)await directUpload({blob,session:adapter.session,probe:adapter.transport.probe,signal,onProgress:report});
+   const result=await transfer({blob,...adapter,signal,onProgress:report});
    abort(signal);
    const ref=result&&result.reference;
    if(!result||result.confirmed!==true||result.readable!==true||!ref||Object.keys(ref).sort().join(',')!=='id,mime,revision,size,storage,version'||ref.version!==1||ref.storage!=='tiddlydock'||typeof ref.id!=='string'||!/^[A-Za-z0-9_-]{10,200}$/.test(ref.id)||ref.mime!==mime||ref.size!==size||ref.revision!==revision)throw Error('Unconfirmed direct media upload');
