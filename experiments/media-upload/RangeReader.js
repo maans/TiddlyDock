@@ -62,5 +62,5 @@
   });
   tail=task.catch(()=>{});return task;
  }
- return Object.freeze({size:ref.size,mime:ref.mime,read,prefetch:async(start,length,options)=>{await read(start,length,options);},close(){closed=true;clear();}});
+ return Object.freeze({reference:ref,size:ref.size,mime:ref.mime,read,prefetch:async(start,length,options)=>{await read(start,length,options);},close(){closed=true;clear();}});
 });
