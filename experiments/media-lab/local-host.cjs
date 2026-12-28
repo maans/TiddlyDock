@@ -15,7 +15,7 @@ module.exports=function create({file,owner}){
  const lock={tryLock:()=>true,releaseLock(){}};
  function meta(id,f){
   const folder=f.mimeType==='application/vnd.google-apps.folder';
-  return {id,name:f.name,mimeType:f.mimeType,parents:f.parents,trashed:false,shared:false,version:String(f.version),
+  return {id,name:f.name,mimeType:f.mimeType,parents:f.parents,trashed:false,shared:!!f.shared,ownedByMe:f.ownedByMe!==false,permissions:(f.permissions||['user']).map(type=>({type})),version:String(f.version),
    ...(folder?{}:{size:String(f.data.length),sha256Checksum:sha(f.data)}),
    capabilities:{canEdit:true,canModifyContent:true,canAddChildren:folder,canDownload:!folder}};
  }
@@ -118,6 +118,7 @@ module.exports=function create({file,owner}){
   stats,files:()=>[...files.values()],data:name=>find(name)?.[1].data,id:name=>find(name)?.[0],
   folder:()=>[...files].find(([,f])=>f.mimeType.endsWith('folder'))?.[0],
   browser,origins,cut(n){cutUpload=n;},expire(){expireToken=true;},refuse(v){refuseOrigin=v;},tamper(name){const f=find(name)[1];f.data=Buffer.from(f.data);f.data[f.data.length>>1]^=1;f.version++;},
+  add(f){const id=newId();files.set(id,{parents:['LocalRoot0000'],version:3,...f});return id;},change(id,x){Object.assign(files.get(id),x);files.get(id).version++;},
   restore(name,data){const f=find(name)[1];f.data=data;f.version++;},
   bump(n){bumpAfterRange=n;},deny(v){denied=v;},as(v){account=v||owner;}
  };

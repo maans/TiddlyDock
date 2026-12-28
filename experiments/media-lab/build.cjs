@@ -88,7 +88,7 @@ const server=[
 ].join('\n');
 new vm.Script(server);
 const exposed=Array.from(server.matchAll(/^function (\w+)\(/gm),m=>m[1]).filter(x=>!x.endsWith('_')).sort();
-assert.deepEqual(exposed,['doGet','labOpen','dockPickerConfig','dockSaveSession',...['MediaSelectFolder','RangeCheck','RangeRead','RangeGrant','ResumeStart','ResumeDirect','ResumeProbe','ResumeChunk','ResumeConfirm'].map(x=>'dock'+x+'Prototype')].sort());
+assert.deepEqual(exposed,['doGet','labOpen','dockPickerConfig','dockSaveSession',...['MediaSelectFolder','MediaLink','RangeCheck','RangeRead','RangeGrant','ResumeStart','ResumeDirect','ResumeProbe','ResumeChunk','ResumeConfirm'].map(x=>'dock'+x+'Prototype')].sort());
 const manifest=JSON.parse(read('migration/appsscript.json'));
 manifest.webapp.access='MYSELF';
 fs.writeFileSync(out+'/appsscript.json',JSON.stringify(manifest,null,2));

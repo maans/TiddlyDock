@@ -28,10 +28,11 @@ const errors=[],done=[];const ok=t=>{done.push(t);console.log('ok',done.length,'
  await context.addInitScript(folder=>{
   const make=(ok,bad)=>new Proxy({},{get:(_,k)=>k==='withSuccessHandler'?f=>make(f,bad):k==='withFailureHandler'?f=>make(ok,f):
    arg=>{window.localRpc(k,arg).then(r=>r.error?bad&&bad(Error(r.error)):ok&&ok(r.value));}});
-  class View{setIncludeFolders(){return this;}setSelectFolderEnabled(){return this;}setMode(){return this;}}
-  class Builder{constructor(){for(const k of ['addView','setAppId','setDeveloperKey','setOAuthToken','setOrigin','setTitle'])this[k]=()=>this;}
-   setCallback(f){this.f=f;return this;}build(){return {setVisible:()=>setTimeout(()=>this.f({action:'picked',docs:[{id:window.localFolder}]}),0)};}}
-  window.google={script:{run:make(),host:{origin:location.origin}},picker:{DocsView:View,PickerBuilder:Builder,ViewId:{},DocsViewMode:{},Action:{PICKED:'picked',CANCEL:'cancel'},Response:{DOCUMENTS:'docs'},Document:{ID:'id'}}};
+  class View{setIncludeFolders(){return this;}setSelectFolderEnabled(){return this;}setMode(){return this;}setOwnedByMe(){this.files=true;return this;}setMimeTypes(){return this;}}
+  class Builder{constructor(){for(const k of ['enableFeature','setAppId','setDeveloperKey','setOAuthToken','setOrigin','setTitle'])this[k]=()=>this;}
+   addView(v){this.files=!!v.files;return this;}
+   setCallback(f){this.f=f;return this;}build(){return {setVisible:()=>setTimeout(()=>this.f({action:'picked',docs:this.files?window.localPick:[{id:window.localFolder}]}),0)};}}
+  window.google={script:{run:make(),host:{origin:location.origin}},picker:{DocsView:View,PickerBuilder:Builder,ViewId:{},DocsViewMode:{},Action:{PICKED:'picked',CANCEL:'cancel'},Response:{DOCUMENTS:'docs'},Document:{ID:'id',NAME:'name'},Feature:{}}};
   window.gapi={load:(_,o)=>(o.callback||o)()};
  });
  context.on('request',q=>{const u=q.url();if(!u.startsWith(url)&&!/^(?:blob|data):/.test(u)&&!u.startsWith('https://www.googleapis.com/')&&u!=='https://raw.githubusercontent.com/maans/TiddlyDock/main/assets/tiddlydock-64.png'&&u!=='https://example.invalid/x.png')outside.push(u);});
@@ -123,7 +124,7 @@ const errors=[],done=[];const ok=t=>{done.push(t);console.log('ok',done.length,'
  console.log('  pdf bytes read',read,'of',source(pdf).length);
  if(source(pdf).length>8*1024*1024)assert(read<source(pdf).length/4);ok('PDF renders from range reads');
  // In the tiddlers themselves. Files above the limit wait for a click.
- const frame=t=>page.locator('.tc-tiddler-frame[data-tiddler-title="'+t+'"]'),story=l=>page.evaluate(l=>$tw.wiki.addTiddler({title:'$:/StoryList',list:l}),l);
+ const frame=t=>page.locator('.tc-tiddler-frame[data-tiddler-title="'+t+'"]'),story=async l=>{await page.evaluate(l=>$tw.wiki.addTiddler({title:'$:/StoryList',list:l}),l);await page.waitForFunction(n=>document.querySelectorAll('.tc-tiddler-frame').length===n,l.length);};
  await saved(page);const edits=await page.evaluate(()=>tiddlyDockState().editSeq);
  for(const [n,tag] of [[png,'img'],[wav,'audio'],[mp4,'video']]){
   await story([n]);const size=source(n).length,limit=(tag==='img'?25:12)*1048576;
@@ -159,6 +160,20 @@ const errors=[],done=[];const ok=t=>{done.push(t);console.log('ok',done.length,'
  await dlg.getByRole('button',{name:'Redigér udsnit i AudioSuite'}).click();
  assert(await dlg.evaluate(d=>d.getBoundingClientRect().right<=innerWidth&&d.scrollWidth<=d.clientWidth+1),'dialog overflows on phone width');
  await shot('mobil');await close();ok('fits a 390 px wide screen');
+ // Files that were on Drive before, chosen in the picker.
+ const own={photo:lab.add({name:'Øvelokale.png',mimeType:'image/png',data:source(png)}),tune:lab.add({name:'Band [live].m4a',mimeType:'audio/x-m4a',data:source(wav),shared:true}),
+  open:lab.add({name:'Lab åben.png',mimeType:'image/png',data:Buffer.concat([source(png),Buffer.from([1])]),shared:true,permissions:['user','anyone']}),
+  other:lab.add({name:'Andens.png',mimeType:'image/png',data:source(png),shared:true,ownedByMe:false}),doc:lab.add({name:'Noter',mimeType:'application/vnd.google-apps.document',data:Buffer.from('x')})};
+ const choose=async list=>{await page.evaluate(l=>{window.localPick=l;},list.map(k=>({id:own[k],name:k})));await p2.getByRole('button',{name:'Vælg fra Drev'}).click();};
+ await choose(['photo','tune','open','other','doc']);
+ for(const t of ['Øvelokale.png: tilføjet (kun du kan se den på Drev)','Band live .m4a: tilføjet (delt med andre på Drev)','Lab åben.png: tilføjet (alle med linket kan se den)','other: ikke tilføjet, du ejer den ikke','doc: ikke tilføjet, filtypen'])await p2.getByText(t).waitFor();
+ const uploadsBefore=lab.files().length;await story(['Øvelokale.png']);await frame('Øvelokale.png').locator('.forge-private-media img').waitFor();
+ lab.change(own.photo,{name:'Nyt navn.png',parents:['EnAndenMappe1'],shared:true});await story(['GettingStarted']);await story(['Øvelokale.png']);await frame('Øvelokale.png').locator('.forge-private-media img').waitFor();
+ await choose(['photo']);await p2.getByText('findes allerede i wikien').waitFor();
+ lab.change(own.photo,{data:Buffer.concat([source(png),Buffer.from([7])])});await story(['GettingStarted']);await story(['Øvelokale.png']);await frame('Øvelokale.png').getByText('kunne ikke læses').waitFor();
+ await choose(['photo']);await p2.getByText('opdateret til den nye version').waitFor();await frame('Øvelokale.png').locator('.forge-private-media img').waitFor();
+ assert.equal(lab.files().length,uploadsBefore);await saved(page);assert(html().includes(own.tune)&&!html().includes(own.other));await story(['GettingStarted']);
+ ok('existing Drive files are linked without copying; moving is fine, changed content must be chosen again');
  // The fallback for uploads: no CORS answer, and Apps Script refusing the header.
  await page.setViewportSize({width:1200,height:850});await page.evaluate(id=>{window.localFolder=id;},lab.folder());
  await p2.getByRole('button',{name:'Vælg privat testmappe'}).click();await p2.getByText('Testmappen er klar').waitFor();

@@ -22,11 +22,39 @@ function dockRangeGrant_(request){
  if(!raw)throw Error('Media is not registered for this wiki and user');
  let grant;try{grant=JSON.parse(raw);}catch(_){throw Error('Invalid media registration');}
  if(grant.wikiId!==wikiId||grant.user!==user||JSON.stringify(grant.reference)!==JSON.stringify(ref))throw Error('Invalid media registration');
+ if(grant.linked===true)return {ref,linked:true,driveMime:String(grant.driveMime)};
  return {ref,folderId:dockFileId_(grant.folderId)};
+}
+// A linked file stays where the user keeps it: it may be moved or shared, but it
+// must still be the same bytes, the same type and downloadable for this user.
+function dockRangeVerifyLinked_(ref,driveMime,meta){
+ if(!meta||meta.id!==ref.id||meta.trashed||meta.mimeType!==driveMime||Number(meta.size)!==ref.size||meta.sha256Checksum!==ref.revision||!meta.capabilities||meta.capabilities.canDownload!==true)throw Error('Linked media unavailable or changed');
+}
+// Drive keeps the type a file was uploaded with. These are the same containers.
+const DOCK_LINK_MIME={'video/x-m4v':'video/mp4','video/quicktime':'video/mp4','audio/x-m4a':'audio/mp4','audio/m4a':'audio/mp4','audio/mp3':'audio/mpeg','audio/x-mp3':'audio/mpeg','audio/wave':'audio/wav','audio/vnd.wave':'audio/wav'};
+function dockMediaLinkPrototype(request){
+ const wikiId=dockMediaPrototypeWiki_(request&&request.session),id=dockFileId_(request.fileId);
+ const fields=DOCK_MEDIA_PROTOTYPE_FIELDS+',ownedByMe,permissions(type)';
+ const meta=dockMediaPrototypeJson_(dockMediaPrototypeRequest_('https://www.googleapis.com/drive/v3/files/'+encodeURIComponent(id)+'?supportsAllDrives=true&fields='+encodeURIComponent(fields)),[200]);
+ if(meta.id!==id||meta.trashed)throw Error('File unavailable [access]');
+ // First step: the user's own files. Files from others need their own design.
+ if(meta.ownedByMe!==true||meta.driveId)throw Error('Only own files so far [owner]');
+ const mime=DOCK_LINK_MIME[meta.mimeType]||meta.mimeType;
+ if(!DOCK_MEDIA_PROTOTYPE_MIME.test(mime))throw Error('Unsupported file type [type]');
+ if(!meta.capabilities||meta.capabilities.canDownload!==true)throw Error('Download not allowed [download]');
+ if(!/^[a-f0-9]{64}$/.test(meta.sha256Checksum||''))throw Error('Drive has no checksum for this file [checksum]');
+ const size=Number(meta.size);
+ if(!Number.isSafeInteger(size)||size<1||size>DOCK_RESUME_MAX)throw Error('File size not supported [size]');
+ const reference={version:1,storage:'tiddlydock',id,mime,size,revision:meta.sha256Checksum},user=dockMediaPrototypeUser_();
+ dockRangeVerifyLinked_(reference,meta.mimeType,meta);
+ dockResumeProps_().setProperty(dockRangeKey_(wikiId,user,reference),JSON.stringify({wikiId,user,reference,linked:true,driveMime:meta.mimeType}));
+ const open=(meta.permissions||[]).some(p=>p&&p.type==='anyone');
+ return {linked:true,name:String(meta.name||''),reference,sharing:open?'link':meta.shared===false?'private':'shared'};
 }
 function dockRangeMeta_(grant){
  const ref=grant.ref,meta=dockMediaPrototypeMetadata_(ref.id,false);
- dockResumeVerifyMeta_({...ref,folderId:grant.folderId},meta);
+ if(grant.linked)dockRangeVerifyLinked_(ref,grant.driveMime,meta);
+ else dockResumeVerifyMeta_({...ref,folderId:grant.folderId},meta);
  // Drive's monotonically increasing version detects changes during read,
  // including changes that return to the same content checksum.
  if(typeof meta.version!=='string'||!/^[0-9]+$/.test(meta.version))throw Error('Drive version unavailable');
