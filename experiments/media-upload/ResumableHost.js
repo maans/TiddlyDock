@@ -111,6 +111,8 @@ function dockResumeConfirmPrototype(request){
  const response=dockResumeFetch_('https://www.googleapis.com/drive/v3/files/'+encodeURIComponent(state.id)+'?alt=media&supportsAllDrives=true',{headers:{Range:'bytes=0-0'}});
  if(response.getResponseCode()!==206||dockResumeHeader_(response,'Content-Range')!=='bytes 0-0/'+state.size||response.getBlob().getBytes().length!==1)throw Error('Private range read not confirmed');
  dockResumeVerifyMeta_(state,dockMediaPrototypeMetadata_(state.id,false));
- return {confirmed:true,readable:true,reference:{version:1,storage:'tiddlydock',id:state.id,mime:state.mime,size:state.size,revision:state.revision}};
+ const reference={version:1,storage:'tiddlydock',id:state.id,mime:state.mime,size:state.size,revision:state.revision};
+ dockRangeRegister_(state,reference);
+ return {confirmed:true,readable:true,reference};
  });
 }
