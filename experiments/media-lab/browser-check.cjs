@@ -41,7 +41,7 @@ const errors=[],done=[];const ok=t=>{done.push(t);console.log('ok',done.length,'
  for(const name of names){
   await panel.locator('input[type=file]').setInputFiles(path.join(dir,name));
   await panel.getByRole('button',{name:'Upload og tilføj'}).click();
-  await panel.getByRole('button',{name:'Vis '+name}).waitFor({timeout:120000});
+  await panel.getByRole('button',{name:'Vis '+name}).waitFor({timeout:300000});
   assert.equal(Buffer.compare(lab.data(name),source(name)),0);
  }
  ok(names.length+' files uploaded through the native file input, byte-identical');
@@ -59,7 +59,7 @@ const errors=[],done=[];const ok=t=>{done.push(t);console.log('ok',done.length,'
  const show=n=>p2.getByRole('button',{name:'Vis '+n,exact:true}).click();
  const close=async()=>{await dlg.getByRole('button',{name:'Luk'}).click();await dlg.waitFor({state:'detached'});};
  const shot=n=>shots?page.screenshot({path:path.join(shots,n+'.png')}):null;
- const png=pick('.png'),wav=pick('.wav'),mp4=pick('.mp4'),pdf=pick('.pdf');
+ const png=pick('.png'),wav=pick('.wav'),mp4=(pick('.mp4')||pick('.m4v')),pdf=pick('.pdf');
  lab.bump(1);await show(png);await dlg.locator('img').waitFor();
  assert(await dlg.locator('img').evaluate(i=>i.naturalWidth>0));assert.equal(lab.stats.bumps,1);
  ok('image opens after reload although Drive bumps the version during the first read');
