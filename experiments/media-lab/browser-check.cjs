@@ -25,13 +25,15 @@ const errors=[],done=[];const ok=t=>{done.push(t);console.log('ok',done.length,'
  const browser=await chromium.launch({executablePath:process.env.CHROME||'/usr/bin/google-chrome',args:['--no-sandbox','--autoplay-policy=no-user-gesture-required','--no-proxy-server','--host-resolver-rules=MAP * 127.0.0.1:'+server.address().port]});
  const context=await browser.newContext({viewport:{width:1200,height:850},acceptDownloads:true,ignoreHTTPSErrors:true}),outside=[];
  await context.exposeFunction('localRpc',(method,arg)=>{try{return {value:lab.call(method,arg)};}catch(e){return {error:e.message};}});
+ let choice=ids=>ids;const offered=[];
+ await context.exposeFunction('localChoose',ids=>{offered.push(ids);const l=choice(ids);if(l)lab.picked(l);return l;});
  await context.addInitScript(folder=>{
   const make=(ok,bad)=>new Proxy({},{get:(_,k)=>k==='withSuccessHandler'?f=>make(f,bad):k==='withFailureHandler'?f=>make(ok,f):
    arg=>{window.localRpc(k,arg).then(r=>r.error?bad&&bad(Error(r.error)):ok&&ok(r.value));}});
-  class View{setIncludeFolders(){return this;}setSelectFolderEnabled(){return this;}setMode(){return this;}setOwnedByMe(){return this;}setMimeTypes(){this.files=true;return this;}setLabel(){return this;}setEnableDrives(){return this;}}
+  class View{setIncludeFolders(){return this;}setSelectFolderEnabled(){return this;}setMode(){return this;}setOwnedByMe(){return this;}setMimeTypes(){this.files=true;return this;}setLabel(){return this;}setEnableDrives(){return this;}setFileIds(ids){this.ids=ids.split(',');return this;}}
   class Builder{constructor(){for(const k of ['enableFeature','setAppId','setDeveloperKey','setOAuthToken','setOrigin','setTitle'])this[k]=()=>this;}
-   addView(v){this.files=!!v.files;return this;}
-   setCallback(f){this.f=f;return this;}build(){return {setVisible:()=>setTimeout(()=>this.f({action:'picked',docs:this.files?window.localPick:[{id:window.localFolder}]}),0)};}}
+   addView(v){this.files=!!v.files;this.ids=v.ids;return this;}
+   setCallback(f){this.f=f;return this;}build(){if(this.ids)return {setVisible:()=>window.localChoose(this.ids).then(l=>this.f(l?{action:'picked',docs:l.map(id=>({id}))}:{action:'cancel'}))};return {setVisible:()=>setTimeout(()=>this.f({action:'picked',docs:this.files?window.localPick:[{id:window.localFolder}]}),0)};}}
   window.google={script:{run:make(),host:{origin:location.origin}},picker:{DocsView:View,PickerBuilder:Builder,ViewId:{},DocsViewMode:{},Action:{PICKED:'picked',CANCEL:'cancel'},Response:{DOCUMENTS:'docs'},Document:{ID:'id',NAME:'name'},Feature:{}}};
   window.gapi={load:(_,o)=>(o.callback||o)()};
  });
@@ -185,6 +187,26 @@ const errors=[],done=[];const ok=t=>{done.push(t);console.log('ok',done.length,'
   assert(lab.stats.serverChunks>before);off();
  }
  ok('uploads fall back to server chunks when the direct path is refused');
+ // A member of a shared wiki: same wiki, but no file selected yet.
+ await saved(page);await page.close();lab.forget();const savesBefore=lab.stats.wikiSaves;
+ page=await open();const bar=page.locator('.forge-media-access');await bar.waitFor();
+ const total=await page.evaluate(()=>new Set($tw.wiki.filterTiddlers('[has[forge-media-ref]!has[draft.of]]').map(t=>$tw.wiki.getTiddler(t).fields['forge-media-ref'])).size);
+ await bar.getByText('Du mangler adgang til '+total+' filer').waitFor();await shot('adgang');
+ await story([png]);await frame(png).getByText('kunne ikke læses').waitFor();
+ choice=()=>null;await bar.getByRole('button',{name:'Giv adgang'}).click();await page.waitForTimeout(200);await bar.getByText('Du mangler adgang til '+total+' filer').waitFor();
+ const pngId=lab.id(png),wavId=lab.id(wav);
+ choice=ids=>ids.filter(x=>x!==wavId);await bar.getByRole('button',{name:'Giv adgang'}).click();
+ await bar.getByText('Du mangler adgang til 1 fil').waitFor();assert.equal(offered.at(-1).length,total);assert(offered.at(-1).includes(pngId));
+ await bar.getByText('ikke delt med dig').waitFor();await frame(png).locator('.forge-private-media img').waitFor();await shot('adgang-rest');
+ choice=ids=>ids;await bar.getByRole('button',{name:'Giv adgang'}).click();await bar.waitFor({state:'detached'});assert.deepEqual(offered.at(-1),[wavId]);
+ // A file added later by somebody else: only that one is asked for.
+ const late=lab.add({name:'Ny node.png',mimeType:'image/png',data:Buffer.concat([source(png),Buffer.from([9])]),shared:true}),lateBytes=Buffer.concat([source(png),Buffer.from([9])]);
+ assert.equal(await page.evaluate(()=>tiddlyDockState().editSeq),0,'asking for access must not look like an edit');assert.equal(lab.stats.wikiSaves,savesBefore);
+ await page.evaluate(([id,size,revision])=>{const ref={version:1,storage:'tiddlydock',id,mime:'image/png',size,revision};$tw.wiki.addTiddler({title:'Ny node',type:ref.mime,text:'',_canonical_uri:'tiddlydock-media:'+id,'forge-media-ref':JSON.stringify(ref),'av-file-id':id,'av-mime':ref.mime,'forge-media-pending':'no'});},[late,lateBytes.length,crypto.createHash('sha256').update(lateBytes).digest('hex')]);
+ await bar.getByText('Du mangler adgang til 1 fil').waitFor();lab.change(late,{data:source(png)});await bar.getByRole('button',{name:'Giv adgang'}).click();await bar.getByText('ændret på Drev').waitFor();
+ lab.change(late,{data:lateBytes});await bar.getByRole('button',{name:'Giv adgang'}).click();await bar.waitFor({state:'detached'});assert.deepEqual(offered.at(-1),[late]);
+ await story(['Ny node']);await frame('Ny node').locator('.forge-private-media img').waitFor();
+ ok('a member gets one request for all missing files; cancel, partial choice, later files and changed files');
  // The token must not be reachable as page state.
  assert.equal(await page.evaluate(()=>{const seen=[];for(const k of Object.getOwnPropertyNames(window)){try{const v=window[k];if(typeof v==='string'&&v.includes('local-only')||v&&typeof v==='object'&&Object.getPrototypeOf(v)===Object.prototype&&JSON.stringify(v).includes('local-only'))seen.push(k);}catch(_){}}return seen.concat(JSON.stringify([{...localStorage},{...sessionStorage}]).includes('local-only')?['storage']:[]).join();}),'');
  ok('no token in window, storage or wiki');

@@ -28,7 +28,7 @@ fs.writeFileSync(path.resolve(root,'build/suite-modules.json'),JSON.stringify({m
 // TiddlyWiki modules and the pinned PDF.js vendor pair are CommonJS.
 const stage=root+'/build/lab-cjs';
 for(const rel of ['experiments/media-lab/viewer.js',...files.map(x=>'plugins/instantwiki/vendor/'+x),
- ...['media-reference','direct-media-import','pdf-range','private-pdf-provider','repertoire-private-pdf','private-media-view','private-media-widget','audiosuite-private'].map(x=>'plugins/media-services/src/'+x+'.js')]){
+ ...['media-reference','direct-media-import','pdf-range','private-pdf-provider','repertoire-private-pdf','private-media-view','private-media-widget','media-access','audiosuite-private'].map(x=>'plugins/media-services/src/'+x+'.js')]){
  fs.mkdirSync(path.dirname(stage+'/'+rel),{recursive:true});
  fs.copyFileSync(forge+'/'+rel,stage+'/'+rel);
 }
@@ -88,7 +88,7 @@ const server=[
 ].join('\n');
 new vm.Script(server);
 const exposed=Array.from(server.matchAll(/^function (\w+)\(/gm),m=>m[1]).filter(x=>!x.endsWith('_')).sort();
-assert.deepEqual(exposed,['doGet','labOpen','dockPickerConfig','dockSaveSession',...['MediaSelectFolder','MediaLink','RangeCheck','RangeRead','RangeGrant','ResumeStart','ResumeDirect','ResumeProbe','ResumeChunk','ResumeConfirm'].map(x=>'dock'+x+'Prototype')].sort());
+assert.deepEqual(exposed,['doGet','labOpen','dockPickerConfig','dockSaveSession',...['MediaSelectFolder','MediaLink','MediaMissing','MediaAccept','RangeCheck','RangeRead','RangeGrant','ResumeStart','ResumeDirect','ResumeProbe','ResumeChunk','ResumeConfirm'].map(x=>'dock'+x+'Prototype')].sort());
 const manifest=JSON.parse(read('migration/appsscript.json'));
 manifest.webapp.access='MYSELF';
 fs.writeFileSync(out+'/appsscript.json',JSON.stringify(manifest,null,2));

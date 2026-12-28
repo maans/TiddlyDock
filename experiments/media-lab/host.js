@@ -36,6 +36,10 @@ const chooseFiles=()=>pick((builder,api)=>builder.enableFeature(api.Feature.MULT
  .enableFeature(api.Feature.SUPPORT_DRIVES)
  .addView(fileView(api).setOwnedByMe(true).setLabel('Mine filer')).addView(fileView(api).setOwnedByMe(false).setLabel('Delt med mig')).addView(fileView(api).setEnableDrives(true).setLabel('Fællesdrev'))
  .setTitle('Vælg billeder, lyd, video eller PDF'));
+// Exactly the files the wiki lacks. Google leaves out files not shared with the user.
+const chooseThese=ids=>pick((builder,api)=>builder.enableFeature(api.Feature.MULTISELECT_ENABLED)
+ .addView(new api.DocsView(api.ViewId.DOCS).setMode(api.DocsViewMode.LIST).setFileIds(ids.join(',')))
+ .setTitle('Markér alle filerne, og klik på Vælg'));
 const viewer=require('lab-viewer'),drive=require('../media-upload/DirectDrive');
 let readRoute=null;
 const host=require('../media-upload/LargeMediaBridge')({
@@ -44,10 +48,11 @@ const host=require('../media-upload/LargeMediaBridge')({
  directUpload:drive.upload,origin:location.origin,isRendererReady:viewer.supports
 });
 const link=require('../media-upload/LinkExisting')({rpc:call,chooseFiles});
+const access=require('../media-upload/MemberAccess')({rpc:call,chooseThese});
 const bridge=require('../media-upload/RangeBridge')({rpc:call,createReader:require('../media-upload/RangeReader'),
  wrapReader:fallback=>drive.reader({rpc:call,fallback,onRoute:x=>{readRoute=x;}})});
 const timer=setInterval(()=>{
  if(!window.tiddlyDockState||!window.$tw?.wiki)return;
  clearInterval(timer);
- viewer.start($tw,host,bridge,LAB_SUFFIX,()=>readRoute,link);
+ viewer.start($tw,host,bridge,LAB_SUFFIX,()=>readRoute,link,access);
 },150);

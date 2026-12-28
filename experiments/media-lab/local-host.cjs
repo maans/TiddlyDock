@@ -9,7 +9,7 @@ module.exports=function create({file,owner}){
   ['TIDDLYDOCK_GCP_PROJECT_NUMBER','123456'],['TIDDLYDOCK_PICKER_API_KEY','AIza'+'x'.repeat(35)]])};
  const origins={upload:true,read:true};let cutUpload=0,expireToken=false,refuseOrigin=false;
  const stats={directUpload:0,directRead:0,serverChunks:0,rangeBytes:0,wholeMediaReads:0,wikiSaves:0,bumps:0};
- let bumpAfterRange=0,denied=false,next=0,account=owner;
+ const unpicked=new Set();let bumpAfterRange=0,denied=false,next=0,account=owner;
  const newId=()=>'LocalFile'+String(++next).padStart(8,'0');
  const store=p=>{const v=props[p];return {getProperty:k=>v.get(k)??null,setProperty:(k,x)=>{v.set(k,String(x));}};};
  const lock={tryLock:()=>true,releaseLock(){}};
@@ -47,7 +47,7 @@ module.exports=function create({file,owner}){
    return json(200,{id});
   }
   const id=u.pathname.split('/').pop(),f=files.get(id);
-  if(!f)return json(404,{});
+  if(!f||unpicked.has(id))return json(404,{});
   const media=f.mimeType!=='text/html'&&f.data.length>0;
   if(denied&&media)return json(403,{});
   if(method==='patch'){f.data=Buffer.from(opts.payload);f.version++;stats.wikiSaves++;return json(200,meta(id,f));}
@@ -88,7 +88,7 @@ module.exports=function create({file,owner}){
   }
   if(req.headers.authorization!=='Bearer local-only'||expireToken){expireToken=false;return end(401);}
   const id=u.pathname.split('/').pop(),f=files.get(id);
-  if(!f)return end(404);
+  if(!f||unpicked.has(id))return end(404);
   if(denied)return end(403);
   if(u.searchParams.get('alt')!=='media')return end(200,JSON.stringify(meta(id,f)),{'Content-Type':'application/json'});
   const m=/^bytes=(\d+)-(\d+)$/.exec(req.headers.range),part=f.data.subarray(Number(m[1]),Number(m[2])+1);
@@ -120,6 +120,9 @@ module.exports=function create({file,owner}){
   browser,origins,cut(n){cutUpload=n;},expire(){expireToken=true;},refuse(v){refuseOrigin=v;},tamper(name){const f=find(name)[1];f.data=Buffer.from(f.data);f.data[f.data.length>>1]^=1;f.version++;},
   add(f){const id=newId();files.set(id,{parents:['LocalRoot0000'],version:3,...f});return id;},change(id,x){Object.assign(files.get(id),x);files.get(id).version++;},
   restore(name,data){const f=find(name)[1];f.data=data;f.version++;},
+  // As a member under drive.file: media is unknown until selected, and nothing is registered.
+  forget(){for(const k of [...props.user.keys()])if(k.startsWith('dock.range.'))props.user.delete(k);for(const [id,f] of files)if(f.mimeType!=='text/html'&&!f.mimeType.endsWith('folder'))unpicked.add(id);},
+  picked(ids){for(const id of ids)unpicked.delete(id);},
   bump(n){bumpAfterRange=n;},deny(v){denied=v;},as(v){account=v||owner;}
  };
 };

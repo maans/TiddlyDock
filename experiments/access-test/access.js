@@ -23,6 +23,12 @@ function accessCreate_(meta,text){
  }
  return id;
 }
+function accessExists_(id){
+ const r=accessDrive_('drive/v3/files/'+id+'?fields=id,trashed');
+ if(r.getResponseCode()===404)return false;
+ if(r.getResponseCode()!==200)throw Error('Drev svarede ikke (HTTP '+r.getResponseCode()+').');
+ return JSON.parse(r.getContentText()).trashed!==true;
+}
 function accessOwner_(change){
  if(!accessUser_().owner)throw Error('Kun ejeren kan oprette testfiler.');
  const lock=LockService.getScriptLock();if(!lock.tryLock(5000))throw Error('Optaget. Prøv igen.');
@@ -30,6 +36,8 @@ function accessOwner_(change){
 }
 function accessSetup(){
  return accessOwner_(state=>{
+  // A test folder that was deleted on Drive is replaced by a new one.
+  if(state.folder&&!accessExists_(state.folder)){state.folder=null;state.files=[];}
   if(!state.folder){state.folder=accessCreate_({name:'TiddlyDock delingstest '+ACCESS_KEY.slice(-6),mimeType:'application/vnd.google-apps.folder'});accessSave_(state);}
   while(state.files.length<2){
    const name='Lavet af TiddlyDock '+(state.files.length+1)+'.txt';
@@ -51,7 +59,7 @@ function accessMeasure(){
  const me=accessUser_(),state=accessState_(),out={owner:me.owner,folder:state.folder,folderCode:null,files:[],listed:null};
  if(!state.folder)return out;
  out.folderCode=accessDrive_('drive/v3/files/'+state.folder+'?fields=id').getResponseCode();
- out.files=state.files.map(f=>({name:f.name,info:accessDrive_('drive/v3/files/'+f.id+'?fields=id').getResponseCode(),content:accessDrive_('drive/v3/files/'+f.id+'?alt=media').getResponseCode()}));
+ out.files=state.files.map(f=>({id:f.id,name:f.name,info:accessDrive_('drive/v3/files/'+f.id+'?fields=id').getResponseCode(),content:accessDrive_('drive/v3/files/'+f.id+'?alt=media').getResponseCode()}));
  const list=accessDrive_('drive/v3/files?pageSize=50&fields=files(id,name)&q='+encodeURIComponent("'"+state.folder+"' in parents and trashed=false"));
  out.listCode=list.getResponseCode();
  if(out.listCode===200){

@@ -13,9 +13,9 @@ function app(){
    if(o.method==='patch')return res(200);
    const sees=i=>drive.get(i).by===user||picked.has(i);
    if(id==='files')return res(200,{files:[...drive].filter(([i,f])=>f.parents&&sees(i)).map(([i,f])=>({id:i,name:f.name}))});
-   return res(drive.has(id)&&sees(id)?200:404);
+   return res(drive.has(id)&&sees(id)?200:404,{id,trashed:!!drive.get(id)?.trashed});
   }}});
- vm.runInContext(files['Access.js'],c);return {c,calls,as:x=>{user=x;},pick:i=>picked.add(i),props};
+ vm.runInContext(files['Access.js'],c);return {c,calls,drive,as:x=>{user=x;},pick:i=>picked.add(i),props};
 }
 test('only the two accounts get in, and only the owner creates files',()=>{
  const x=app();x.c.accessSetup();x.as('stranger@example.org');
@@ -28,6 +28,10 @@ test('measurement is read only and shows what each account can reach',()=>{
  x.as('member@example.org');x.calls.length=0;let r=x.c.accessMeasure();assert.deepEqual([...r.files].map(f=>f.info),[404,404,404]);assert.equal(r.folderCode,404);
  x.pick(JSON.parse(x.props.get('dock.access.0123456789abcdef')).files[1].id);r=x.c.accessMeasure();assert.deepEqual([...r.files].map(f=>f.content),[404,200,404]);assert.equal(r.listed.length,1);
  assert.ok(x.calls.every(c=>c.startsWith('get ')));
+});
+test('a deleted test folder is replaced, an existing one is kept',()=>{
+ const x=app(),a=x.c.accessSetup();assert.equal(x.c.accessSetup().folder,a.folder);
+ x.drive.get(a.folder).trashed=true;const b=x.c.accessSetup();assert.notEqual(b.folder,a.folder);assert.equal(b.files.length,2);assert.ok(b.files.every(f=>f.id));
 });
 function google({fail,existing}={}){
  let head={'Lab.js':'lab','appsscript.json':'{"a":1}'},version=46;const start=head,versions={},deployments=[{deploymentId:'AKfy_head_00000000'},{deploymentId:'AKfy_served_000000',versionNumber:46,description:'TiddlyDock deploy'},...(existing?[{deploymentId:'AKfy_access_000000',versionNumber:40,description:NAME}]:[])],log=[];

@@ -32,8 +32,7 @@ function dockRangeVerifyLinked_(ref,driveMime,meta){
 }
 // Drive keeps the type a file was uploaded with. These are the same containers.
 const DOCK_LINK_MIME={'video/x-m4v':'video/mp4','video/quicktime':'video/mp4','audio/x-m4a':'audio/mp4','audio/m4a':'audio/mp4','audio/mp3':'audio/mpeg','audio/x-mp3':'audio/mpeg','audio/wave':'audio/wav','audio/vnd.wave':'audio/wav'};
-function dockMediaLinkPrototype(request){
- const wikiId=dockMediaPrototypeWiki_(request&&request.session),id=dockFileId_(request.fileId);
+function dockLinkMeta_(id){
  const fields=DOCK_MEDIA_PROTOTYPE_FIELDS+',ownedByMe,permissions(type)';
  const meta=dockMediaPrototypeJson_(dockMediaPrototypeRequest_('https://www.googleapis.com/drive/v3/files/'+encodeURIComponent(id)+'?supportsAllDrives=true&fields='+encodeURIComponent(fields)),[200]);
  if(meta.id!==id||meta.trashed)throw Error('File unavailable [access]');
@@ -45,11 +44,36 @@ function dockMediaLinkPrototype(request){
  if(!/^[a-f0-9]{64}$/.test(meta.sha256Checksum||''))throw Error('Drive has no checksum for this file [checksum]');
  const size=Number(meta.size);
  if(!Number.isSafeInteger(size)||size<1||size>DOCK_RESUME_MAX)throw Error('File size not supported [size]');
- const reference={version:1,storage:'tiddlydock',id,mime,size,revision:meta.sha256Checksum},user=dockMediaPrototypeUser_();
+ return {meta,reference:{version:1,storage:'tiddlydock',id,mime,size,revision:meta.sha256Checksum}};
+}
+function dockLinkRegister_(wikiId,reference,meta){
+ const user=dockMediaPrototypeUser_();
  dockRangeVerifyLinked_(reference,meta.mimeType,meta);
  dockResumeProps_().setProperty(dockRangeKey_(wikiId,user,reference),JSON.stringify({wikiId,user,reference,linked:true,driveMime:meta.mimeType}));
+}
+function dockMediaLinkPrototype(request){
+ const wikiId=dockMediaPrototypeWiki_(request&&request.session),{meta,reference}=dockLinkMeta_(dockFileId_(request.fileId));
+ dockLinkRegister_(wikiId,reference,meta);
  const open=(meta.permissions||[]).some(p=>p&&p.type==='anyone');
  return {linked:true,name:String(meta.name||''),reference,own:meta.ownedByMe===true,sharing:meta.ownedByMe!==true?'others':open?'link':meta.shared===false?'private':'shared'};
+}
+// Members of a shared wiki, including those who can only read it. Under drive.file
+// each person must select each file once; a selected folder does not cover its files.
+// Returns the positions of references this user has not opened up yet. It asks
+// Drive nothing, so it is quick for many files and reveals nothing about them.
+function dockMediaMissingPrototype(request){
+ const wikiId=dockSessionFile_(request&&request.session),user=dockMediaPrototypeUser_(),list=request.references;
+ if(!Array.isArray(list)||!list.length||list.length>200)throw Error('Invalid reference list');
+ const props=dockResumeProps_(),missing=[];
+ list.forEach((x,n)=>{if(!props.getProperty(dockRangeKey_(wikiId,user,dockRangeRef_(x))))missing.push(n);});
+ return {missing};
+}
+// After the selection: registers exactly the version the wiki refers to.
+function dockMediaAcceptPrototype(request){
+ const wikiId=dockSessionFile_(request&&request.session),wanted=dockRangeRef_(request.reference),{meta,reference}=dockLinkMeta_(wanted.id);
+ if(JSON.stringify(reference)!==JSON.stringify(wanted))throw Error('File differs from the wiki [changed]');
+ dockLinkRegister_(wikiId,wanted,meta);
+ return {accepted:true,id:wanted.id};
 }
 function dockRangeMeta_(grant){
  const ref=grant.ref,meta=dockMediaPrototypeMetadata_(ref.id,false);
