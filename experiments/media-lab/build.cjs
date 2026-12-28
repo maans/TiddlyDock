@@ -3,11 +3,14 @@ const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const crypto=require('node:crypto'),zlib=require('node:zlib'),assert=require('node:assert/strict');
 const root=path.resolve(__dirname,'../..'),forge=path.resolve(process.argv[2]);
 const read=file=>fs.readFileSync(path.resolve(root,file),'utf8');
-const out=path.resolve(root,'build/media-lab');
+// LAB_USERS (two SHA-256 values, owner first) builds the shared wiki test instead.
+const users=process.env.LAB_USERS?JSON.parse(process.env.LAB_USERS):null;
+assert(!users||Array.isArray(users)&&users.length===2&&new Set(users).size===2&&users.every(x=>/^[a-f0-9]{64}$/.test(x)));
+const out=path.resolve(root,users?'build/shared-wiki':'build/media-lab');
 fs.mkdirSync(out,{recursive:true});
 const key=process.env.LAB_KEY;
 // The address itself is not needed; the server compares SHA-256 values.
-const owner=process.env.LAB_OWNER_SHA256||(process.env.LAB_OWNER?crypto.createHash('sha256').update(process.env.LAB_OWNER.toLowerCase()).digest('hex'):'');
+const owner=users?users[0]:process.env.LAB_OWNER_SHA256||(process.env.LAB_OWNER?crypto.createHash('sha256').update(process.env.LAB_OWNER.toLowerCase()).digest('hex'):'');
 assert(/^[a-f0-9]{64}$/.test(owner)&&/^[a-f0-9]{16}$/.test(key||''));
 const files=['pdf.js','pdf-worker.js'];
 for(const [i,name] of files.entries()){
@@ -56,7 +59,7 @@ function fixtures(){
  },300);`;
 }
 const bundle=require('esbuild').buildSync({
- nodePaths:(process.env.NODE_PATH||'').split(path.delimiter).filter(Boolean),stdin:{contents:read(__dirname+'/host.js')+fixtures(),resolveDir:__dirname},write:false,bundle:true,platform:'browser',minify:true,
+ nodePaths:(process.env.NODE_PATH||'').split(path.delimiter).filter(Boolean),stdin:{contents:read(__dirname+'/host.js').replace("'Vælg kun mappen TiddlyDock Media Lab '+LAB_SUFFIX",x=>users?"'Vælg mappen TiddlyDock delt wiki '+LAB_SUFFIX":x)+fixtures(),resolveDir:__dirname},write:false,bundle:true,platform:'browser',minify:true,
  define:{LAB_SUFFIX:JSON.stringify(key.slice(-6))},
  alias:{'lab-viewer':stage+'/experiments/media-lab/viewer.js','suite-modules':path.resolve(root,'build/suite-modules.json'),
  '$:/plugins/huwiki/media-services':stage+'/plugins/media-services/src'}
@@ -79,14 +82,15 @@ function largeBrowser(source){
 }
 const seed=read(forge+'/core/empty.html').replace(/(<script class="tiddlywiki-tiddler-store" type="application\/json">\[)/,(_,start)=>start+JSON.stringify({
  title:'Media Lab',text:'Private medier kræver den godkendte TiddlyDock-testvært. En lokal HTML-kopi indeholder kun referencer.'
-})+',');
+})+(users?','+JSON.stringify({title:'$:/language',text:'$:/languages/da-DK'}):'')+',');
 assert(seed.includes('Private medier kræver'));
 function packed(text){return JSON.stringify(zlib.gzipSync(text).toString('base64'));}
 const server=[
- 'const LAB_START=labUnpack_('+packed(startScript)+');',
+ users?'':'const LAB_START=labUnpack_('+packed(startScript)+');',
  'const LAB_OWNER='+JSON.stringify(owner)+',LAB_KEY='+JSON.stringify('dock.lab.'+key)+';',
  'function labUnpack_(data){return Utilities.ungzip(Utilities.newBlob(Utilities.base64Decode(data),"application/gzip")).getDataAsString("UTF-8");}',
- read(__dirname+'/server.js').replace('LAB_SEED',()=> 'labUnpack_('+packed(seed)+')'),
+ users?'const LAB_USERS='+JSON.stringify(users)+',LAB_PAGE='+JSON.stringify(read('experiments/shared-wiki/page.html'))+';':'',
+ (users?read('experiments/shared-wiki/server.js'):read(__dirname+'/server.js')).replace('LAB_SEED',()=> 'labUnpack_('+packed(seed)+')'),
  read('src/App.js').split('function dockReadAudio(')[0]
  .replace('function dockOpenWiki(', 'function dockOpenWiki_(')
  .replace('return dockFileId_(data.fileId);','return labWiki_(dockFileId_(data.fileId));')
@@ -102,14 +106,14 @@ const server=[
  read('experiments/media-upload/MediaUpload.js').split('function dockMediaReservePrototype')[0]
  .replace('function dockMediaPrototypeFolder_(folderId) {',"function dockMediaPrototypeFolder_(folderId) { if(!folderId||folderId!==labIds_().folder)throw Error('Wrong lab folder');"),
  read('src/Create.js').replaceAll(/^function (dock\w*[a-zA-Z])\(/gm,'function $1_(').replace(/dockDriveTemplate\(/g,'dockDriveTemplate_('),
- read('experiments/large-wiki/LargeWiki.js').replace('function dockLargeCommitPrototype(','function dockLargeCommitPrototype_(').replace('script:dockBrowserScript_()',()=>'script:labUnpack_('+packed(saveScript)+')+dockBrowserScript_()'),
+ users?'':read('experiments/large-wiki/LargeWiki.js').replace('function dockLargeCommitPrototype(','function dockLargeCommitPrototype_(').replace('script:dockBrowserScript_()',()=>'script:labUnpack_('+packed(saveScript)+')+dockBrowserScript_()'),
  ...['RangeRead','ResumableHost'].map(x=>read('experiments/media-upload/'+x+'.js'))
 ].join('\n');
 new vm.Script(server);
 const exposed=Array.from(server.matchAll(/^function (\w+)\(/gm),m=>m[1]).filter(x=>!x.endsWith('_')).sort();
-assert.deepEqual(exposed,['doGet','labOpen','dockPickerConfig','dockSaveSession','labLargeCommit','labLargeCreate','labLargeList','labLargeOpen','dockLargeProbePrototype','dockLargeSavePrototype',...['MediaSelectFolder','MediaLink','MediaMissing','MediaAccept','RangeCheck','RangeRead','RangeGrant','ResumeStart','ResumeDirect','ResumeProbe','ResumeChunk','ResumeConfirm'].map(x=>'dock'+x+'Prototype')].sort());
+assert.deepEqual(exposed,['doGet','dockPickerConfig','dockSaveSession',...(users?['sharedOpen','sharedSetup']:['labOpen','labLargeCommit','labLargeCreate','labLargeList','labLargeOpen','dockLargeProbePrototype','dockLargeSavePrototype']),...['MediaSelectFolder','MediaLink','MediaMissing','MediaAccept','RangeCheck','RangeRead','RangeGrant','ResumeStart','ResumeDirect','ResumeProbe','ResumeChunk','ResumeConfirm'].map(x=>'dock'+x+'Prototype')].sort());
 const manifest=JSON.parse(read('migration/appsscript.json'));
-manifest.webapp.access='MYSELF';
+manifest.webapp.access=users?'ANYONE':'MYSELF';
 fs.writeFileSync(out+'/appsscript.json',JSON.stringify(manifest,null,2));
 fs.writeFileSync(out+'/Lab.js',server);
 console.log('Lab build verified',exposed.length);

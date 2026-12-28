@@ -5,23 +5,26 @@ const sha=b=>crypto.createHash('sha256').update(b).digest('hex');
 const signed=b=>Array.from(new Int8Array(b.buffer,b.byteOffset,b.length));
 const blob=v=>{const b=Buffer.from(v);return {raw:b,getBytes:()=>signed(b),getDataAsString:()=>b.toString('utf8')};};
 module.exports=function create({file,owner}){
- const files=new Map(),uploads=new Map(),props={user:new Map(),script:new Map([
+ const files=new Map(),uploads=new Map(),props={users:new Map([[owner,new Map()]]),get user(){if(!this.users.has(account))this.users.set(account,new Map());return this.users.get(account);},script:new Map([
   ['TIDDLYDOCK_GCP_PROJECT_NUMBER','123456'],['TIDDLYDOCK_PICKER_API_KEY','AIza'+'x'.repeat(35)]])};
  const origins={upload:true,read:true};let cutUpload=0,expireToken=false,refuseOrigin=false;
  const stats={directUpload:0,directRead:0,serverChunks:0,rangeBytes:0,wholeMediaReads:0,wikiSaves:0,bumps:0};
  const unpicked=new Set();let beforeCommit=null,beforeRead=null,loseAnswer=false,bumpAfterRange=0,denied=false,next=0,account=owner;
  const newId=()=>'LocalFile'+String(++next).padStart(8,'0');
+ // drive.file per account: a file is known to its creator and to those who selected it.
+ const picks=new Set(),bearer=who=>who===owner?'local-only':'local-only-'+who,whose=h=>[account,...props.users.keys()].find(who=>h==='Bearer '+bearer(who));
+ const knows=(who,id,f)=>!unpicked.has(id)&&((f.by||owner)===who||picks.has(who+' '+id));
  const store=p=>{const v=props[p];return {deleteProperty:k=>{v.delete(k);},getProperty:k=>v.get(k)??null,setProperty:(k,x)=>{v.set(k,String(x));}};};
  const lock={tryLock:()=>true,releaseLock(){}};
  function meta(id,f){
   const folder=f.mimeType==='application/vnd.google-apps.folder';
-  return {id,name:f.name,mimeType:f.mimeType,parents:f.parents,trashed:false,appProperties:f.appProperties,shared:!!f.shared,ownedByMe:f.ownedByMe!==false,permissions:(f.permissions||['user']).map(type=>({type})),version:String(f.version),
+  return {id,name:f.name,mimeType:f.mimeType,parents:f.parents,trashed:false,appProperties:f.appProperties,shared:!!f.shared,ownedByMe:f.ownedByMe!==false&&(f.by||owner)===account,permissions:(f.permissions||['user']).map(type=>({type})),version:String(f.version),
    ...(folder?{}:{size:String(f.data.length),sha256Checksum:sha(f.data)}),
    capabilities:{canEdit:true,canModifyContent:true,canAddChildren:folder,canDownload:!folder}};
  }
  function fetch(url,opts={}){
   if(opts.headers.Origin&&refuseOrigin)throw Error('Attribute provided with invalid value: Header:Origin');
-  if(opts.headers.Authorization!=='Bearer local-only')throw Error('Missing authorization');
+  if(whose(opts.headers.Authorization)!==account)throw Error('Missing authorization');
   const res=(code,body='',headers={})=>({getResponseCode:()=>code,getAllHeaders:()=>headers,getBlob:()=>blob(body),getContentText:()=>Buffer.from(body).toString('utf8')});
   const json=(code,v,h)=>res(code,JSON.stringify(v),h),u=new URL(url),method=opts.method||'get';
   if(u.origin!=='https://www.googleapis.com')throw Error('Unexpected host');
@@ -29,8 +32,9 @@ module.exports=function create({file,owner}){
   if(u.pathname.startsWith('/upload/drive/v3/files')&&u.searchParams.get('uploadType')==='resumable'){
    const key=u.searchParams.get('upload_id'),target=u.pathname.split('/')[5];
    if(!key){
-    if(target&&!files.has(target))return res(404);
-    const session=crypto.randomUUID();uploads.set(session,{...JSON.parse(opts.payload),target,origin:opts.headers.Origin||null,size:Number(opts.headers['X-Upload-Content-Length']),got:Buffer.alloc(0)});
+    if(target&&(!files.has(target)||!knows(account,target,files.get(target))))return res(404);
+    const parent=JSON.parse(opts.payload).parents?.[0];if(parent&&!knows(account,parent,files.get(parent)))return res(404);
+    const session=crypto.randomUUID();uploads.set(session,{...JSON.parse(opts.payload),target,by:account,origin:opts.headers.Origin||null,size:Number(opts.headers['X-Upload-Content-Length']),got:Buffer.alloc(0)});
     // Parameter order and extra routing field as Google may return them.
     return res(200,'',{Location:'https://www.googleapis.com/upload/drive/v3/files'+(target?'/'+target:'')+'?upload_id='+session+'&upload_protocol=resumable&uploadType=resumable'});
    }
@@ -47,11 +51,11 @@ module.exports=function create({file,owner}){
   }
   if(u.pathname==='/drive/v3/files'&&method==='post'){
    const d=JSON.parse(opts.payload),id=newId();
-   files.set(id,{name:d.name,mimeType:d.mimeType,parents:d.parents||['LocalRoot0000'],data:Buffer.alloc(0),version:1});
+   files.set(id,{name:d.name,mimeType:d.mimeType,parents:d.parents||['LocalRoot0000'],data:Buffer.alloc(0),version:1,by:account});
    return json(200,{id});
   }
   const id=u.pathname.split('/').pop(),f=files.get(id);
-  if(!f||unpicked.has(id))return json(404,{});
+  if(!f||!knows(account,id,f))return json(404,{});
   const media=f.mimeType!=='text/html'&&f.data.length>0;
   if(denied&&media)return json(403,{});
   if(method==='patch'){f.data=Buffer.from(opts.payload);f.version++;stats.wikiSaves++;return json(200,meta(id,f));}
@@ -67,7 +71,7 @@ module.exports=function create({file,owner}){
   if(up.got.length<up.size)return false;
   up.done=true;
   if(up.target){const f=files.get(up.target);f.data=up.got;f.version++;stats.wikiSaves++;return true;}
-  files.set(up.id,{name:up.name,mimeType:up.mimeType,parents:up.parents,appProperties:up.appProperties,data:up.got,version:1});
+  files.set(up.id,{name:up.name,mimeType:up.mimeType,parents:up.parents,appProperties:up.appProperties,data:up.got,version:1,by:up.by,shared:!!files.get(up.parents?.[0])?.shared});
   return true;
  }
  // What the browser itself sees at www.googleapis.com, with real CORS rules.
@@ -92,9 +96,9 @@ module.exports=function create({file,owner}){
    req.on('end',()=>{if(!cut)end(accept(up,Buffer.concat(parts))?200:308);});
    return;
   }
-  if(req.headers.authorization!=='Bearer local-only'||expireToken){expireToken=false;return end(401);}
+  const who=whose(req.headers.authorization);if(!who||expireToken){expireToken=false;return end(401);}
   const id=u.pathname.split('/').pop(),f=files.get(id);
-  if(!f||unpicked.has(id))return end(404);
+  if(!f||!knows(who,id,f))return end(404);
   if(denied)return end(403);
   if(beforeRead&&u.searchParams.get('alt')==='media'){beforeRead();beforeRead=null;}
   if(u.searchParams.get('alt')!=='media')return end(200,JSON.stringify(meta(id,f)),{'Content-Type':'application/json'});
@@ -105,7 +109,7 @@ module.exports=function create({file,owner}){
  const email=()=>({getEmail:()=>account});
  const context=vm.createContext({console,HtmlService:{createHtmlOutput:html=>({html,setTitle(){return this;}})},
   Session:{getEffectiveUser:email,getActiveUser:email},
-  ScriptApp:{getOAuthToken:()=>'local-only',getService:()=>({getUrl:()=>'https://script.google.com/macros/s/local/dev'})},
+  ScriptApp:{getOAuthToken:()=>bearer(account),getService:()=>({getUrl:()=>'https://script.google.com/macros/s/local/dev'})},
   PropertiesService:{getUserProperties:()=>store('user'),getScriptProperties:()=>store('script')},
   LockService:{getUserLock:()=>lock,getScriptLock:()=>lock},UrlFetchApp:{fetch},
   Utilities:{getUuid:()=>crypto.randomUUID(),DigestAlgorithm:{SHA_256:1},Charset:{UTF_8:1},newBlob:blob,
@@ -130,7 +134,7 @@ module.exports=function create({file,owner}){
   restore(name,data){const f=find(name)[1];f.data=data;f.version++;},
   // As a member under drive.file: media is unknown until selected, and nothing is registered.
   forget(){for(const k of [...props.user.keys()])if(k.startsWith('dock.range.'))props.user.delete(k);for(const [id,f] of files)if(f.mimeType!=='text/html'&&!f.mimeType.endsWith('folder'))unpicked.add(id);},
-  picked(ids){for(const id of ids)unpicked.delete(id);},
+  picked(ids,who=owner){for(const id of ids){unpicked.delete(id);picks.add(who+' '+id);}},
   page:()=>context.doGet().html,beforeCommit(f){beforeCommit=f;},beforeRead(f){beforeRead=f;},
   lose(){loseAnswer=true;},properties:()=>props.user,byId:id=>files.get(id),
   bump(n){bumpAfterRange=n;},deny(v){denied=v;},as(v){account=v||owner;}

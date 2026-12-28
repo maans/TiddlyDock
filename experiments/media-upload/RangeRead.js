@@ -23,9 +23,9 @@ function dockRangeGrant_(request){
  let grant;try{grant=JSON.parse(raw);}catch(_){throw Error('Invalid media registration');}
  if(grant.wikiId!==wikiId||grant.user!==user||JSON.stringify(grant.reference)!==JSON.stringify(ref))throw Error('Invalid media registration');
  if(grant.linked===true)return {ref,linked:true,driveMime:String(grant.driveMime)};
- return {ref,folderId:dockFileId_(grant.folderId)};
+ return {ref,driveMime:ref.mime};
 }
-// A linked file stays where the user keeps it: it may be moved or shared, but it
+// Uploaded and linked files alike may be moved and shared afterwards, but a file
 // must still be the same bytes, the same type and downloadable for this user.
 function dockRangeVerifyLinked_(ref,driveMime,meta){
  if(!meta||meta.id!==ref.id||meta.trashed||meta.mimeType!==driveMime||Number(meta.size)!==ref.size||meta.sha256Checksum!==ref.revision||!meta.capabilities||meta.capabilities.canDownload!==true)throw Error('Linked media unavailable or changed');
@@ -77,8 +77,7 @@ function dockMediaAcceptPrototype(request){
 }
 function dockRangeMeta_(grant){
  const ref=grant.ref,meta=dockMediaPrototypeMetadata_(ref.id,false);
- if(grant.linked)dockRangeVerifyLinked_(ref,grant.driveMime,meta);
- else dockResumeVerifyMeta_({...ref,folderId:grant.folderId},meta);
+ dockRangeVerifyLinked_(ref,grant.driveMime,meta);
  // Drive's monotonically increasing version detects changes during read,
  // including changes that return to the same content checksum.
  if(typeof meta.version!=='string'||!/^[0-9]+$/.test(meta.version))throw Error('Drive version unavailable');

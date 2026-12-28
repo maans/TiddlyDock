@@ -1,0 +1,29 @@
+<!doctype html><html lang="da"><meta charset="utf-8"><title>Delt wiki</title>
+<style>body{font:16px/1.5 system-ui;max-width:680px;margin:24px auto;padding:0 16px;color:#123831}button{font:inherit;min-height:44px;background:#15584c;color:#fff;border:0;border-radius:6px;padding:8px 14px}button:disabled{opacity:.5}[hidden]{display:none}#say{color:#842014}</style>
+<h1>Delt testwiki</h1><p id="who"></p><p id="share" hidden></p><button id="go"></button><p id="say" role="status"></p>
+<script>
+(function(){
+ var state=SHARED_STATE,$=function(id){return document.getElementById(id);},pick=false;
+ function call(name){return new Promise(function(ok,no){google.script.run.withSuccessHandler(ok).withFailureHandler(no)[name]();});}
+ function draw(){
+  $('who').textContent=state.owner?'Du ejer testwikien.':'Du er medlem af den delte wiki.';
+  $('go').hidden=!state.ready&&!state.owner;$('go').textContent=!state.ready?'Opret testwikien':pick?'Vælg wikien i Google Drev':'Åbn wikien';
+  $('say').textContent=pick?(state.owner?'Google har ikke givet adgang til wikien.':'Første gang skal du vælge wikien i Googles vindue. Er den der ikke, er den ikke delt med din konto endnu.'):!state.ready&&!state.owner?'Ejeren har ikke oprettet wikien endnu.':'';
+  $('share').hidden=!(state.owner&&state.folder);$('share').replaceChildren();
+  if(state.owner&&state.folder){var a=document.createElement('a');a.textContent='Åbn mappen på Drev';a.href='https://drive.google.com/drive/folders/'+state.folder;a.target='_blank';a.rel='noopener';$('share').append(a,' og del den som redaktør med den anden konto. Filer, du uploader i wikien, lægges også her.');}
+ }
+ function api(){return new Promise(function(ok,no){if(window.gapi)return ok();var s=document.createElement('script');s.src='https://apis.google.com/js/api.js';s.onload=ok;s.onerror=function(){no(Error('Google kunne ikke hentes'));};document.head.appendChild(s);}).then(function(){return new Promise(function(ok,no){gapi.load('picker',{callback:ok,onerror:no,timeout:15000,ontimeout:no});});});}
+ function choose(){
+  return Promise.all([call('dockPickerConfig'),api()]).then(function(x){var c=x[0],p=google.picker;return new Promise(function(ok){
+   new p.PickerBuilder().addView(new p.DocsView(p.ViewId.DOCS).setMode(p.DocsViewMode.LIST).setFileIds(state.wiki)).setAppId(c.projectNumber).setDeveloperKey(c.apiKey).setOAuthToken(c.oauthToken).setOrigin(google.script.host.origin||location.origin)
+    .setTitle('Vælg testwikien').setCallback(function(d){if(d.action===p.Action.CANCEL)ok(false);if(d.action===p.Action.PICKED)ok(true);}).build().setVisible(true);});});
+ }
+ function open(){return call('sharedOpen').then(function(r){if(r.html){document.open();document.write(r.html);document.close();return;}state=r;pick=!!r.needsPicker;draw();});}
+ $('go').onclick=function(){
+  var b=$('go');b.disabled=true;$('say').textContent='';
+  (!state.ready?call('sharedSetup').then(function(r){state=r;draw();}):pick?choose().then(function(ok){return ok?open():null;}):open())
+   .catch(function(e){$('say').textContent=e&&e.message||'Det lykkedes ikke. Prøv igen.';}).then(function(){var g=$('go');if(g)g.disabled=false;});
+ };
+ draw();
+})();
+</script></html>

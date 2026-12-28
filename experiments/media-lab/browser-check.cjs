@@ -47,7 +47,7 @@ const errors=[],done=[];const ok=t=>{done.push(t);console.log('ok',done.length,'
  }
  let page=await open();
  const panel=page.locator('#media-lab'),box=page.locator('.forge-lightbox');
- await panel.getByRole('button',{name:'Vælg privat testmappe'}).click();
+ await panel.getByRole('button',{name:'Vælg testmappe'}).click();
  await panel.getByText('Testmappen er klar').waitFor();
  lab.cut(Math.floor(Math.max(...names.map(n=>source(n).length))/3));
  for(const name of names){
@@ -179,7 +179,7 @@ const errors=[],done=[];const ok=t=>{done.push(t);console.log('ok',done.length,'
  ok('existing Drive files are linked without copying; moving is fine, changed content must be chosen again');
  // The fallback for uploads: no CORS answer, and Apps Script refusing the header.
  await page.setViewportSize({width:1200,height:850});await page.evaluate(id=>{window.localFolder=id;},lab.folder());
- await p2.getByRole('button',{name:'Vælg privat testmappe'}).click();await p2.getByText('Testmappen er klar').waitFor();
+ await p2.getByRole('button',{name:'Vælg testmappe'}).click();await p2.getByText('Testmappen er klar').waitFor();
  for(const [title,on,off] of [['Uden CORS',()=>{lab.origins.upload=false;},()=>{lab.origins.upload=true;}],['Uden Origin',()=>lab.refuse(true),()=>lab.refuse(false)]]){
   const before=lab.stats.serverChunks;on();
   await p2.locator('input[type=file]').setInputFiles(path.join(dir,wav));await p2.getByLabel('Ny titel').fill(title);

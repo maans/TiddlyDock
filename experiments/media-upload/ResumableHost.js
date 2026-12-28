@@ -142,7 +142,7 @@ function dockResumeChunkPrototype(request){
 function dockResumeVerifyMeta_(state,meta){
  // A full SHA-256 from the stored Drive object is required; no large
  // whole-file readback or silent fallback to matching size alone.
- if(!meta||meta.id!==state.id||meta.trashed||meta.mimeType!==state.mime||Number(meta.size)!==state.size||meta.sha256Checksum!==state.revision||!Array.isArray(meta.parents)||meta.parents.length!==1||meta.parents[0]!==state.folderId||meta.shared!==false||meta.driveId||!meta.capabilities||meta.capabilities.canDownload!==true)throw Error('Drive large media verification failed');
+ if(!meta||meta.id!==state.id||meta.trashed||meta.mimeType!==state.mime||Number(meta.size)!==state.size||meta.sha256Checksum!==state.revision||!Array.isArray(meta.parents)||meta.parents.length!==1||meta.parents[0]!==state.folderId||meta.driveId||!meta.capabilities||meta.capabilities.canDownload!==true)throw Error('Drive large media verification failed');
 }
 function dockResumeConfirmPrototype(request){
  return dockResumeLocked_(()=>{

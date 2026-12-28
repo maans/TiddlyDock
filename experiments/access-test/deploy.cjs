@@ -5,7 +5,7 @@ const {runClasp,createConfig,CLASP_VERSION}=require('../../scripts/release/deplo
 const {sha256,verifyRemote}=require('../../scripts/release/artifact.cjs');
 const NAME='TiddlyDock access test (two accounts)';
 const scopes=text=>JSON.stringify([...JSON.parse(text).oauthScopes].sort());
-function publish({target,files,manifestFile,env=process.env},runner=runClasp){
+function publish({name=NAME,target,files,manifestFile,env=process.env},runner=runClasp){
  const {APPS_SCRIPT_ID:scriptId='',CLASPRC_JSON:auth=''}=env;
  if(!/^[A-Za-z0-9_-]{10,200}$/.test(scriptId)||sha256(scriptId)!==target.projectFingerprint)throw Error('This is not the approved test project.');
  try{if(!JSON.parse(auth).constructor)throw 0;}catch(_){throw Error('Missing or invalid CLASPRC_JSON secret.');}
@@ -20,19 +20,19 @@ function publish({target,files,manifestFile,env=process.env},runner=runClasp){
   const read=dir=>Object.fromEntries(fs.readdirSync(dir).filter(x=>!x.startsWith('.')).map(x=>[x,fs.readFileSync(path.join(dir,x),'utf8')]));
   const push=wanted=>{const at=folder(),names=Object.keys(wanted);for(const x of names)fs.writeFileSync(path.join(at.src,x),wanted[x]);run(at,names,'push','--force');verifyRemote(pull(),wanted);};
   const list=()=>JSON.parse(run(folder(),['**/*'],'list-deployments')).map(x=>({id:x.deploymentId,version:x.versionNumber??null,name:x.description||''}));
-  const before=list(),mine=before.filter(x=>x.name===NAME),head=read(pull());
+  const before=list(),mine=before.filter(x=>x.name===name),head=read(pull());
   if(mine.length>1||!Object.keys(head).includes('appsscript.json'))throw Error('Unexpected project state.');
   let result;
   try{
    push(files);
-   const version=JSON.parse(run(folder(),['**/*'],'create-version',NAME)).versionNumber;
+   const version=JSON.parse(run(folder(),['**/*'],'create-version',name)).versionNumber;
    if(!Number.isSafeInteger(version)||version<1)throw Error('No valid version number.');
    verifyRemote(pull('--versionNumber',String(version)),files);
-   const made=JSON.parse(run(folder(),['**/*'],'create-deployment','--versionNumber',String(version),'--description',NAME,...(mine.length?['--deploymentId',mine[0].id]:[])));
+   const made=JSON.parse(run(folder(),['**/*'],'create-deployment','--versionNumber',String(version),'--description',name,...(mine.length?['--deploymentId',mine[0].id]:[])));
    if(!/^AKfy[A-Za-z0-9_-]{10,200}$/.test(made.deploymentId||'')||made.versionNumber!==version||mine.length&&made.deploymentId!==mine[0].id)throw Error('Unexpected deployment response.');
    result={version,url:'https://script.google.com/macros/s/'+made.deploymentId+'/exec'};
   }finally{push(head);}
-  const others=x=>JSON.stringify(x.filter(d=>d.name!==NAME).sort((a,b)=>a.id<b.id?-1:1));
+  const others=x=>JSON.stringify(x.filter(d=>d.name!==name).sort((a,b)=>a.id<b.id?-1:1));
   if(others(list())!==others(before))throw Error('Another deployment changed during this run.');
   return result;
  }finally{fs.rmSync(work,{recursive:true,force:true});}

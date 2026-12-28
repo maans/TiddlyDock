@@ -22,10 +22,10 @@
    if(typeof folder!=='string'||!/^[A-Za-z0-9_-]{10,200}$/.test(folder))throw Error('Invalid folder selection');
    const result=await rpc('dockMediaSelectFolderPrototype',{folderId:folder});
    if(!result||typeof result.destination!=='string'||!result.destination)throw Error('Destination not authorized');
-   destination={folder,token:result.destination};return true;
+   destination={folder,token:result.destination,shared:result.shared===true};return true;
   }finally{selecting=false;}
  }
- function getStatus(mime){return Object.freeze({destinationSelected:!!destination,canUpload:typeof mime==='string'&&pattern.test(mime)&&isRendererReady(mime)===true&&!selecting&&!active,maxSize});}
+ function getStatus(mime){return Object.freeze({destinationSelected:!!destination,destinationShared:!!destination&&destination.shared,canUpload:typeof mime==='string'&&pattern.test(mime)&&isRendererReady(mime)===true&&!selecting&&!active,maxSize});}
  async function uploadFile({title,name,blob,signal,onProgress=()=>{}}={}){
   if(!(blob instanceof Blob)||!getStatus(blob.type).canUpload||!destination||typeof title!=='string'||!title.trim()||typeof name!=='string'||!name.trim()||name.length>255||/[\x00-\x1f\x7f/\\]/.test(name)||!Number.isSafeInteger(blob.size)||blob.size<1||blob.size>maxSize)throw Error('Direct media upload unavailable or invalid');
   active=true;

@@ -24,8 +24,9 @@ function dockMediaPrototypeWiki_(session) {
 }
 function dockMediaPrototypeFolder_(folderId) {
   const id=dockFileId_(folderId),meta=dockMediaPrototypeMetadata_(id,false);
-  // First phase: private My Drive only. Shared folders require a separate explicit UX.
-  if(!meta||meta.id!==id||meta.trashed||meta.mimeType!=='application/vnd.google-apps.folder'||meta.shared!==false||meta.driveId||!meta.capabilities||meta.capabilities.canAddChildren!==true)throw Error('Choose a private writable My Drive folder');
+  // A shared folder is fine: the page says so before anything is uploaded, and the
+  // app never changes the sharing itself. Shared drives are not covered yet.
+  if(!meta||meta.id!==id||meta.trashed||meta.mimeType!=='application/vnd.google-apps.folder'||meta.driveId||!meta.capabilities||meta.capabilities.canAddChildren!==true)throw Error('Choose a writable My Drive folder');
   return id;
 }
 function dockMediaPrototypeUser_(){return dockHash_(Utilities.newBlob(dockUser_()).getBytes());}
@@ -47,7 +48,7 @@ function dockMediaPrototypeDescriptor_(request){
 // This checks real drive.file access; Picker action itself is not a cryptographic proof.
 function dockMediaSelectFolderPrototype(request){
   const wikiId=dockMediaPrototypeWiki_(request&&request.session),folderId=dockMediaPrototypeFolder_(request.folderId);
-  return {destination:dockMediaPrototypeToken_({version:1,purpose:'media-folder',wikiId,user:dockMediaPrototypeUser_(),folderId,expires:Date.now()+3600000})};
+  return {destination:dockMediaPrototypeToken_({version:1,purpose:'media-folder',wikiId,user:dockMediaPrototypeUser_(),folderId,expires:Date.now()+3600000}),shared:dockMediaPrototypeMetadata_(folderId,false).shared!==false};
 }
 function dockMediaReservePrototype(request){
   const wikiId=dockMediaPrototypeWiki_(request&&request.session),folder=dockMediaPrototypeVerify_(request.destination,'media-folder',wikiId),folderId=dockMediaPrototypeFolder_(folder.folderId),descriptor=dockMediaPrototypeDescriptor_(request);
@@ -56,7 +57,7 @@ function dockMediaReservePrototype(request){
   return {reservation:dockMediaPrototypeToken_({version:1,purpose:'media-upload',wikiId,user:dockMediaPrototypeUser_(),folderId,id:dockFileId_(ids[0]),expires:Date.now()+3600000,...descriptor})};
 }
 function dockMediaPrototypeConfirm_(claim,meta){
-  if(!meta||meta.id!==claim.id||meta.trashed||meta.mimeType!==claim.mime||Number(meta.size)!==claim.size||!Array.isArray(meta.parents)||meta.parents.length!==1||meta.parents[0]!==claim.folderId||meta.shared!==false||meta.driveId||!meta.capabilities||meta.capabilities.canDownload!==true)throw Error('Drive did not confirm private media metadata');
+  if(!meta||meta.id!==claim.id||meta.trashed||meta.mimeType!==claim.mime||Number(meta.size)!==claim.size||!Array.isArray(meta.parents)||meta.parents.length!==1||meta.parents[0]!==claim.folderId||meta.driveId||!meta.capabilities||meta.capabilities.canDownload!==true)throw Error('Drive did not confirm private media metadata');
   if(meta.sha256Checksum&&meta.sha256Checksum!==claim.revision)throw Error('Drive media checksum mismatch');
   // Small-file prototype deliberately proves actual authorized readback byte-for-byte.
   const r=dockMediaPrototypeRequest_('https://www.googleapis.com/drive/v3/files/'+encodeURIComponent(claim.id)+'?alt=media&supportsAllDrives=true');
@@ -91,7 +92,7 @@ function dockMediaReadPrototype(request) {
   if(!ref||Object.keys(ref).sort().join(',')!=='id,mime,revision,size,storage,version'||ref.version!==1||ref.storage!=='tiddlydock')throw Error('Invalid media reference');
   dockMediaPrototypeDescriptor_({name:'media',mime:ref.mime,size:ref.size,revision:ref.revision});
   const id=dockFileId_(ref.id),meta=dockMediaPrototypeMetadata_(id,false);
-  if(!meta||meta.id!==id||meta.trashed||meta.mimeType!==ref.mime||Number(meta.size)!==ref.size||meta.shared!==false||meta.driveId||!meta.capabilities||meta.capabilities.canDownload!==true||(meta.sha256Checksum&&meta.sha256Checksum!==ref.revision))throw Error('Private media unavailable or changed');
+  if(!meta||meta.id!==id||meta.trashed||meta.mimeType!==ref.mime||Number(meta.size)!==ref.size||meta.driveId||!meta.capabilities||meta.capabilities.canDownload!==true||(meta.sha256Checksum&&meta.sha256Checksum!==ref.revision))throw Error('Private media unavailable or changed');
   const r=dockMediaPrototypeRequest_('https://www.googleapis.com/drive/v3/files/'+encodeURIComponent(id)+'?alt=media&supportsAllDrives=true');
   if(r.getResponseCode()!==200)throw Error('Private media read failed');
   const bytes=r.getBlob().getBytes();
