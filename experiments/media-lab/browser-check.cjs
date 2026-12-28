@@ -156,6 +156,7 @@ const errors=[],done=[];const ok=t=>{done.push(t);console.log('ok',done.length,'
  const local=fs.readFileSync(await download.path(),'utf8');
  assert(local.includes('tiddlywiki-tiddler-store')&&local.includes(region)&&!local.includes('__TIDDLYDOCK_CONTEXT__='));
  ok('native Save still downloads a clean local HTML file');
+ await p2.getByRole('button',{name:'Fold sammen'}).click();assert.equal(await p2.locator('button:visible,input:visible').count(),1);await shot('foldet');await p2.getByRole('button',{name:'Fold ud'}).click();assert(await p2.getByRole('button',{name:'Vælg fra Drev'}).isVisible());
  await page.setViewportSize({width:390,height:760});await show(wav);await dlg.locator('.forge-media-waveform').waitFor();
  await dlg.getByRole('button',{name:'Redigér udsnit i AudioSuite'}).click();
  assert(await dlg.evaluate(d=>d.getBoundingClientRect().right<=innerWidth&&d.scrollWidth<=d.clientWidth+1),'dialog overflows on phone width');
