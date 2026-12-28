@@ -28,7 +28,7 @@ fs.writeFileSync(path.resolve(root,'build/suite-modules.json'),JSON.stringify({m
 // TiddlyWiki modules and the pinned PDF.js vendor pair are CommonJS.
 const stage=root+'/build/lab-cjs';
 for(const rel of ['experiments/media-lab/viewer.js',...files.map(x=>'plugins/instantwiki/vendor/'+x),
- ...['media-reference','direct-media-import','pdf-range','private-pdf-provider','repertoire-private-pdf','private-media-view','audiosuite-private'].map(x=>'plugins/media-services/src/'+x+'.js')]){
+ ...['media-reference','direct-media-import','pdf-range','private-pdf-provider','repertoire-private-pdf','private-media-view','private-media-widget','audiosuite-private'].map(x=>'plugins/media-services/src/'+x+'.js')]){
  fs.mkdirSync(path.dirname(stage+'/'+rel),{recursive:true});
  fs.copyFileSync(forge+'/'+rel,stage+'/'+rel);
 }

@@ -34,7 +34,7 @@ const errors=[],done=[];const ok=t=>{done.push(t);console.log('ok',done.length,'
   window.google={script:{run:make(),host:{origin:location.origin}},picker:{DocsView:View,PickerBuilder:Builder,ViewId:{},DocsViewMode:{},Action:{PICKED:'picked',CANCEL:'cancel'},Response:{DOCUMENTS:'docs'},Document:{ID:'id'}}};
   window.gapi={load:(_,o)=>(o.callback||o)()};
  });
- context.on('request',q=>{const u=q.url();if(!u.startsWith(url)&&!/^(?:blob|data):/.test(u)&&!u.startsWith('https://www.googleapis.com/')&&u!=='https://raw.githubusercontent.com/maans/TiddlyDock/main/assets/tiddlydock-64.png')outside.push(u);});
+ context.on('request',q=>{const u=q.url();if(!u.startsWith(url)&&!/^(?:blob|data):/.test(u)&&!u.startsWith('https://www.googleapis.com/')&&u!=='https://raw.githubusercontent.com/maans/TiddlyDock/main/assets/tiddlydock-64.png'&&u!=='https://example.invalid/x.png')outside.push(u);});
  async function open(){
   const page=await context.newPage();
   global.labPage=page;page.on('console',m=>{if(m.type()==='warning'&&/Waveform/.test(m.text()))errors.push(m.text());});page.on('pageerror',e=>errors.push(e.message));
@@ -122,6 +122,29 @@ const errors=[],done=[];const ok=t=>{done.push(t);console.log('ok',done.length,'
  const read=lab.stats.rangeBytes-before;await shot('pdf');await close();
  console.log('  pdf bytes read',read,'of',source(pdf).length);
  if(source(pdf).length>8*1024*1024)assert(read<source(pdf).length/4);ok('PDF renders from range reads');
+ // In the tiddlers themselves. Files above the limit wait for a click.
+ const frame=t=>page.locator('.tc-tiddler-frame[data-tiddler-title="'+t+'"]'),story=l=>page.evaluate(l=>$tw.wiki.addTiddler({title:'$:/StoryList',list:l}),l);
+ await saved(page);const edits=await page.evaluate(()=>tiddlyDockState().editSeq);
+ for(const [n,tag] of [[png,'img'],[wav,'audio'],[mp4,'video']]){
+  await story([n]);const size=source(n).length,limit=(tag==='img'?25:12)*1048576;
+  if(size>limit)await frame(n).getByRole('button',{name:/Hent|Vis billede/}).click();
+  await frame(n).locator('.forge-private-media '+tag).waitFor({timeout:60000});
+  await page.waitForFunction(([t,tag])=>{const e=document.querySelector('.tc-tiddler-frame[data-tiddler-title="'+t+'"] '+tag);return tag==='img'?e.naturalWidth>0:e.duration>0;},[n,tag]);
+  await shot('tiddler-'+tag);
+ }
+ await story([pdf]);await frame(pdf).locator('canvas').waitFor();
+ assert.equal(await page.evaluate(()=>tiddlyDockState().editSeq),edits,'rendering must not look like an edit');
+ ok('image, audio, video and PDF show in their own tiddlers without marking the wiki as changed');
+ await story([png]);await frame(png).locator('.forge-private-media img').click();await dlg.locator('img').waitFor();await close();
+ const seen=lab.stats.directRead;
+ await page.evaluate(n=>$tw.wiki.addTiddler({title:'Side',text:'[img width=120 ['+n+']] {{'+n+'}} [img[https://example.invalid/x.png]]'}),png);
+ await story(['Side']);
+ await page.waitForFunction(()=>{const l=document.querySelectorAll('.tc-tiddler-frame[data-tiddler-title="Side"] img');return l.length===3&&l[0].naturalWidth>0&&l[0].width===120&&l[1].naturalWidth>0&&l[2].getAttribute('src')==='https://example.invalid/x.png';});
+ assert.equal(lab.stats.directRead,seen);
+ await page.evaluate(()=>$tw.wiki.addTiddler({title:'Side',text:'tom'}));
+ ok('[img[...]] with width, transclusion and click to enlarge; reused without a new download; other images untouched');
+ lab.deny(true);await story(['GettingStarted']);await story([png]);await frame(png).getByText('Den private fil kunne ikke læses').waitFor();lab.deny(false);await story(['GettingStarted']);
+ ok('a cached image is not shown again after access is revoked');
  lab.deny(true);await show(png);await dlg.getByText('Den private fil kunne ikke læses').waitFor();assert.equal(await dlg.locator('img').count(),0);await close();lab.deny(false);
  ok('revoked access shows an error and no image');
  const kept=lab.data(png);lab.tamper(png);await show(png);await dlg.getByText('Den private fil kunne ikke læses').waitFor();assert.equal(await dlg.locator('img').count(),0);await close();lab.restore(png,kept);
