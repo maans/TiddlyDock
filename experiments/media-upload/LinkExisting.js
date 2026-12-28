@@ -24,8 +24,8 @@
    try{
     const r=await link(x.id);
     if(!r||r.linked!==true||!r.reference||r.reference.id!==x.id)throw Error('File not confirmed');
-    out.push(Object.freeze({ok:true,name:String(r.name||x.name||'Fil'),reference:Object.freeze({...r.reference}),sharing:['private','shared','link'].includes(r.sharing)?r.sharing:'shared'}));
-   }catch(error){out.push(Object.freeze({ok:false,name:String(x.name||'Fil'),reason:(/\[(type|owner|download|checksum|size)\]/.exec(String(error&&error.message))||[])[1]||'access'}));}
+    out.push(Object.freeze({ok:true,name:String(r.name||x.name||'Fil'),reference:Object.freeze({...r.reference}),sharing:['private','shared','link','others'].includes(r.sharing)?r.sharing:'shared'}));
+   }catch(error){out.push(Object.freeze({ok:false,name:String(x.name||'Fil'),reason:(/\[(type|download|checksum|size)\]/.exec(String(error&&error.message))||[])[1]||'access'}));}
   }
   return out;
  }});

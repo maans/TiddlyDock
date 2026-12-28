@@ -28,7 +28,7 @@ const errors=[],done=[];const ok=t=>{done.push(t);console.log('ok',done.length,'
  await context.addInitScript(folder=>{
   const make=(ok,bad)=>new Proxy({},{get:(_,k)=>k==='withSuccessHandler'?f=>make(f,bad):k==='withFailureHandler'?f=>make(ok,f):
    arg=>{window.localRpc(k,arg).then(r=>r.error?bad&&bad(Error(r.error)):ok&&ok(r.value));}});
-  class View{setIncludeFolders(){return this;}setSelectFolderEnabled(){return this;}setMode(){return this;}setOwnedByMe(){this.files=true;return this;}setMimeTypes(){return this;}}
+  class View{setIncludeFolders(){return this;}setSelectFolderEnabled(){return this;}setMode(){return this;}setOwnedByMe(){return this;}setMimeTypes(){this.files=true;return this;}setLabel(){return this;}setEnableDrives(){return this;}}
   class Builder{constructor(){for(const k of ['enableFeature','setAppId','setDeveloperKey','setOAuthToken','setOrigin','setTitle'])this[k]=()=>this;}
    addView(v){this.files=!!v.files;return this;}
    setCallback(f){this.f=f;return this;}build(){return {setVisible:()=>setTimeout(()=>this.f({action:'picked',docs:this.files?window.localPick:[{id:window.localFolder}]}),0)};}}
@@ -167,13 +167,13 @@ const errors=[],done=[];const ok=t=>{done.push(t);console.log('ok',done.length,'
   other:lab.add({name:'Andens.png',mimeType:'image/png',data:source(png),shared:true,ownedByMe:false}),doc:lab.add({name:'Noter',mimeType:'application/vnd.google-apps.document',data:Buffer.from('x')})};
  const choose=async list=>{await page.evaluate(l=>{window.localPick=l;},list.map(k=>({id:own[k],name:k})));await p2.getByRole('button',{name:'Vælg fra Drev'}).click();};
  await choose(['photo','tune','open','other','doc']);
- for(const t of ['Øvelokale.png: tilføjet (kun du kan se den på Drev)','Band live .m4a: tilføjet (delt med andre på Drev)','Lab åben.png: tilføjet (alle med linket kan se den)','other: ikke tilføjet, du ejer den ikke','doc: ikke tilføjet, filtypen'])await p2.getByText(t).waitFor();
+ for(const t of ['Øvelokale.png: tilføjet (kun du kan se den på Drev)','Band live .m4a: tilføjet (delt med andre på Drev)','Lab åben.png: tilføjet (alle med linket kan se den)','Andens.png: tilføjet (en anden ejer den og bestemmer adgangen)','doc: ikke tilføjet, filtypen'])await p2.getByText(t).waitFor();
  const uploadsBefore=lab.files().length;await story(['Øvelokale.png']);await frame('Øvelokale.png').locator('.forge-private-media img').waitFor();
  lab.change(own.photo,{name:'Nyt navn.png',parents:['EnAndenMappe1'],shared:true});await story(['GettingStarted']);await story(['Øvelokale.png']);await frame('Øvelokale.png').locator('.forge-private-media img').waitFor();
  await choose(['photo']);await p2.getByText('findes allerede i wikien').waitFor();
  lab.change(own.photo,{data:Buffer.concat([source(png),Buffer.from([7])])});await story(['GettingStarted']);await story(['Øvelokale.png']);await frame('Øvelokale.png').getByText('kunne ikke læses').waitFor();
  await choose(['photo']);await p2.getByText('opdateret til den nye version').waitFor();await frame('Øvelokale.png').locator('.forge-private-media img').waitFor();
- assert.equal(lab.files().length,uploadsBefore);await saved(page);assert(html().includes(own.tune)&&!html().includes(own.other));await story(['GettingStarted']);
+ assert.equal(lab.files().length,uploadsBefore);await saved(page);assert(html().includes(own.tune)&&html().includes(own.other)&&!html().includes(own.doc));await story(['GettingStarted']);
  ok('existing Drive files are linked without copying; moving is fine, changed content must be chosen again');
  // The fallback for uploads: no CORS answer, and Apps Script refusing the header.
  await page.setViewportSize({width:1200,height:850});await page.evaluate(id=>{window.localFolder=id;},lab.folder());

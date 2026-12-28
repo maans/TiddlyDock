@@ -15,8 +15,9 @@ test('own file is registered in place and survives moving and sharing, not chang
  for(const bad of [{sha256Checksum:'b'.repeat(64)},{mimeType:'text/html'},{trashed:true},{capabilities:{canDownload:false}}]){const before={...x.meta};Object.assign(x.meta,bad);assert.throws(()=>check(),/unavailable or changed/);Object.assign(x.meta,before);}
 });
 test('sharing is reported, and unsuitable files are refused with a reason',()=>{
- assert.equal(server({shared:true}).link().sharing,'shared');assert.equal(server({shared:true,permissions:[{type:'anyone'}]}).link().sharing,'link');
- for(const [change,why] of [[{ownedByMe:false},'owner'],[{driveId:'x'},'owner'],[{mimeType:'text/html'},'type'],[{mimeType:'image/svg+xml'},'type'],[{sha256Checksum:undefined},'checksum'],[{capabilities:{}},'download'],[{size:'0'},'size']])assert.throws(()=>server(change).link(),new RegExp('\\['+why+'\\]'));
+ assert.equal(server({shared:true}).link().sharing,'shared');
+ for(const x of [{ownedByMe:false,shared:true},{ownedByMe:undefined,driveId:'TeamDrive123'}])assert.equal(server(x).link().sharing,'others');assert.equal(server({shared:true,permissions:[{type:'anyone'}]}).link().sharing,'link');
+ for(const [change,why] of [[{mimeType:'text/html'},'type'],[{mimeType:'image/svg+xml'},'type'],[{sha256Checksum:undefined},'checksum'],[{capabilities:{}},'download'],[{size:'0'},'size']])assert.throws(()=>server(change).link(),new RegExp('\\['+why+'\\]'));
 });
 test('one refused file does not stop the others; late access is retried; cancel adds nothing',async()=>{
  let n=0;const ref=id=>({version:1,storage:'tiddlydock',id,mime:'image/png',size:1,revision:'a'.repeat(64)});

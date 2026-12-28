@@ -37,8 +37,8 @@ function dockMediaLinkPrototype(request){
  const fields=DOCK_MEDIA_PROTOTYPE_FIELDS+',ownedByMe,permissions(type)';
  const meta=dockMediaPrototypeJson_(dockMediaPrototypeRequest_('https://www.googleapis.com/drive/v3/files/'+encodeURIComponent(id)+'?supportsAllDrives=true&fields='+encodeURIComponent(fields)),[200]);
  if(meta.id!==id||meta.trashed)throw Error('File unavailable [access]');
- // First step: the user's own files. Files from others need their own design.
- if(meta.ownedByMe!==true||meta.driveId)throw Error('Only own files so far [owner]');
+ // Own files, files shared with this user and shared drives. Google has already
+ // checked that this user can read it; nothing about the sharing is changed.
  const mime=DOCK_LINK_MIME[meta.mimeType]||meta.mimeType;
  if(!DOCK_MEDIA_PROTOTYPE_MIME.test(mime))throw Error('Unsupported file type [type]');
  if(!meta.capabilities||meta.capabilities.canDownload!==true)throw Error('Download not allowed [download]');
@@ -49,7 +49,7 @@ function dockMediaLinkPrototype(request){
  dockRangeVerifyLinked_(reference,meta.mimeType,meta);
  dockResumeProps_().setProperty(dockRangeKey_(wikiId,user,reference),JSON.stringify({wikiId,user,reference,linked:true,driveMime:meta.mimeType}));
  const open=(meta.permissions||[]).some(p=>p&&p.type==='anyone');
- return {linked:true,name:String(meta.name||''),reference,sharing:open?'link':meta.shared===false?'private':'shared'};
+ return {linked:true,name:String(meta.name||''),reference,own:meta.ownedByMe===true,sharing:meta.ownedByMe!==true?'others':open?'link':meta.shared===false?'private':'shared'};
 }
 function dockRangeMeta_(grant){
  const ref=grant.ref,meta=dockMediaPrototypeMetadata_(ref.id,false);

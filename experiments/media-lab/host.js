@@ -31,8 +31,10 @@ async function chooseFolder(){
  return docs[0].id;
 }
 const TYPES='image/png,image/jpeg,image/webp,image/gif,image/avif,audio/mpeg,audio/mp3,audio/mp4,audio/x-m4a,audio/m4a,audio/wav,audio/x-wav,audio/ogg,audio/webm,audio/flac,video/mp4,video/x-m4v,video/quicktime,video/webm,application/pdf';
+const fileView=api=>new api.DocsView(api.ViewId.DOCS).setIncludeFolders(true).setSelectFolderEnabled(false).setMimeTypes(TYPES).setMode(api.DocsViewMode.LIST);
 const chooseFiles=()=>pick((builder,api)=>builder.enableFeature(api.Feature.MULTISELECT_ENABLED)
- .addView(new api.DocsView(api.ViewId.DOCS).setIncludeFolders(true).setSelectFolderEnabled(false).setOwnedByMe(true).setMimeTypes(TYPES).setMode(api.DocsViewMode.LIST))
+ .enableFeature(api.Feature.SUPPORT_DRIVES)
+ .addView(fileView(api).setOwnedByMe(true).setLabel('Mine filer')).addView(fileView(api).setOwnedByMe(false).setLabel('Delt med mig')).addView(fileView(api).setEnableDrives(true).setLabel('Fællesdrev'))
  .setTitle('Vælg billeder, lyd, video eller PDF'));
 const viewer=require('lab-viewer'),drive=require('../media-upload/DirectDrive');
 let readRoute=null;
