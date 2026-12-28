@@ -1,7 +1,7 @@
 /** Experimental Apps Script server endpoint. NOT in src/ or the release allowlist. */
 const DOCK_MEDIA_PROTOTYPE_LIMIT = 4*1024*1024;
 const DOCK_MEDIA_PROTOTYPE_MIME = /^(?:image\/(?:png|jpeg|webp|gif|avif)|audio\/(?:mpeg|mp3|mp4|wav|x-wav|ogg|webm|aac|flac|aiff|x-aiff)|video\/(?:mp4|webm)|application\/pdf)$/;
-const DOCK_MEDIA_PROTOTYPE_FIELDS = 'id,name,mimeType,trashed,size,sha256Checksum,parents,shared,driveId,capabilities(canAddChildren,canDownload)';
+const DOCK_MEDIA_PROTOTYPE_FIELDS = 'id,name,mimeType,trashed,size,sha256Checksum,version,parents,shared,driveId,capabilities(canAddChildren,canDownload)';
 function dockMediaPrototypeRequest_(endpoint,opts) {
   // Called exclusively with fixed Google endpoints plus validated Drive IDs/parameters.
   const options=Object.assign({},opts||{},{muteHttpExceptions:true,headers:{Authorization:'Bearer '+ScriptApp.getOAuthToken()}});
