@@ -31,7 +31,7 @@ const errors=[],done=[];const ok=t=>{done.push(t);console.log('ok',done.length,'
   const make=(ok,bad)=>new Proxy({},{get:(_,k)=>k==='withSuccessHandler'?f=>make(f,bad):k==='withFailureHandler'?f=>make(ok,f):
    arg=>{window.localRpc(k,arg).then(r=>r.error?bad&&bad(Error(r.error)):ok&&ok(r.value));}});
   class View{setIncludeFolders(){return this;}setSelectFolderEnabled(){return this;}setMode(){return this;}setOwnedByMe(){return this;}setMimeTypes(){this.files=true;return this;}setLabel(){return this;}setEnableDrives(){return this;}setFileIds(ids){this.ids=ids.split(',');return this;}}
-  class Builder{constructor(){for(const k of ['enableFeature','setAppId','setDeveloperKey','setOAuthToken','setOrigin','setTitle'])this[k]=()=>this;}
+  class Builder{constructor(){for(const k of ['enableFeature','setAppId','setDeveloperKey','setOAuthToken','setLocale','setOrigin','setTitle'])this[k]=()=>this;}
    addView(v){this.files=!!v.files;this.ids=v.ids;return this;}
    setCallback(f){this.f=f;return this;}build(){if(this.ids)return {setVisible:()=>window.localChoose(this.ids).then(l=>this.f(l?{action:'picked',docs:l.map(id=>({id}))}:{action:'cancel'}))};return {setVisible:()=>setTimeout(()=>this.f({action:'picked',docs:this.files?window.localPick:[{id:window.localFolder}]}),0)};}}
   window.google={script:{run:make(),host:{origin:location.origin}},picker:{DocsView:View,PickerBuilder:Builder,ViewId:{},DocsViewMode:{},Action:{PICKED:'picked',CANCEL:'cancel'},Response:{DOCUMENTS:'docs'},Document:{ID:'id',NAME:'name'},Feature:{}}};

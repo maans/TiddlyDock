@@ -15,7 +15,7 @@ async function pick(setup){
  const config=await call('dockPickerConfig'),api=google.picker;
  return new Promise(resolve=>{
   setup(new api.PickerBuilder(),api).setAppId(config.projectNumber).setDeveloperKey(config.apiKey)
-   .setOAuthToken(config.oauthToken).setOrigin(google.script.host.origin||location.origin)
+   .setOAuthToken(config.oauthToken).setLocale(String(window.$tw?.wiki.getTiddlerText('$:/language','')).includes('/en')?'en':'da').setOrigin(google.script.host.origin||location.origin)
    .setCallback(data=>{
     if(data.action===api.Action.CANCEL)return resolve(null);
     if(data.action!==api.Action.PICKED)return;
@@ -35,10 +35,13 @@ async function chooseFolder(suggestion){
  return docs[0].id;
 }
 const TYPES='image/png,image/jpeg,image/webp,image/gif,image/avif,audio/mpeg,audio/mp3,audio/mp4,audio/x-m4a,audio/m4a,audio/wav,audio/x-wav,audio/ogg,audio/webm,audio/flac,video/mp4,video/x-m4v,video/quicktime,video/webm,application/pdf';
-const fileView=api=>new api.DocsView(api.ViewId.DOCS).setIncludeFolders(true).setSelectFolderEnabled(false).setMimeTypes(TYPES).setMode(api.DocsViewMode.LIST);
+// Without folders Google lists the files themselves, newest first. With folders, all
+// folders come first and the files are easily missed, so that is a tab of its own.
+const fileView=(api,folders)=>new api.DocsView(api.ViewId.DOCS).setIncludeFolders(folders).setSelectFolderEnabled(false).setMimeTypes(TYPES).setMode(api.DocsViewMode.LIST);
 const chooseFiles=()=>pick((builder,api)=>builder.enableFeature(api.Feature.MULTISELECT_ENABLED)
  .enableFeature(api.Feature.SUPPORT_DRIVES)
- .addView(fileView(api).setOwnedByMe(true).setLabel('Mine filer')).addView(fileView(api).setOwnedByMe(false).setLabel('Delt med mig')).addView(fileView(api).setEnableDrives(true).setLabel('Fællesdrev'))
+ .addView(fileView(api,false).setOwnedByMe(true).setLabel('Mine filer')).addView(fileView(api,false).setOwnedByMe(false).setLabel('Delt med mig'))
+ .addView(fileView(api,true).setLabel('Mapper')).addView(fileView(api,true).setEnableDrives(true).setLabel('Fællesdrev'))
  .setTitle('Vælg billeder, lyd, video eller PDF'));
 // Exactly the files the wiki lacks. Google leaves out files not shared with the user.
 const chooseThese=ids=>pick((builder,api)=>builder.enableFeature(api.Feature.MULTISELECT_ENABLED)
