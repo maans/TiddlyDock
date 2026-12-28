@@ -23,6 +23,8 @@ module.exports=function assemble({root,out,users,bundle}){
  const manifest=JSON.parse(read('appsscript.json'));manifest.webapp={executeAs:'USER_ACCESSING',access:'ANYONE'};
  const files={'App.js':app,'Media.js':media,'appsscript.json':JSON.stringify(manifest,null,2)};
  for(const x of FILES)if(!files[x])files[x]=read(x);
+ // Tells the browser tab apart from the released TiddlyDock.
+ files['Kode.js']=once(files['Kode.js'],".setTitle('TiddlyDock')",".setTitle('TiddlyDock medietest')");
  fs.rmSync(out,{recursive:true,force:true});fs.mkdirSync(out,{recursive:true});
  for(const [name,text] of Object.entries(files)){if(name.endsWith('.js'))new vm.Script(text,{filename:name});fs.writeFileSync(path.join(out,name),text);}
  const all=FILES.filter(x=>x.endsWith('.js')).map(x=>files[x]).join('\n'),open=[...all.matchAll(/^function (\w+)\(([^)]*)\)/gm)].map(m=>m[1]).filter(x=>!x.endsWith('_'));

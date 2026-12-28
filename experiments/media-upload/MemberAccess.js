@@ -15,17 +15,20 @@
    catch(error){if(n>=3||!/HTTP 40[34]/.test(String(error&&error.message)))throw error;await wait(500*2**n);}
   }
  }
+ // The server answers with positions in the list it was given.
+ async function pickOut(method,field,references){
+  const out=[];
+  for(let at=0;at<references.length;at+=CHECK){
+   const part=references.slice(at,at+CHECK),r=await rpc(method,{references:part}),list=r&&r[field];
+   if(!Array.isArray(list)||list.some(n=>!Number.isInteger(n)||n<0||n>=part.length))throw Error('Invalid access answer');
+   for(const n of list)out.push(part[n]);
+  }
+  return out;
+ }
  return Object.freeze({
   batch:SHOW,
-  async missing(references){
-   const out=[];
-   for(let at=0;at<references.length;at+=CHECK){
-    const part=references.slice(at,at+CHECK),r=await rpc('dockMediaMissingPrototype',{references:part});
-    if(!r||!Array.isArray(r.missing)||r.missing.some(n=>!Number.isInteger(n)||n<0||n>=part.length))throw Error('Invalid access answer');
-    for(const n of r.missing)out.push(part[n]);
-   }
-   return out;
-  },
+  missing:references=>pickOut('dockMediaMissingPrototype','missing',references),
+  unshared:references=>pickOut('dockMediaSharingPrototype','unshared',references),
   // One Picker window with at most 50 files. Null means the member cancelled.
   async request(references,{onProgress=()=>{}}={}){
    const asked=references.slice(0,SHOW),picked=await chooseThese([...new Set(asked.map(r=>r.id))]);

@@ -31,3 +31,13 @@ test('many files: checked 200 at a time, 50 per Google window; cancel is quiet',
  const a=create({rpc:async(m,p)=>{sizes.push(p.references.length);return {missing:p.references.map((_,n)=>n)};},chooseThese:async x=>{ids=x;return null;}});
  assert.equal((await a.missing(refs)).length,230);assert.deepEqual(sizes,[200,30]);assert.equal(await a.request(refs),null);assert.equal(ids.length,50);
 });
+test('own files are compared with the people who have the wiki; nothing but positions is returned',()=>{
+ const x=server(),refs=['FileOne12345','FileTwo12345','FileSix12345','FileTen12345'].map(i=>ref(i)),p=(...ids)=>ids.map(id=>({id,type:id==='anyoneWithLink'?'anyone':'user'}));
+ const files={WikiA12345678:{ownedByMe:true,permissions:p('me','friend')},FileOne12345:{ownedByMe:true,permissions:p('me')},FileTwo12345:{ownedByMe:true,permissions:p('me','friend','x')},FileSix12345:{ownedByMe:true,permissions:p('me','anyoneWithLink')},FileTen12345:{ownedByMe:false,permissions:p('else')}};
+ x.c.UrlFetchApp.fetchAll=l=>l.map(r=>{const id=new URL(r.url).pathname.split('/').pop();return {getResponseCode:()=>files[id]?200:404,getContentText:()=>JSON.stringify({id,...files[id]})};});
+ const ask=()=>JSON.parse(JSON.stringify(x.c.dockMediaSharingPrototype({session:'A',references:refs})));
+ assert.deepEqual(ask(),{unshared:[]}); // none registered for this person
+ for(const r of refs){x.visible.add(r.id);x.c.dockMediaAcceptPrototype({session:'A',reference:r});}
+ assert.deepEqual(ask(),{unshared:[0]});
+ files.WikiA12345678.permissions=p('me');assert.deepEqual(ask(),{unshared:[]});delete files.WikiA12345678.permissions;assert.deepEqual(ask(),{unshared:[]});
+});

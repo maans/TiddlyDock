@@ -68,6 +68,29 @@ function dockMediaMissingPrototype(request){
  list.forEach((x,n)=>{if(!props.getProperty(dockRangeKey_(wikiId,user,dockRangeRef_(x))))missing.push(n);});
  return {missing};
 }
+// This user's own files that somebody with access to the wiki cannot see. Compares
+// Drive's permission IDs, which are the same for a person on every file. Returns
+// positions only; nobody's address leaves the server, and nothing is changed.
+function dockMediaSharingPrototype(request){
+ const wikiId=dockSessionFile_(request&&request.session),user=dockMediaPrototypeUser_(),list=request.references;
+ if(!Array.isArray(list)||!list.length||list.length>200)throw Error('Invalid reference list');
+ const ask=id=>({url:'https://www.googleapis.com/drive/v3/files/'+encodeURIComponent(id)+'?supportsAllDrives=true&fields='+encodeURIComponent('id,ownedByMe,permissions(id,type)'),muteHttpExceptions:true,headers:{Authorization:'Bearer '+ScriptApp.getOAuthToken()}});
+ const read=r=>{try{return r.getResponseCode()===200?JSON.parse(r.getContentText('UTF-8')):null;}catch(_){return null;}};
+ const wiki=read(UrlFetchApp.fetchAll([ask(wikiId)])[0]);
+ // Drive only lists permissions for people who may share the file.
+ if(!wiki||!Array.isArray(wiki.permissions)||wiki.permissions.length<2)return {unshared:[]};
+ const props=dockResumeProps_(),own=[];
+ list.forEach((x,n)=>{const ref=dockRangeRef_(x);if(props.getProperty(dockRangeKey_(wikiId,user,ref)))own.push([n,ref.id]);});
+ if(!own.length)return {unshared:[]};
+ const unshared=[];
+ UrlFetchApp.fetchAll(own.map(x=>ask(x[1]))).forEach((r,i)=>{
+  const file=read(r);
+  if(!file||file.ownedByMe!==true||!Array.isArray(file.permissions)||file.permissions.some(p=>p.type==='anyone'))return;
+  const has=file.permissions.map(p=>p.id);
+  if(wiki.permissions.some(p=>!has.includes(p.id)))unshared.push(own[i][0]);
+ });
+ return {unshared};
+}
 // After the selection: registers exactly the version the wiki refers to.
 function dockMediaAcceptPrototype(request){
  const wikiId=dockSessionFile_(request&&request.session),wanted=dockRangeRef_(request.reference),{meta,reference}=dockLinkMeta_(wanted.id);

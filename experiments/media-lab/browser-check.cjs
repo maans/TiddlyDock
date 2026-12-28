@@ -31,7 +31,7 @@ const errors=[],done=[];const ok=t=>{done.push(t);console.log('ok',done.length,'
   const make=(ok,bad)=>new Proxy({},{get:(_,k)=>k==='withSuccessHandler'?f=>make(f,bad):k==='withFailureHandler'?f=>make(ok,f):
    arg=>{window.localRpc(k,arg).then(r=>r.error?bad&&bad(Error(r.error)):ok&&ok(r.value));}});
   class View{setIncludeFolders(){return this;}setSelectFolderEnabled(){return this;}setMode(){return this;}setOwnedByMe(){return this;}setMimeTypes(){this.files=true;return this;}setLabel(){return this;}setEnableDrives(){return this;}setFileIds(ids){this.ids=ids.split(',');return this;}}
-  class Builder{constructor(){for(const k of ['enableFeature','setAppId','setDeveloperKey','setOAuthToken','setLocale','setOrigin','setTitle'])this[k]=()=>this;}
+  class Builder{constructor(){for(const k of ['enableFeature','setAppId','setDeveloperKey','setOAuthToken','setLocale','setSize','setOrigin','setTitle'])this[k]=()=>this;}
    addView(v){this.files=!!v.files;this.ids=v.ids;return this;}
    setCallback(f){this.f=f;return this;}build(){if(this.ids)return {setVisible:()=>window.localChoose(this.ids).then(l=>this.f(l?{action:'picked',docs:l.map(id=>({id}))}:{action:'cancel'}))};return {setVisible:()=>setTimeout(()=>this.f({action:'picked',docs:this.files?window.localPick:[{id:window.localFolder}]}),0)};}}
   window.google={script:{run:make(),host:{origin:location.origin}},picker:{DocsView:View,PickerBuilder:Builder,ViewId:{},DocsViewMode:{},Action:{PICKED:'picked',CANCEL:'cancel'},Response:{DOCUMENTS:'docs'},Document:{ID:'id',NAME:'name'},Feature:{}}};
@@ -42,7 +42,7 @@ const errors=[],done=[];const ok=t=>{done.push(t);console.log('ok',done.length,'
   const page=await context.newPage();
   global.labPage=page;page.on('console',m=>{if(m.type()==='warning'&&/Waveform/.test(m.text()))errors.push(m.text());});page.on('pageerror',e=>errors.push(e.message));
   await page.goto(url);await page.waitForSelector('.dock-media .dock-item',{state:'attached'});
-  await page.evaluate(id=>{window.localFolder=id;$tw.wiki.addTiddler(new $tw.Tiddler({title:'$:/language',text:'$:/languages/da-DK'}));},lab.folder());
+  await page.evaluate(id=>{window.localFolder=id;if($tw.wiki.getTiddlerText('$:/language')!=='$:/languages/da-DK')$tw.wiki.addTiddler(new $tw.Tiddler({title:'$:/language',text:'$:/languages/da-DK'}));},lab.folder());
   return page;
  }
  let page=await open();
@@ -149,10 +149,15 @@ const errors=[],done=[];const ok=t=>{done.push(t);console.log('ok',done.length,'
  assert.equal(lab.stats.directRead,seen);
  await page.evaluate(()=>$tw.wiki.addTiddler({title:'Side',text:'tom'}));
  ok('[img[...]] with width, transclusion and click to enlarge; reused without a new download; other images untouched');
- lab.deny(true);await story(['GettingStarted']);await story([png]);await frame(png).getByText('Den private fil kunne ikke læses').waitFor();lab.deny(false);await story(['GettingStarted']);
- ok('a cached image is not shown again after access is revoked');
- lab.deny(true);await show(png);await dlg.getByText('Den private fil kunne ikke læses').waitFor();assert.equal(await dlg.locator('img').count(),0);await close();lab.deny(false);
- ok('revoked access shows an error and no image');
+ const downloads=lab.stats.directRead;lab.deny(true);
+ for(let n=0;n<2;n++){await show(png);await dlg.locator('img').waitFor();await close();}
+ assert.equal(lab.stats.directRead,downloads);lab.deny(false);
+ ok('the lightbox shows a file again at once, without fetching or asking');
+ const again=async()=>{await page.goto(url);await page.waitForSelector('.dock-media .dock-item',{state:'attached'});await page.evaluate(id=>{window.localFolder=id;},lab.folder());};
+ await saved(page);await again();
+ lab.deny(true);await show(png);await dlg.getByText('Den private fil kunne ikke læses').waitFor();assert.equal(await dlg.locator('img').count(),0);await close();
+ await story([png]);await frame(png).getByText('Den private fil kunne ikke læses').waitFor();lab.deny(false);await story(['GettingStarted']);
+ ok('revoked access shows an error and no image on a new page');
  const kept=lab.data(png);lab.tamper(png);await show(png);await dlg.getByText('Den private fil kunne ikke læses').waitFor();assert.equal(await dlg.locator('img').count(),0);await close();lab.restore(png,kept);
  ok('changed content is refused on both paths');
  // Closing while a large file is still loading must cancel quietly.
@@ -175,7 +180,7 @@ const errors=[],done=[];const ok=t=>{done.push(t);console.log('ok',done.length,'
  const uploadsBefore=lab.files().length;await story(['Øvelokale.png']);await frame('Øvelokale.png').locator('.forge-private-media img').waitFor();
  lab.change(own.photo,{name:'Nyt navn.png',parents:['EnAndenMappe1'],shared:true});await story(['GettingStarted']);await story(['Øvelokale.png']);await frame('Øvelokale.png').locator('.forge-private-media img').waitFor();
  await choose(['photo']);await notice().getByText('findes allerede i wikien').waitFor();
- lab.change(own.photo,{data:Buffer.concat([source(png),Buffer.from([7])])});await story(['GettingStarted']);await story(['Øvelokale.png']);await frame('Øvelokale.png').getByText('kunne ikke læses').waitFor();
+ await saved(page);lab.change(own.photo,{data:Buffer.concat([source(png),Buffer.from([7])])});await again();await story(['GettingStarted']);await story(['Øvelokale.png']);await frame('Øvelokale.png').getByText('kunne ikke læses').waitFor();
  await choose(['photo']);await frame('Øvelokale.png').locator('.forge-private-media img').waitFor();
  assert.equal(lab.files().length,uploadsBefore);await saved(page);assert(html().includes(own.tune)&&html().includes(own.other)&&!html().includes(own.doc));await story(['GettingStarted']);
  ok('existing Drive files are linked without copying; moving is fine, changed content must be chosen again');

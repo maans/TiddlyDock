@@ -16,9 +16,12 @@ module.exports=function create({file,owner}){
  const knows=(who,id,f)=>!unpicked.has(id)&&((f.by||owner)===who||picks.has(who+' '+id));
  const store=p=>{const v=props[p];return {deleteProperty:k=>{v.delete(k);},getProperty:k=>v.get(k)??null,setProperty:(k,x)=>{v.set(k,String(x));}};};
  const lock={tryLock:()=>true,releaseLock(){}};
+ // Own entries plus those inherited from the folder; 'user' is the owner.
+ const people=f=>f?(f.permissions||['user']).map(x=>x==='user'?f.by||owner:x):[];
+ const permissions=f=>[...new Set([...people(f),...people(files.get(f.parents?.[0]))])].map(x=>({type:x==='anyone'?'anyone':'user',id:x}));
  function meta(id,f){
   const folder=f.mimeType==='application/vnd.google-apps.folder';
-  return {id,name:f.name,mimeType:f.mimeType,parents:f.parents,trashed:false,appProperties:f.appProperties,shared:!!f.shared,ownedByMe:f.ownedByMe!==false&&(f.by||owner)===account,permissions:(f.permissions||['user']).map(type=>({type})),version:String(f.version),
+  return {id,name:f.name,mimeType:f.mimeType,parents:f.parents,trashed:false,appProperties:f.appProperties,shared:!!f.shared,ownedByMe:f.ownedByMe!==false&&(f.by||owner)===account,permissions:permissions(f),version:String(f.version),
    ...(folder?{}:{size:String(f.data.length),sha256Checksum:sha(f.data)}),
    capabilities:{canEdit:true,canModifyContent:true,canAddChildren:folder,canDownload:!folder}};
  }
@@ -112,7 +115,7 @@ module.exports=function create({file,owner}){
   Session:{getEffectiveUser:email,getActiveUser:email},
   ScriptApp:{getOAuthToken:()=>bearer(account),getService:()=>({getUrl:()=>'https://script.google.com/macros/s/local/dev'})},
   PropertiesService:{getUserProperties:()=>store('user'),getScriptProperties:()=>store('script')},
-  LockService:{getUserLock:()=>lock,getScriptLock:()=>lock},UrlFetchApp:{fetch},
+  LockService:{getUserLock:()=>lock,getScriptLock:()=>lock},UrlFetchApp:{fetch,fetchAll:list=>list.map(x=>fetch(x.url,x))},
   Utilities:{getUuid:()=>crypto.randomUUID(),DigestAlgorithm:{SHA_256:1},Charset:{UTF_8:1},newBlob:blob,
    computeDigest:(_,b)=>signed(crypto.createHash('sha256').update(typeof b==='string'?b:Buffer.from(b)).digest()),
    computeHmacSha256Signature:(b,k)=>signed(crypto.createHmac('sha256',k).update(b).digest()),

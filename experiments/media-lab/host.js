@@ -6,7 +6,16 @@ function call(method,payload){
   else runner[method]();
  });
 }
+// Google places its window from styles that arrive late the first time, so it could
+// end up above the top of the page. These rules keep it in view from the start.
+function keepPickerInView(){
+ if(document.getElementById('tiddlydock-picker-style'))return;
+ const style=document.createElement('style');style.id='tiddlydock-picker-style';
+ style.textContent='.picker-dialog{position:fixed!important;top:50%!important;left:50%!important;transform:translate(-50%,-50%)!important;margin:0!important;max-height:calc(100vh - 16px)}.picker-dialog-bg{position:fixed!important;inset:0!important;width:100%!important;height:100%!important}';
+ document.head.append(style);
+}
 async function pick(setup){
+ keepPickerInView();
  if(!window.gapi)await new Promise((resolve,reject)=>{
   const el=document.createElement('script');
   el.onload=resolve;el.onerror=reject;el.src='https://apis.google.com/js/api.js';document.head.append(el);
@@ -14,7 +23,8 @@ async function pick(setup){
  await new Promise((resolve,reject)=>gapi.load('picker',{callback:resolve,onerror:reject,timeout:15000,ontimeout:reject}));
  const config=await call('dockPickerConfig'),api=google.picker;
  return new Promise(resolve=>{
-  setup(new api.PickerBuilder(),api).setAppId(config.projectNumber).setDeveloperKey(config.apiKey)
+  const width=Math.max(300,Math.min(1000,window.innerWidth-32)),height=Math.max(320,Math.min(640,window.innerHeight-48));
+  setup(new api.PickerBuilder(),api).setSize(width,height).setAppId(config.projectNumber).setDeveloperKey(config.apiKey)
    .setOAuthToken(config.oauthToken).setLocale(String(window.$tw?.wiki.getTiddlerText('$:/language','')).includes('/en')?'en':'da').setOrigin(google.script.host.origin||location.origin)
    .setCallback(data=>{
     if(data.action===api.Action.CANCEL)return resolve(null);
