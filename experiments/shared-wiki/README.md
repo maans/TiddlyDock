@@ -1,8 +1,11 @@
-# Shared wiki test (experimental)
+# TiddlyDock with media (experimental)
 
-One wiki on Drive, edited by exactly two accounts, with media in a shared folder. Own address in the test project; the server compares hashed addresses and refuses everybody else. The owner creates the wiki and shares its folder by hand on Drive. The app never changes sharing. Sharing or moving an uploaded file no longer makes it unreadable: the ID, type, size, SHA-256 and the reader's own Drive access decide.
+The whole TiddlyDock app, assembled like a release, plus the media part. The opening page, its loader, recent files, creating and autosave are TiddlyDock's own unchanged code (`assemble.cjs` lists the few patches). Own address in the test project; only two accounts, compared by SHA-256, get in. Open documents are not created, because they would point at this temporary address.
 
-    LAB_USERS='["<sha256 owner>","<sha256 member>"]' LAB_KEY=<16 hex> node experiments/media-lab/build.cjs <forge>
-    node experiments/shared-wiki/browser-check.cjs <dir with .png and .wav>
+Media lives in TiddlyDock's own menu (`../media-upload/DockMenu.js`): "Tilføj fil fra Drev", "Upload fil", and "Giv adgang til …" when this person lacks files, with the number on the TiddlyDock button. Results show in a small message beside the button.
 
-The check needs a build for `owner@example.org` and `member@example.org`. `.github/workflows/shared-wiki.yml` publishes when `target.json` changes, then restores HEAD.
+- The first time, a member selects the wiki in Google Picker. Later it opens straight away, also from the list of recent files.
+- Uploads go to the wiki's own folder when the user's account can use it, otherwise to a folder chosen once and remembered for that wiki.
+- The app never changes sharing. When the folder is shared, the menu and the result say so.
+
+Check everything locally: `sh experiments/check.sh <forge> <media dir> [screenshots]`. `.github/workflows/shared-wiki.yml` publishes when `target.json` changes, then restores HEAD.

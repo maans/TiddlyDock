@@ -23,9 +23,13 @@ async function pick(setup){
    }).build().setVisible(true);
  });
 }
-async function chooseFolder(){
- const docs=await pick((builder,api)=>builder.addView(new api.DocsView(api.ViewId.FOLDERS).setIncludeFolders(true).setSelectFolderEnabled(true).setMode(api.DocsViewMode.LIST))
-  .setTitle('Vælg kun mappen TiddlyDock Media Lab '+LAB_SUFFIX));
+// First the wiki's own folder, when it is known; then the user's folders.
+const folderView=api=>new api.DocsView(api.ViewId.FOLDERS).setIncludeFolders(true).setSelectFolderEnabled(true).setMode(api.DocsViewMode.LIST);
+async function chooseFolder(suggestion){
+ const docs=await pick((builder,api)=>{
+  if(suggestion)builder.addView(folderView(api).setFileIds(suggestion).setLabel('Wikiens mappe'));
+  return builder.addView(folderView(api).setOwnedByMe(true).setLabel('Mine mapper')).addView(folderView(api).setOwnedByMe(false).setLabel('Delt med mig')).setTitle(LAB_FOLDER);
+ });
  if(docs===null)return null;
  if(docs.length!==1||!docs[0].id)throw Error('Vælg én mappe');
  return docs[0].id;
@@ -54,5 +58,9 @@ const bridge=require('../media-upload/RangeBridge')({rpc:call,createReader:requi
 const timer=setInterval(()=>{
  if(!window.tiddlyDockState||!window.$tw?.wiki)return;
  clearInterval(timer);
- viewer.start($tw,host,bridge,LAB_SUFFIX,()=>readRoute,link,access);
+ // The test edition has no Open documents, so that entry would never finish.
+ const entry=document.getElementById('dockCompanionLink');if(entry)entry.style.display='none';
+ const da=()=>!String($tw.wiki.getTiddlerText('$:/language','')).includes('/en');
+ const menu=require('../media-upload/DockMenu')({closeLabel:()=>da()?'Luk':'Close',cancelLabel:()=>da()?'Afbryd':'Cancel'});
+ viewer.start($tw,host,bridge,{menu,readRoute:()=>readRoute,link,access,canEdit:context.canEdit});
 },150);

@@ -41,19 +41,21 @@ const errors=[],done=[];const ok=t=>{done.push(t);console.log('ok',done.length,'
  async function open(){
   const page=await context.newPage();
   global.labPage=page;page.on('console',m=>{if(m.type()==='warning'&&/Waveform/.test(m.text()))errors.push(m.text());});page.on('pageerror',e=>errors.push(e.message));
-  await page.goto(url);await page.waitForSelector('#media-lab');
+  await page.goto(url);await page.waitForSelector('.dock-media .dock-item',{state:'attached'});
   await page.evaluate(id=>{window.localFolder=id;$tw.wiki.addTiddler(new $tw.Tiddler({title:'$:/language',text:'$:/languages/da-DK'}));},lab.folder());
   return page;
  }
  let page=await open();
- const panel=page.locator('#media-lab'),box=page.locator('.forge-lightbox');
- await panel.getByRole('button',{name:'Vælg testmappe'}).click();
- await panel.getByText('Testmappen er klar').waitFor();
+ assert.equal(await page.locator('#media-lab').count(),0);
+ const toggle=()=>page.locator('#tiddlydock-toolbar button[aria-controls]'),notice=()=>page.locator('.dock-notice'),item=name=>page.locator('.dock-media').getByRole('button',{name});
+ const menu=async()=>{if(await toggle().getAttribute('aria-expanded')!=='true')await toggle().click();};
+ const exists=(t,ms=300000)=>page.waitForFunction(t=>$tw.wiki.tiddlerExists(t),t,{timeout:ms});
+ const upload=async file=>{await menu();const [chooser]=await Promise.all([page.waitForEvent('filechooser'),item('Upload fil').click()]);await chooser.setFiles(file);};
+ await menu();await page.locator('.dock-media').getByText('Til TiddlyDock Media Lab').waitFor();if(shots)await page.screenshot({path:path.join(shots,'menu.png')});
  lab.cut(Math.floor(Math.max(...names.map(n=>source(n).length))/3));
  for(const name of names){
-  await panel.locator('input[type=file]').setInputFiles(path.join(dir,name));
-  await panel.getByRole('button',{name:'Upload og tilføj'}).click();
-  await panel.getByRole('button',{name:'Vis '+name}).waitFor({timeout:300000});
+  await upload(path.join(dir,name));await exists(name);await notice().getByText('ligger nu i TiddlyDock Media Lab').waitFor();
+  assert.equal(await toggle().getAttribute('aria-expanded'),'false');assert.equal(await page.locator('.tc-tiddler-frame[data-tiddler-title="'+name+'"]').count(),1);
   assert.equal(Buffer.compare(lab.data(name),source(name)),0);
  }
  assert.deepEqual(await page.evaluate(()=>$tw.wiki.filterTiddlers('[has[forge-media-ref]!has[modified]]')),[]);
@@ -69,14 +71,14 @@ const errors=[],done=[];const ok=t=>{done.push(t);console.log('ok',done.length,'
  assert(!html().includes('blob:http')&&!html().includes('Bearer local')&&!html().includes('upload_id')&&!html().includes('local-only'));
  ok('autosave stored references only');
  await page.close();page=await open();
- const p2=page.locator('#media-lab'),dlg=page.locator('.forge-lightbox');
- const show=n=>p2.getByRole('button',{name:'Vis '+n,exact:true}).click();
+ const dlg=page.locator('.forge-lightbox');
+ const show=async n=>{await toggle().focus();await page.evaluate(n=>{$tw.rootWidget.dispatchEvent({type:'tm-forge-open-media',param:n});},n);};
  const close=async()=>{await dlg.getByRole('button',{name:'Luk'}).click();await dlg.waitFor({state:'detached'});};
  const shot=n=>shots?page.screenshot({path:path.join(shots,n+'.png')}):null;
  const png=pick('.png'),wav=pick('.wav'),mp4=(pick('.mp4')||pick('.m4v')),pdf=pick('.pdf');
  lab.origins.read=false;lab.bump(1);await show(png);await dlg.locator('img').waitFor();
  assert(await dlg.locator('img').evaluate(i=>i.naturalWidth>0));assert.equal(lab.stats.bumps,1);
- await dlg.getByText('gennem serveren').waitFor();lab.origins.read=true;
+ await dlg.locator('[data-route=server]').waitFor();lab.origins.read=true;
  ok('direct read blocked by CORS: server path takes over, although Drive bumps the version during the first read');
  await dlg.getByRole('button',{name:'Fuld størrelse'}).click();
  assert(await dlg.locator('img').evaluate(i=>i.clientWidth===i.naturalWidth));await shot('billede');
@@ -85,7 +87,7 @@ const errors=[],done=[];const ok=t=>{done.push(t);console.log('ok',done.length,'
  await page.keyboard.press(at<names.length-1?'ArrowRight':'ArrowLeft');
  await dlg.getByText((at<names.length-1?at+2:at)+' / '+names.length).waitFor();
  await page.keyboard.press('Escape');await dlg.waitFor({state:'detached'});
- assert(await page.evaluate(()=>document.activeElement.textContent.startsWith('Vis ')));
+ assert(await page.evaluate(()=>document.activeElement.getAttribute('aria-controls')==='tiddlydock-toolbar-content'));
  ok('lightbox: full size, arrow keys, Escape and focus return');
  await show(wav);await dlg.locator('.forge-media-waveform').waitFor();
  const audio=dlg.locator('audio');
@@ -116,7 +118,7 @@ const errors=[],done=[];const ok=t=>{done.push(t);console.log('ok',done.length,'
  await show(wav);await dlg.locator('audio').waitFor();await dlg.getByRole('button',{name:'Redigér udsnit i AudioSuite'}).click();
  assert((await dlg.locator('.AudioSuite-waveform-editor').count())===1);await close();
  ok('region autosaved and reopened');
- lab.expire();await show(mp4);await dlg.locator('video').waitFor();await dlg.getByText('direkte fra Drev').waitFor();
+ lab.expire();await show(mp4);await dlg.locator('video').waitFor();await dlg.locator('[data-route=direct]').waitFor();
  await dlg.locator('video').evaluate(async v=>{v.muted=true;v.currentTime=v.duration/2;await new Promise(r=>v.onseeked=r);});
  assert(await dlg.locator('video').evaluate(v=>v.videoWidth>0&&Math.abs(v.currentTime-v.duration/2)<.1));
  await shot('video');await close();ok('video read directly, with an expired token renewed once; seeks');
@@ -137,6 +139,7 @@ const errors=[],done=[];const ok=t=>{done.push(t);console.log('ok',done.length,'
  }
  await story([pdf]);await frame(pdf).locator('canvas').waitFor();
  assert.equal(await page.evaluate(()=>tiddlyDockState().editSeq),edits,'rendering must not look like an edit');
+ for(const [n,label] of [[wav,'Redigér udsnit'],[mp4,'Vis stort']]){await story([n]);if(source(n).length>12*1048576)await frame(n).getByRole('button',{name:/Hent/}).click();await frame(n).getByRole('button',{name:label}).click();await dlg.waitFor();await dlg.getByRole('button',{name:'Luk'}).click();await dlg.waitFor({state:'detached'});}
  ok('image, audio, video and PDF show in their own tiddlers without marking the wiki as changed');
  await story([png]);await frame(png).locator('.forge-private-media img').click();await dlg.locator('img').waitFor();await close();
  const seen=lab.stats.directRead;
@@ -158,55 +161,55 @@ const errors=[],done=[];const ok=t=>{done.push(t);console.log('ok',done.length,'
  const local=fs.readFileSync(await download.path(),'utf8');
  assert(local.includes('tiddlywiki-tiddler-store')&&local.includes(region)&&!local.includes('__TIDDLYDOCK_CONTEXT__='));
  ok('native Save still downloads a clean local HTML file');
- await p2.getByRole('button',{name:'Fold sammen'}).click();assert.equal(await p2.locator('button:visible,input:visible').count(),1);await shot('foldet');await p2.getByRole('button',{name:'Fold ud'}).click();assert(await p2.getByRole('button',{name:'Vælg fra Drev'}).isVisible());
  await page.setViewportSize({width:390,height:760});await show(wav);await dlg.locator('.forge-media-waveform').waitFor();
  await dlg.getByRole('button',{name:'Redigér udsnit i AudioSuite'}).click();
  assert(await dlg.evaluate(d=>d.getBoundingClientRect().right<=innerWidth&&d.scrollWidth<=d.clientWidth+1),'dialog overflows on phone width');
- await shot('mobil');await close();ok('fits a 390 px wide screen');
+ await shot('mobil');await close();await menu();const fit=await page.locator('#tiddlydock-toolbar-content').boundingBox();assert(fit.x>=0&&fit.x+fit.width<=390);await shot('menu-mobil');await toggle().click();ok('fits a 390 px wide screen');
  // Files that were on Drive before, chosen in the picker.
  const own={photo:lab.add({name:'Øvelokale.png',mimeType:'image/png',data:source(png)}),tune:lab.add({name:'Band [live].m4a',mimeType:'audio/x-m4a',data:source(wav),shared:true}),
   open:lab.add({name:'Lab åben.png',mimeType:'image/png',data:Buffer.concat([source(png),Buffer.from([1])]),shared:true,permissions:['user','anyone']}),
   other:lab.add({name:'Andens.png',mimeType:'image/png',data:source(png),shared:true,ownedByMe:false}),doc:lab.add({name:'Noter',mimeType:'application/vnd.google-apps.document',data:Buffer.from('x')})};
- const choose=async list=>{await page.evaluate(l=>{window.localPick=l;},list.map(k=>({id:own[k],name:k})));await p2.getByRole('button',{name:'Vælg fra Drev'}).click();};
+ const choose=async list=>{await page.evaluate(l=>{window.localPick=l;},list.map(k=>({id:own[k],name:k})));await menu();await item('Tilføj fil fra Drev').click();};
  await choose(['photo','tune','open','other','doc']);
- for(const t of ['Øvelokale.png: tilføjet (kun du kan se den på Drev)','Band live .m4a: tilføjet (delt med andre på Drev)','Lab åben.png: tilføjet (alle med linket kan se den)','Andens.png: tilføjet (en anden ejer den og bestemmer adgangen)','doc: ikke tilføjet, filtypen'])await p2.getByText(t).waitFor();
+ await notice().getByText('doc: filtypen kan ikke bruges').waitFor();for(const t of ['Øvelokale.png','Band live .m4a','Lab åben.png','Andens.png'])await exists(t);await notice().getByRole('button',{name:'Luk'}).click();assert.equal(await notice().count(),0);
  const uploadsBefore=lab.files().length;await story(['Øvelokale.png']);await frame('Øvelokale.png').locator('.forge-private-media img').waitFor();
  lab.change(own.photo,{name:'Nyt navn.png',parents:['EnAndenMappe1'],shared:true});await story(['GettingStarted']);await story(['Øvelokale.png']);await frame('Øvelokale.png').locator('.forge-private-media img').waitFor();
- await choose(['photo']);await p2.getByText('findes allerede i wikien').waitFor();
+ await choose(['photo']);await notice().getByText('findes allerede i wikien').waitFor();
  lab.change(own.photo,{data:Buffer.concat([source(png),Buffer.from([7])])});await story(['GettingStarted']);await story(['Øvelokale.png']);await frame('Øvelokale.png').getByText('kunne ikke læses').waitFor();
- await choose(['photo']);await p2.getByText('opdateret til den nye version').waitFor();await frame('Øvelokale.png').locator('.forge-private-media img').waitFor();
+ await choose(['photo']);await frame('Øvelokale.png').locator('.forge-private-media img').waitFor();
  assert.equal(lab.files().length,uploadsBefore);await saved(page);assert(html().includes(own.tune)&&html().includes(own.other)&&!html().includes(own.doc));await story(['GettingStarted']);
  ok('existing Drive files are linked without copying; moving is fine, changed content must be chosen again');
  // The fallback for uploads: no CORS answer, and Apps Script refusing the header.
  await page.setViewportSize({width:1200,height:850});await page.evaluate(id=>{window.localFolder=id;},lab.folder());
- await p2.getByRole('button',{name:'Vælg testmappe'}).click();await p2.getByText('Testmappen er klar').waitFor();
  for(const [title,on,off] of [['Uden CORS',()=>{lab.origins.upload=false;},()=>{lab.origins.upload=true;}],['Uden Origin',()=>lab.refuse(true),()=>lab.refuse(false)]]){
   const before=lab.stats.serverChunks;on();
-  await p2.locator('input[type=file]').setInputFiles(path.join(dir,wav));await p2.getByLabel('Ny titel').fill(title);
-  await p2.getByRole('button',{name:'Upload og tilføj'}).click();await p2.getByRole('button',{name:'Vis '+title}).waitFor({timeout:120000});
+  await upload({name:title+'.wav',mimeType:'audio/wav',buffer:source(wav)});await exists(title+'.wav',120000);
   assert(lab.stats.serverChunks>before);off();
  }
+ await upload([{name:'To.png',mimeType:'image/png',buffer:source(png)},{name:'To.png',mimeType:'image/png',buffer:source(png)}]);await exists('To.png (2)');await notice().getByText('2 filer ligger nu i').waitFor();
+ await upload({name:'x.txt',mimeType:'text/plain',buffer:Buffer.from('x')});await notice().getByText('x.txt: filtypen kan ikke bruges').waitFor();
  ok('uploads fall back to server chunks when the direct path is refused');
  // A member of a shared wiki: same wiki, but no file selected yet.
  await saved(page);await page.close();lab.forget();const savesBefore=lab.stats.wikiSaves;
- page=await open();const bar=page.locator('.forge-media-access');await bar.waitFor();
+ page=await open();const badge=page.locator('.dock-count');await badge.waitFor();
  const total=await page.evaluate(()=>new Set($tw.wiki.filterTiddlers('[has[forge-media-ref]!has[draft.of]]').map(t=>$tw.wiki.getTiddler(t).fields['forge-media-ref'])).size);
- await bar.getByText('Du mangler adgang til '+total+' filer').waitFor();await shot('adgang');
- await story([png]);await frame(png).getByText('kunne ikke læses').waitFor();
- choice=()=>null;await bar.getByRole('button',{name:'Giv adgang'}).click();await page.waitForTimeout(200);await bar.getByText('Du mangler adgang til '+total+' filer').waitFor();
+ assert.equal(await badge.textContent(),String(total));const grant=()=>item(/^Giv adgang til/);
+ await story([png]);const inline=frame(png).getByRole('button',{name:'Giv adgang'});await inline.waitFor();await shot('adgang-lukket');
+ await menu();await page.getByText('Giv adgang til '+total+' filer').waitFor();await shot('adgang');
+ choice=()=>null;await grant().click();await page.waitForTimeout(200);assert.equal(await badge.textContent(),String(total));
  const pngId=lab.id(png),wavId=lab.id(wav);
- choice=ids=>ids.filter(x=>x!==wavId);await bar.getByRole('button',{name:'Giv adgang'}).click();
- await bar.getByText('Du mangler adgang til 1 fil').waitFor();assert.equal(offered.at(-1).length,total);assert(offered.at(-1).includes(pngId));
- await bar.getByText('ikke delt med dig').waitFor();await frame(png).locator('.forge-private-media img').waitFor();await shot('adgang-rest');
- choice=ids=>ids;await bar.getByRole('button',{name:'Giv adgang'}).click();await bar.waitFor({state:'detached'});assert.deepEqual(offered.at(-1),[wavId]);
+ choice=ids=>ids.filter(x=>x!==wavId);await inline.click();
+ await notice().getByText(wav+' blev ikke valgt').waitFor();assert.equal(await badge.textContent(),'1');assert.equal(offered.at(-1).length,total);assert(offered.at(-1).includes(pngId));
+ await frame(png).locator('.forge-private-media img').waitFor();await shot('adgang-rest');
+ choice=ids=>ids;await menu();await grant().click();await badge.waitFor({state:'detached'});assert.deepEqual(offered.at(-1),[wavId]);
  // A file added later by somebody else: only that one is asked for.
  const late=lab.add({name:'Ny node.png',mimeType:'image/png',data:Buffer.concat([source(png),Buffer.from([9])]),shared:true}),lateBytes=Buffer.concat([source(png),Buffer.from([9])]);
  assert.equal(await page.evaluate(()=>tiddlyDockState().editSeq),0,'asking for access must not look like an edit');assert.equal(lab.stats.wikiSaves,savesBefore);
  await page.evaluate(([id,size,revision])=>{const ref={version:1,storage:'tiddlydock',id,mime:'image/png',size,revision};$tw.wiki.addTiddler({title:'Ny node',type:ref.mime,text:'',_canonical_uri:'tiddlydock-media:'+id,'forge-media-ref':JSON.stringify(ref),'av-file-id':id,'av-mime':ref.mime,'forge-media-pending':'no'});},[late,lateBytes.length,crypto.createHash('sha256').update(lateBytes).digest('hex')]);
- await bar.getByText('Du mangler adgang til 1 fil').waitFor();lab.change(late,{data:source(png)});await bar.getByRole('button',{name:'Giv adgang'}).click();await bar.getByText('ændret på Drev').waitFor();
- lab.change(late,{data:lateBytes});await bar.getByRole('button',{name:'Giv adgang'}).click();await bar.waitFor({state:'detached'});assert.deepEqual(offered.at(-1),[late]);
+ await badge.waitFor();lab.change(late,{data:source(png)});await menu();await grant().click();await notice().getByText('Ny node er ændret på Drev').waitFor();
+ lab.change(late,{data:lateBytes});await menu();await grant().click();await badge.waitFor({state:'detached'});assert.deepEqual(offered.at(-1),[late]);
  await story(['Ny node']);await frame('Ny node').locator('.forge-private-media img').waitFor();
- ok('a member gets one request for all missing files; cancel, partial choice, later files and changed files');
+ ok('a member sees a number on the TiddlyDock button and one menu item, or opens access from the tiddler');
  // The token must not be reachable as page state.
  assert.equal(await page.evaluate(()=>{const seen=[];for(const k of Object.getOwnPropertyNames(window)){try{const v=window[k];if(typeof v==='string'&&v.includes('local-only')||v&&typeof v==='object'&&Object.getPrototypeOf(v)===Object.prototype&&JSON.stringify(v).includes('local-only'))seen.push(k);}catch(_){}}return seen.concat(JSON.stringify([{...localStorage},{...sessionStorage}]).includes('local-only')?['storage']:[]).join();}),'');
  ok('no token in window, storage or wiki');

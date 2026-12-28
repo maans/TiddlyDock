@@ -7,7 +7,7 @@ Not in `src/`, not in the release allowlist, never deployed by a workflow. The b
     LAB_OWNER=<owner's Google address> LAB_KEY=<16 hex characters> \
       node experiments/media-lab/build.cjs <path to huwiki-forge>
 
-Needs `esbuild` and `hash.js` (1.1.7), found normally or through `NODE_PATH`. Output is `build/media-lab/Lab.js` and `appsscript.json`, ignored by Git. The same `LAB_KEY` reopens the same test wiki; a new one creates a new private folder and wiki. Never commit the owner address, script ID or `.clasp.json`. `LAB_FIXTURES=<dir>` embeds small test files as buttons, for browsers where automation cannot use the native file chooser.
+Needs `esbuild` and `hash.js` (1.1.7), found normally or through `NODE_PATH`. Output is `build/media-lab/Lab.js` and `appsscript.json`, ignored by Git. The same `LAB_KEY` reopens the same test wiki; a new one creates a new private folder and wiki. Never commit the owner address, script ID or `.clasp.json`.
 
 ## Check locally before every upload to Google
 

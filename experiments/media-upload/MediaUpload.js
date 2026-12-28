@@ -46,9 +46,26 @@ function dockMediaPrototypeDescriptor_(request){
 }
 // Caller may invoke only after the user selects a folder in the authenticated Picker.
 // This checks real drive.file access; Picker action itself is not a cryptographic proof.
+function dockMediaFolderKey_(wikiId){return 'dock.media.folder.'+wikiId;}
+function dockMediaFolderGrant_(wikiId,folderId){
+  const meta=dockMediaPrototypeMetadata_(folderId,false);
+  return {destination:dockMediaPrototypeToken_({version:1,purpose:'media-folder',wikiId,user:dockMediaPrototypeUser_(),folderId,expires:Date.now()+12*3600000}),folder:folderId,name:String(meta.name||''),shared:meta.shared!==false};
+}
 function dockMediaSelectFolderPrototype(request){
   const wikiId=dockMediaPrototypeWiki_(request&&request.session),folderId=dockMediaPrototypeFolder_(request.folderId);
-  return {destination:dockMediaPrototypeToken_({version:1,purpose:'media-folder',wikiId,user:dockMediaPrototypeUser_(),folderId,expires:Date.now()+3600000}),shared:dockMediaPrototypeMetadata_(folderId,false).shared!==false};
+  PropertiesService.getUserProperties().setProperty(dockMediaFolderKey_(wikiId),folderId);
+  return dockMediaFolderGrant_(wikiId,folderId);
+}
+// The folder this user chose last for this wiki, otherwise the wiki's own folder.
+// An empty answer means that the user must choose one.
+function dockMediaFolderPrototype(request){
+  const wikiId=dockMediaPrototypeWiki_(request&&request.session),own=dockMediaPrototypeMetadata_(wikiId,false);
+  const home=own.parents&&own.parents[0];
+  for(const id of [PropertiesService.getUserProperties().getProperty(dockMediaFolderKey_(wikiId)),home]){
+    if(!id)continue;
+    try{return dockMediaFolderGrant_(wikiId,dockMediaPrototypeFolder_(id));}catch(_){}
+  }
+  return home?{suggest:home}:{};
 }
 function dockMediaReservePrototype(request){
   const wikiId=dockMediaPrototypeWiki_(request&&request.session),folder=dockMediaPrototypeVerify_(request.destination,'media-folder',wikiId),folderId=dockMediaPrototypeFolder_(folder.folderId),descriptor=dockMediaPrototypeDescriptor_(request);

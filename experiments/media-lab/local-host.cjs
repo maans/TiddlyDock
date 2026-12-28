@@ -9,7 +9,7 @@ module.exports=function create({file,owner}){
   ['TIDDLYDOCK_GCP_PROJECT_NUMBER','123456'],['TIDDLYDOCK_PICKER_API_KEY','AIza'+'x'.repeat(35)]])};
  const origins={upload:true,read:true};let cutUpload=0,expireToken=false,refuseOrigin=false;
  const stats={directUpload:0,directRead:0,serverChunks:0,rangeBytes:0,wholeMediaReads:0,wikiSaves:0,bumps:0};
- const unpicked=new Set();let beforeCommit=null,beforeRead=null,loseAnswer=false,bumpAfterRange=0,denied=false,next=0,account=owner;
+ const unpicked=new Set();let delay=0,beforeCommit=null,beforeRead=null,loseAnswer=false,bumpAfterRange=0,denied=false,next=0,account=owner;
  const newId=()=>'LocalFile'+String(++next).padStart(8,'0');
  // drive.file per account: a file is known to its creator and to those who selected it.
  const picks=new Set(),bearer=who=>who===owner?'local-only':'local-only-'+who,whose=h=>[account,...props.users.keys()].find(who=>h==='Bearer '+bearer(who));
@@ -107,7 +107,8 @@ module.exports=function create({file,owner}){
   end(m?206:200,part,{'Content-Type':f.mimeType});
  }
  const email=()=>({getEmail:()=>account});
- const context=vm.createContext({console,HtmlService:{createHtmlOutput:html=>({html,setTitle(){return this;}})},
+ const output=html=>({html,setTitle(){return this;},addMetaTag(){return this;},setFaviconUrl(){return this;},setXFrameOptionsMode(){return this;}});
+ const context=vm.createContext({console,HtmlService:{XFrameOptionsMode:{},createHtmlOutput:html=>output(html),createTemplateFromFile:name=>({evaluate(){return output(fs.readFileSync(require('node:path').join(require('node:path').dirname(file),name+'.html'),'utf8').replace('<?!= bootstrapJson ?>',()=>this.bootstrapJson));}})},
   Session:{getEffectiveUser:email,getActiveUser:email},
   ScriptApp:{getOAuthToken:()=>bearer(account),getService:()=>({getUrl:()=>'https://script.google.com/macros/s/local/dev'})},
   PropertiesService:{getUserProperties:()=>store('user'),getScriptProperties:()=>store('script')},
@@ -119,7 +120,9 @@ module.exports=function create({file,owner}){
    base64EncodeWebSafe:b=>Buffer.from(b).toString('base64url'),base64DecodeWebSafe:s=>signed(Buffer.from(s,'base64url')),
    gzip:b=>blob(zlib.gzipSync(b.raw)),ungzip:b=>blob(zlib.gunzipSync(b.raw))}
  });
- new vm.Script(fs.readFileSync(file,'utf8'),{filename:'Lab.js'}).runInContext(context);
+ // One built file, or the several files of the whole app in a folder.
+ const sources=file.endsWith('Lab.js')?[file]:fs.readdirSync(require('node:path').dirname(file)).filter(x=>x.endsWith('.js')).map(x=>require('node:path').join(require('node:path').dirname(file),x));
+ for(const x of sources)new vm.Script(fs.readFileSync(x,'utf8'),{filename:x}).runInContext(context);
  const find=name=>[...files].find(([,f])=>f.name===name);
  return {
   call(method,arg){
@@ -135,7 +138,8 @@ module.exports=function create({file,owner}){
   // As a member under drive.file: media is unknown until selected, and nothing is registered.
   forget(){for(const k of [...props.user.keys()])if(k.startsWith('dock.range.'))props.user.delete(k);for(const [id,f] of files)if(f.mimeType!=='text/html'&&!f.mimeType.endsWith('folder'))unpicked.add(id);},
   picked(ids,who=owner){for(const id of ids){unpicked.delete(id);picks.add(who+' '+id);}},
-  page:()=>context.doGet().html,beforeCommit(f){beforeCommit=f;},beforeRead(f){beforeRead=f;},
+  methods:()=>Object.keys(context).filter(k=>typeof context[k]==='function'&&/^(dock|olav|doGet|media)/.test(k)&&!k.endsWith('_')),slow(ms){delay=ms;},delay:()=>delay,
+  page:parameter=>context.doGet({parameter:parameter||{}}).html,beforeCommit(f){beforeCommit=f;},beforeRead(f){beforeRead=f;},
   lose(){loseAnswer=true;},properties:()=>props.user,byId:id=>files.get(id),
   bump(n){bumpAfterRange=n;},deny(v){denied=v;},as(v){account=v||owner;}
  };
