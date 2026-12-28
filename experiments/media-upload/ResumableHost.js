@@ -1,0 +1,116 @@
+/** Experimental Apps Script transport. Requires MediaUpload.js; never release
+ * without real Drive tests. Only opaque operation IDs leave the host; resumable
+ * URLs and OAuth tokens remain server-side. UserProperties is prototype storage.
+ */
+const DOCK_RESUME_CHUNK=1024*1024;
+const DOCK_RESUME_MAX=1024*1024*1024; // acceptance target, not final product quota
+const DOCK_RESUME_UNIT=256*1024;
+function dockResumeDescriptor_(r){
+ const {name,mime,size,revision}=r||{};
+ if(typeof name!=='string'||!name.trim()||name.length>255||/[\x00-\x1f\x7f/\\]/.test(name)||typeof mime!=='string'||!DOCK_MEDIA_PROTOTYPE_MIME.test(mime)||!Number.isSafeInteger(size)||size<=0||size>DOCK_RESUME_MAX||typeof revision!=='string'||!/^[a-f0-9]{64}$/.test(revision))throw Error('Invalid large media descriptor');
+ return {name,mime,size,revision};
+}
+function dockResumeHeader_(r,key){
+ const headers=r.getAllHeaders();const keys=Object.keys(headers).filter(k=>k.toLowerCase()===key.toLowerCase());
+ if(keys.length!==1)return null;
+ const value=headers[keys[0]];return typeof value==='string'?value:null;
+}
+function dockResumeUri_(uri){
+ // Strict destination allowlist. Do not follow redirects, forward arbitrary
+ // caller headers, or include session URI in error messages.
+ if(typeof uri!=='string'||uri.length>2048||!/^https:\/\/www\.googleapis\.com\/upload\/drive\/v3\/files\?uploadType=resumable&upload_id=[A-Za-z0-9_.~-]+$/.test(uri))throw Error('Unexpected Google resumable endpoint');
+ return uri;
+}
+function dockResumeFetch_(url,opts){
+ opts=opts||{};try{return UrlFetchApp.fetch(url,{...opts,headers:{...(opts.headers||{}),Authorization:'Bearer '+ScriptApp.getOAuthToken()},muteHttpExceptions:true,followRedirects:false});}
+ catch(_){throw Error('Drive transfer outcome unknown; probe same operation');}
+}
+function dockResumeProps_(){return PropertiesService.getUserProperties();}
+function dockResumeKey_(op){if(typeof op!=='string'||! /^[a-f0-9]{64}$/.test(op))throw Error('Invalid operation');return 'dock.resume.prototype.'+op;}
+function dockResumeLocked_(fn){const lock=LockService.getUserLock();if(!lock.tryLock(5000))throw Error('Another media request is in progress');try{return fn();}finally{lock.releaseLock();}}
+function dockResumeSave_(state){dockResumeProps_().setProperty(dockResumeKey_(state.operation),JSON.stringify(state));}
+function dockResumeLoad_(request){
+ const wikiId=dockMediaPrototypeWiki_(request&&request.session), raw=dockResumeProps_().getProperty(dockResumeKey_(request.operation));
+ if(!raw)throw Error('Unknown upload operation; do not create replacement automatically');
+ const state=JSON.parse(raw);
+ if(state.wikiId!==wikiId||state.user!==dockMediaPrototypeUser_()||state.operation!==request.operation||state.expires<=Date.now())throw Error('Expired or unrelated upload operation');
+ dockResumeDescriptor_(state);dockFileId_(state.id);dockMediaPrototypeFolder_(state.folderId);
+ return state;
+}
+function dockResumeStartPrototype(request){
+ return dockResumeLocked_(()=>{
+ const wikiId=dockMediaPrototypeWiki_(request&&request.session),folder=dockMediaPrototypeVerify_(request.destination,'media-folder',wikiId),folderId=dockMediaPrototypeFolder_(folder.folderId),d=dockResumeDescriptor_(request);
+ // A caller-generated random operation nonce must be kept for retry. Identity
+ // includes the user, wiki, folder and complete descriptor, not the file name alone.
+ const nonce=request.nonce;
+ if(typeof nonce!=='string'||!/^[a-f0-9]{32,64}$/.test(nonce))throw Error('Invalid upload nonce');
+ const user=dockMediaPrototypeUser_(),operation=dockHash_(Utilities.newBlob(JSON.stringify([user,wikiId,folderId,d,nonce])).getBytes()),raw=dockResumeProps_().getProperty(dockResumeKey_(operation));
+ if(raw){
+  const state=dockResumeLoad_({session:request.session,operation});
+  if(!state.uri)throw Error('Upload initiation uncertain; manual recovery required');
+  return {operation,chunkSize:DOCK_RESUME_CHUNK};
+ }
+ const ids=dockMediaPrototypeJson_(dockMediaPrototypeRequest_('https://www.googleapis.com/drive/v3/files/generateIds?count=1&space=drive&type=files'),[200]).ids;
+ if(!Array.isArray(ids)||ids.length!==1)throw Error('No reserved Drive ID');
+ const state={operation,wikiId,user,folderId,id:dockFileId_(ids[0]),expires:Date.now()+24*3600000,...d,uri:null};
+ // Persist first, so an ambiguous response cannot start a second upload.
+ dockResumeSave_(state);
+ const response=dockResumeFetch_('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&supportsAllDrives=true&fields='+encodeURIComponent(DOCK_MEDIA_PROTOTYPE_FIELDS),{method:'post',contentType:'application/json',headers:{'X-Upload-Content-Type':d.mime,'X-Upload-Content-Length':String(d.size)},payload:JSON.stringify({id:state.id,name:d.name,mimeType:d.mime,parents:[folderId]})});
+ if(response.getResponseCode()!==200)throw Error('Upload initialization unconfirmed; manual recovery required');
+ state.uri=dockResumeUri_(dockResumeHeader_(response,'Location'));dockResumeSave_(state);
+ return {operation,chunkSize:DOCK_RESUME_CHUNK};
+ });
+}
+function dockResumeStatus_(response,state){
+ const code=response.getResponseCode();
+ if(code===200||code===201)return {offset:state.size,complete:true};
+ if(code===308){
+  const range=dockResumeHeader_(response,'Range');
+  if(range===null)return {offset:0,complete:false};
+  const match=/^bytes=0-(\d+)$/.exec(range),offset=match?Number(match[1])+1:NaN;
+  if(!Number.isSafeInteger(offset)||offset<=0||offset>=state.size)throw Error('Invalid Drive progress response');
+  return {offset,complete:false};
+ }
+ if(code===429||code>=500)return {retryable:true};
+ if(code===404||code===410)throw Error('Upload session expired or unavailable; manual recovery required');
+ throw Error('Drive upload refused (HTTP '+code+')');
+}
+function dockResumeProbe_(state){
+ // If completion acknowledgment vanished, a completed reserved file can be
+ // recognized by metadata; confirm still independently verifies it.
+ const existing=dockMediaPrototypeMetadata_(state.id,true);
+ if(existing){dockResumeVerifyMeta_(state,existing);return {offset:state.size,complete:true};}
+ if(!state.uri)throw Error('Upload initiation uncertain');
+ return dockResumeStatus_(dockResumeFetch_(dockResumeUri_(state.uri),{method:'put',headers:{'Content-Range':'bytes */'+state.size},payload:[]}),state);
+}
+function dockResumeProbePrototype(request){return dockResumeLocked_(()=>dockResumeProbe_(dockResumeLoad_(request)));}
+function dockResumeChunkPrototype(request){
+ return dockResumeLocked_(()=>{
+ const state=dockResumeLoad_(request),offset=request.offset,length=request.length,base64=request.base64;
+ if(!Number.isSafeInteger(offset)||offset<0||!Number.isSafeInteger(length)||length<=0||length>DOCK_RESUME_CHUNK||offset+length>state.size||(offset+length<state.size&&length%DOCK_RESUME_UNIT!==0)||typeof base64!=='string'||base64.length!==4*Math.ceil(length/3)||!/^[A-Za-z0-9+/]+={0,2}$/.test(base64))throw Error('Invalid chunk');
+ const bytes=Utilities.base64Decode(base64);if(bytes.length!==length)throw Error('Invalid chunk length');
+ // Probe before sending; stale retry gets the authoritative offset instead.
+ const status=dockResumeProbe_(state);
+ if(status.retryable||status.complete||status.offset!==offset)return status;
+ let response;try{response=dockResumeFetch_(dockResumeUri_(state.uri),{method:'put',contentType:state.mime,headers:{'Content-Range':'bytes '+offset+'-'+(offset+length-1)+'/'+state.size},payload:bytes});}
+ catch(_){return {retryable:true};}
+ return dockResumeStatus_(response,state);
+ });
+}
+function dockResumeVerifyMeta_(state,meta){
+ // A full SHA-256 from the stored Drive object is required; no large
+ // whole-file readback or silent fallback to matching size alone.
+ if(!meta||meta.id!==state.id||meta.trashed||meta.mimeType!==state.mime||Number(meta.size)!==state.size||meta.sha256Checksum!==state.revision||!Array.isArray(meta.parents)||meta.parents.length!==1||meta.parents[0]!==state.folderId||meta.shared!==false||meta.driveId||!meta.capabilities||meta.capabilities.canDownload!==true)throw Error('Drive large media verification failed');
+}
+function dockResumeConfirmPrototype(request){
+ return dockResumeLocked_(()=>{
+ const state=dockResumeLoad_(request);
+ dockResumeVerifyMeta_(state,dockMediaPrototypeMetadata_(state.id,false));
+ // Authorized range probe, not full download. A range-ignoring response is
+ // rejected. A live test must verify actual Google range behavior.
+ const response=dockResumeFetch_('https://www.googleapis.com/drive/v3/files/'+encodeURIComponent(state.id)+'?alt=media&supportsAllDrives=true',{headers:{Range:'bytes=0-0'}});
+ if(response.getResponseCode()!==206||dockResumeHeader_(response,'Content-Range')!=='bytes 0-0/'+state.size||response.getBlob().getBytes().length!==1)throw Error('Private range read not confirmed');
+ dockResumeVerifyMeta_(state,dockMediaPrototypeMetadata_(state.id,false));
+ return {confirmed:true,readable:true,reference:{version:1,storage:'tiddlydock',id:state.id,mime:state.mime,size:state.size,revision:state.revision}};
+ });
+}
