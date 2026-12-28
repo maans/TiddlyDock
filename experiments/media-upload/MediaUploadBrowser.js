@@ -51,8 +51,7 @@
       const bytes=await verified(blob,mime,size,revision);
       const key=JSON.stringify([dest.folder,title,name,mime,size,revision]);
       let entry=reservations.get(key);
-      if(!entry){entry={reservation:null,inflight:null,result:null};reservations.set(key,entry);}
-      if(entry.result)return entry.result;
+      if(!entry){entry={reservation:null,inflight:null};reservations.set(key,entry);}
       if(!entry.inflight){
         entry.inflight=(async()=>{
           if(!entry.reservation){
@@ -64,7 +63,7 @@
           if(!r||r.confirmed!==true||r.readable!==true)throw Error('Unconfirmed upload');
           const reference=refOf(r.reference);
           if(reference.mime!==mime||reference.size!==size||reference.revision!==revision)throw Error('Upload acknowledgment mismatch');
-          return entry.result=Object.freeze({confirmed:true,readable:true,reference});
+          return Object.freeze({confirmed:true,readable:true,reference});
         })().finally(()=>{entry.inflight=null;});
       }
       return await entry.inflight;
