@@ -44,6 +44,7 @@ const errors=[],done=[];const ok=t=>{done.push(t);console.log('ok',done.length,'
   await panel.getByRole('button',{name:'Vis '+name}).waitFor({timeout:300000});
   assert.equal(Buffer.compare(lab.data(name),source(name)),0);
  }
+ assert.deepEqual(await page.evaluate(()=>$tw.wiki.filterTiddlers('[has[forge-media-ref]!has[modified]]')),[]);
  ok(names.length+' files uploaded through the native file input, byte-identical');
  const saved=p=>p.waitForFunction(()=>{const s=tiddlyDockState();return s.status==='saved'&&!s.pending&&!s.busy;},null,{timeout:60000});
  await saved(page);
