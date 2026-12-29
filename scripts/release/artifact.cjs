@@ -1,15 +1,16 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
-const FILES = ['App.js','Browser.js','DriveStore.js','Filvalg.html','Kode.js','LegacyApi.js','LegacyStatus.js','ReleaseInfo.js','appsscript.json'].sort();
-const LEGACY_FILES=FILES.filter(name=>!['App.js','Browser.js'].includes(name));
+const FILES = ['App.js','Browser.js','DriveStore.js','Filvalg.html','Kode.js','LegacyApi.js','LegacyStatus.js','Media.js','MediaPage.js','ReleaseInfo.js','appsscript.json'].sort();
+const GENERIC_FILES=FILES.filter(name=>!['Media.js','MediaPage.js'].includes(name));
+const LEGACY_FILES=GENERIC_FILES.filter(name=>!['App.js','Browser.js'].includes(name));
 const sha256 = value => crypto.createHash('sha256').update(value).digest('hex');
 const digestFiles = hashes => sha256(JSON.stringify(Object.keys(hashes).sort().map(name => [name, hashes[name]])));
 function verifyArtifact(directory, expectedCommit) {
   const manifest = JSON.parse(fs.readFileSync(path.join(directory, 'release-manifest.json'), 'utf8'));
-  if (![1,2].includes(manifest.schema) || !/^[0-9a-f]{40}$/.test(manifest.commit || '')) throw Error('Invalid release manifest.');
+  if (![1,2,3].includes(manifest.schema) || !/^[0-9a-f]{40}$/.test(manifest.commit || '')) throw Error('Invalid release manifest.');
   if (expectedCommit && manifest.commit !== expectedCommit) throw Error('Artifact commit differs from approved commit.');
-  const allowed=manifest.schema===1?LEGACY_FILES:FILES;
+  const allowed=manifest.schema===1?LEGACY_FILES:manifest.schema===2?GENERIC_FILES:FILES;
   const names = fs.readdirSync(directory).sort();
   if (JSON.stringify(names) !== JSON.stringify([...allowed,'release-manifest.json'].sort())) throw Error('Artifact file allowlist mismatch.');
   if (JSON.stringify(Object.keys(manifest.files || {}).sort()) !== JSON.stringify(allowed)) throw Error('Manifest file allowlist mismatch.');

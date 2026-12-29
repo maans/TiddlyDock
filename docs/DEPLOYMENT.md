@@ -56,6 +56,10 @@ Google reformats `appsscript.json` when storing a version. Readback therefore co
 
 The deployment API listing can lag behind a successful update. Final confirmation retries reads with bounded delays, and records the observed versions; an unconfirmed outcome remains failed. The first live publication, subsequent version and rollback to the first version now pass. See [PIPELINE_TEST_RESULT.md](PIPELINE_TEST_RESULT.md).
 
+## Release format with the media part
+
+Schema-3 artifacts contain eleven application files, adding `Media.js` and the generated `MediaPage.js`. Schema 1 and 2 are still accepted for rollback. The media part can also be switched off without a release; see [MEDIA.md](MEDIA.md).
+
 ## Generic-app release format
 
 Schema-2 artifacts contain nine application files, adding `App.js` and `Browser.js` to the original seven. The builder includes only this exact allowlist. The current deployment tooling also accepts the original schema-1 seven-file artifacts for rollback; each schema has a separate exact allowlist. Generic browser and session checks are documented in [UNIVERSAL_TEST_RESULT.md](UNIVERSAL_TEST_RESULT.md).
