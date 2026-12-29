@@ -2,6 +2,8 @@
 
 All application changes start in GitHub. `Publish Apps Script` is a manual workflow on `main`; merging code runs tests but never publishes a Google webapp automatically.
 
+> **Warning: `test` is public.** The public address `https://måns.dk/td/`, Forge and existing Open documents lead to the deployment of the environment called `test` (seen 2026-12-29: files registered in the test project are known there). Publishing to `test` therefore reaches users at once. The environment `production` is a second project with its own deployment. Both need the same release, and script properties such as `TIDDLYDOCK_MEDIA` must be set in both. Try unreleased code in a separate deployment, as the `shared-wiki` workflow on the experiment branch does, until the addresses are sorted out.
+
 ## Current verification
 
 The release builder, deployment sequencing and failure/rollback paths are covered by automated tests. The installed clasp 3.4.1 has also selected the seven intended files in an offline check. The first real GitHub-to-Google run and authenticated browser save/reload now pass: see [PIPELINE_TEST_RESULT.md](PIPELINE_TEST_RESULT.md). Mock deployment tests remain separate from these live checks.

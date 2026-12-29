@@ -4,7 +4,7 @@ Læs denne side, før du skriver om mediedelen eller ændrer den. Den forklarer 
 
 ## Status
 
-29. december 2026: Koden er på `main` og ligger som version 56 i testprojektet (commit `4570e74`). Åbning, valg af filer i Googles vindue og visning er set virke dér på rigtigt Drev. **Den er ikke udgivet til brugerne endnu.** Denne linje rettes, når den er. Åbning af wikier over 40 MB er en særskilt test og ikke med. Tidligere forsøg og historik: grenen `feat/private-media-upload-prototype` og Forges [faseplan](https://github.com/maans/huwiki-forge/blob/feat/media-integration-phases/docs/media-integration-plan.md).
+**Udgivet 29. december 2026** (commit `4570e74`). Åbning, valg af filer i Googles vindue, visning og autogemning er set virke på rigtigt Drev i Chrome på Mac. Åbning af wikier over 40 MB er en særskilt test og ikke med. Tidligere forsøg og historik: grenen `feat/private-media-upload-prototype` og Forges [faseplan](https://github.com/maans/huwiki-forge/blob/feat/media-integration-phases/docs/media-integration-plan.md).
 
 ## Kort fortalt
 
@@ -64,7 +64,7 @@ Derfor er det smart at dele en mappe med wikien og filerne i: Så er punkt 1 kla
 ## For udviklere
 
 - Server: `src/media/server/`. Siden: `src/media/page/` og `src/media/wiki/`, pakket til `src/MediaPage.js` med `scripts/media/build.cjs`.
-- **Afbryder:** Sæt Script Property `TIDDLYDOCK_MEDIA` til `off` i Apps Script-projektet. Wikier, der åbnes derefter, er som før mediedelen. Det kræver ingen ny udgivelse. Fjern den igen for at slå til.
+- **Afbryder:** Sæt Script Property `TIDDLYDOCK_MEDIA` til `off` i Apps Script-projektet. Der er to projekter, og den skal sættes i begge; se advarslen i [DEPLOYMENT.md](DEPLOYMENT.md). Wikier, der åbnes derefter, er som før mediedelen. Det kræver ingen ny udgivelse. Fjern den igen for at slå til.
 - Samme fire Google-tilladelser som før. Ingen offentlige links, nøgler eller login gemmes i wikien.
 - En medie-tiddler har `type`, tom tekst, en almindelig `_canonical_uri` og felterne `drive-file-id`, `drive-file-size` og `drive-file-sha256`.
 - PDF.js hentes først, når nogen åbner en PDF.
