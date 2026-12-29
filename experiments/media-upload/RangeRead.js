@@ -55,7 +55,7 @@ function dockMediaLinkPrototype(request){
  const wikiId=dockMediaPrototypeWiki_(request&&request.session),{meta,reference}=dockLinkMeta_(dockFileId_(request.fileId));
  dockLinkRegister_(wikiId,reference,meta);
  const open=(meta.permissions||[]).some(p=>p&&p.type==='anyone');
- return {linked:true,name:String(meta.name||''),reference,own:meta.ownedByMe===true,sharing:meta.ownedByMe!==true?'others':open?'link':meta.shared===false?'private':'shared'};
+ return {linked:true,name:String(meta.name||''),beside:dockMediaBeside_(wikiId,meta.parents),reference,own:meta.ownedByMe===true,sharing:meta.ownedByMe!==true?'others':open?'link':meta.shared===false?'private':'shared'};
 }
 // Members of a shared wiki, including those who can only read it. Under drive.file
 // each person must select each file once; a selected folder does not cover its files.

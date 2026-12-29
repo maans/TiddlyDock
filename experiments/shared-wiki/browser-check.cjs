@@ -46,7 +46,7 @@ let done=0;const ok=t=>console.log('ok',++done,'-',t),errors=[];
    badge:page.locator('.dock-count'),async grant(){await this.menu();await page.locator('.dock-media').getByRole('button',{name:/skal vælges/}).click();},
    async closeMenu(){const t=page.locator('#tiddlydock-toolbar button[aria-controls]');if(await t.getAttribute('aria-expanded')==='true')await t.click();}});
  };
- const a=await person(owner),b=await person(member),img=(p,t)=>p.page.locator('.tc-tiddler-frame[data-tiddler-title="'+t+'"] .forge-private-media img');
+ const a=await person(owner),b=await person(member),img=(p,t)=>p.page.locator('.tc-tiddler-frame[data-tiddler-title="'+t+'"] .tc-tiddler-body img[src^="blob:"]');
  await a.visit();await a.ready();await a.upload(png,'Ejerens billede');await a.write('Aftale','Øver tirsdag');await a.saved();
  await a.story(['Ejerens billede']);await img(a,'Ejerens billede').waitFor();
  ok('the owner uploads to the shared folder, is told that it is shared, and can still see the file');

@@ -29,6 +29,11 @@ function dockMediaPrototypeFolder_(folderId) {
   if(!meta||meta.id!==id||meta.trashed||meta.mimeType!=='application/vnd.google-apps.folder'||meta.driveId||!meta.capabilities||meta.capabilities.canAddChildren!==true)throw Error('Choose a writable My Drive folder');
   return id;
 }
+// Whether a file lies in the wiki's own folder, so that a relative address finds it.
+// Unknown counts as no: a member may not be allowed to see the folder.
+function dockMediaBeside_(wikiId,parents){
+  try{const own=dockMediaPrototypeMetadata_(wikiId,false).parents;return Array.isArray(own)&&Array.isArray(parents)&&parents.length===1&&own.includes(parents[0]);}catch(_){return false;}
+}
 function dockMediaPrototypeUser_(){return dockHash_(Utilities.newBlob(dockUser_()).getBytes());}
 function dockMediaPrototypeToken_(claims){const body=Utilities.base64EncodeWebSafe(JSON.stringify(claims));return body+'.'+dockSign_(body);}
 function dockMediaPrototypeVerify_(token,purpose,wikiId){

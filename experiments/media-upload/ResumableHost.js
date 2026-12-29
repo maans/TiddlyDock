@@ -155,6 +155,6 @@ function dockResumeConfirmPrototype(request){
  dockResumeVerifyMeta_(state,dockMediaPrototypeMetadata_(state.id,false));
  const reference={version:1,storage:'tiddlydock',id:state.id,mime:state.mime,size:state.size,revision:state.revision};
  dockRangeRegister_(state,reference);
- return {confirmed:true,readable:true,reference};
+ return {confirmed:true,readable:true,reference,name:state.name,beside:dockMediaBeside_(state.wikiId,[state.folderId])};
  });
 }

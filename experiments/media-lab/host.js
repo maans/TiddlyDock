@@ -62,7 +62,6 @@ const chooseThese=ids=>pick((builder,api)=>builder.enableFeature(api.Feature.MUL
  .addView(new api.DocsView(api.ViewId.DOCS).setMode(api.DocsViewMode.LIST).setFileIds(ids.join(',')))
  .setTitle('Markér filerne, og klik på Vælg'));
 const viewer=require('lab-viewer'),drive=require('../media-upload/DirectDrive');
-let readRoute=null;
 const host=require('../media-upload/LargeMediaBridge')({
  rpc:call,chooseFolder,createHasher:()=>require('hash.js').sha256(),
  createRpc:require('../media-upload/ResumableRpc'),transfer:require('../media-upload/ResumableTransfer'),
@@ -71,7 +70,7 @@ const host=require('../media-upload/LargeMediaBridge')({
 const link=require('../media-upload/LinkExisting')({rpc:call,chooseFiles});
 const access=require('../media-upload/MemberAccess')({rpc:call,chooseThese});
 const bridge=require('../media-upload/RangeBridge')({rpc:call,createReader:require('../media-upload/RangeReader'),
- wrapReader:fallback=>drive.reader({rpc:call,fallback,onRoute:x=>{readRoute=x;}})});
+ wrapReader:fallback=>drive.reader({rpc:call,fallback})});
 const timer=setInterval(()=>{
  if(!window.tiddlyDockState||!window.$tw?.wiki)return;
  clearInterval(timer);
@@ -79,5 +78,5 @@ const timer=setInterval(()=>{
  const entry=document.getElementById('dockCompanionLink');if(entry)entry.style.display='none';
  const da=()=>!String($tw.wiki.getTiddlerText('$:/language','')).includes('/en');
  const menu=require('../media-upload/DockMenu')({closeLabel:()=>da()?'Luk':'Close',cancelLabel:()=>da()?'Afbryd':'Cancel'});
- viewer.start($tw,host,bridge,{menu,readRoute:()=>readRoute,link,access,canEdit:context.canEdit});
+ viewer.start($tw,host,bridge,{menu,link,access,canEdit:context.canEdit});
 },150);

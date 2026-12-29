@@ -62,7 +62,7 @@
    abort(signal);
    const ref=result&&result.reference;
    if(!result||result.confirmed!==true||result.readable!==true||!ref||Object.keys(ref).sort().join(',')!=='id,mime,revision,size,storage,version'||ref.version!==1||ref.storage!=='tiddlydock'||typeof ref.id!=='string'||!/^[A-Za-z0-9_-]{10,200}$/.test(ref.id)||ref.mime!==mime||ref.size!==size||ref.revision!==revision)throw Error('Unconfirmed direct media upload');
-   return Object.freeze({confirmed:true,readable:true,reference:Object.freeze({...ref})});
+   return Object.freeze({confirmed:true,readable:true,reference:Object.freeze({...ref}),name,beside:result.beside===true});
   }finally{active=false;}
  }
  return Object.freeze({chooseDestination,restoreDestination,destination:()=>destination&&Object.freeze({id:destination.folder,name:destination.name,shared:destination.shared}),bridge:Object.freeze({getStatus,uploadFile})});

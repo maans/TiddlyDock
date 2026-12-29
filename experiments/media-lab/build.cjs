@@ -20,26 +20,17 @@ for(const [i,name] of files.entries()){
  '4c16d74f623721a3558c5f58cecbda395639b2d4009bca57a120d197127808da',
  'dbf93a537161174993a4549944ed83f61064412c75ecc3a82983e434936ca324'][i]);
 }
-const suite=JSON.parse(read(forge+'/plugins/audiosuite/src/upstream-plugin.json'));
-const tiddlers=JSON.parse(suite.text).tiddlers,modules={};
-// Only the waveform editor and its helpers. The provider client, the services and
-// the configuration (with its key field) are left out completely.
-for(const [title,t] of Object.entries(tiddlers))
- if(!/\/(?:transcription-service|index)\.js$/.test(title)&&(title.startsWith(suite.title+'/js/waveform-editor/')||title===suite.title+'/js/audio-utils.js'))
-  modules[title]={type:t['module-type'],text:t.text};
-assert.equal(Object.keys(modules).length,11);
-fs.writeFileSync(path.resolve(root,'build/suite-modules.json'),JSON.stringify({modules,css:tiddlers[suite.title+'/css/waveform-editor.css'].text}));
 // TiddlyWiki modules and the pinned PDF.js vendor pair are CommonJS.
 const stage=root+'/build/lab-cjs';
 for(const rel of ['experiments/media-lab/viewer.js',...files.map(x=>'plugins/instantwiki/vendor/'+x),
- ...['media-reference','direct-media-import','pdf-range','private-pdf-provider','repertoire-private-pdf','private-media-view','private-media-widget','media-access','audiosuite-private'].map(x=>'plugins/media-services/src/'+x+'.js')]){
+ ...['media-reference','direct-media-import','pdf-range','private-pdf-provider','repertoire-private-pdf','private-media-view','private-media-widget','media-access'].map(x=>'plugins/media-services/src/'+x+'.js')]){
  fs.mkdirSync(path.dirname(stage+'/'+rel),{recursive:true});
  fs.copyFileSync(forge+'/'+rel,stage+'/'+rel);
 }
 const bundle=require('esbuild').buildSync({
  nodePaths:(process.env.NODE_PATH||'').split(path.delimiter).filter(Boolean),stdin:{contents:read(__dirname+'/host.js'),resolveDir:__dirname},write:false,bundle:true,platform:'browser',minify:true,
  define:{LAB_FOLDER:JSON.stringify(users?'Vælg den mappe, filen skal ligge i':'Vælg mappen TiddlyDock Media Lab '+key.slice(-6))},
- alias:{'lab-viewer':stage+'/experiments/media-lab/viewer.js','suite-modules':path.resolve(root,'build/suite-modules.json'),
+ alias:{'lab-viewer':stage+'/experiments/media-lab/viewer.js',
  '$:/plugins/huwiki/media-services':stage+'/plugins/media-services/src'}
 }).outputFiles[0].text;
 if(users){require('../shared-wiki/assemble.cjs')({root,out,users,bundle});process.exit(0);}
@@ -59,10 +50,11 @@ function largeBrowser(source){
         }
         `+source.slice(a);
 }
-const seed=read(forge+'/core/empty.html').replace(/(<script class="tiddlywiki-tiddler-store" type="application\/json">\[)/,(_,start)=>start+JSON.stringify({
- title:'Media Lab',text:'Private medier kræver den godkendte TiddlyDock-testvært. En lokal HTML-kopi indeholder kun referencer.'
-})+',');
-assert(seed.includes('Private medier kræver'));
+// Plugins belong to the wiki, so the test wiki gets them like any other wiki would.
+const seedTiddlers=[...['lightbox','photo-gallery','lightbox-forge','file-uploads','file-uploads-forge'].map(x=>JSON.parse(read(forge+'/plugins/'+x+'/dist/plugin.json'))),
+ {title:'Media Lab',text:'Filerne ligger ved siden af wikien. En lokal kopi af wikien viser dem, når de ligger i samme mappe.'}];
+const seed=read(forge+'/core/empty.html').replace(/(<script class="tiddlywiki-tiddler-store" type="application\/json">\[)/,(_,start)=>start+seedTiddlers.map(t=>JSON.stringify(t).replace(/</g,'\\u003C')).join(',')+',');
+assert(seed.includes('Filerne ligger ved siden af wikien'));
 function packed(text){return JSON.stringify(zlib.gzipSync(text).toString('base64'));}
 const server=[
  'const LAB_START=labUnpack_('+packed(startScript)+');',
