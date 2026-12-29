@@ -2,7 +2,7 @@
 
 Opdateret 29. december 2026. Læs denne side, før du arbejder videre med medier, deling eller butiksteksterne. Den fulde historik står i Forges [faseplan](https://github.com/maans/huwiki-forge/blob/feat/media-integration-phases/docs/media-integration-plan.md).
 
-**Intet af mediedelen er udgivet.** Den findes kun i testudgaven. Den offentlige TiddlyDock er uændret siden commit `f951b76`.
+**TiddlyDocks mediedel er ikke udgivet.** Den findes kun i testudgaven. Den offentlige TiddlyDock er uændret siden commit `f951b76`. De fem plugins på Forge er udgivet og virker uafhængigt af den.
 
 ## Hvor tingene ligger
 
@@ -10,7 +10,7 @@ Opdateret 29. december 2026. Læs denne side, før du arbejder videre med medier
 | --- | --- | --- |
 | TiddlyDock [PR #27](https://github.com/maans/TiddlyDock/pull/27), `feat/private-media-upload-prototype` | Test af medier, deling og store wikier i `experiments/`; ny tekst i Åbn-dokumentet | Kladde |
 | Forge [PR #160](https://github.com/maans/huwiki-forge/pull/160), `feat/media-integration-phases` | Medievisning i TiddlyDock og faseplanen | Kladde |
-| Forge [PR #161](https://github.com/maans/huwiki-forge/pull/161), `feat/lightbox` | Lightbox, Fotogalleri og File Uploads som almindelige plugins | Venter på Måns; fletning udgiver dem |
+| Forge [PR #161](https://github.com/maans/huwiki-forge/pull/161), `feat/lightbox` | Lightbox, Fotogalleri og File Uploads som almindelige plugins | Udgivet på Forge 29. december 2026 |
 
 ## Lavet i testudgaven
 
