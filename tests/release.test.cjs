@@ -51,7 +51,7 @@ function receipt(f,environment='test') {
 test('release artifact is deterministic, complete and free of private config',t=>{
   const f=fixture(t),other=path.join(f.work,'second');
   assert.deepEqual(build({root,output:other,commit}),f.manifest);
-  assert.equal(FILES.length,9);
+  assert.equal(FILES.length,11);
   const runtime={};vm.runInNewContext(fs.readFileSync(path.join(other,'App.js'),'utf8'),runtime);
   assert.equal(typeof runtime.dockEnsureCompanion,'function');assert.equal(typeof runtime.dockCreateWiki,'function');assert.equal(typeof runtime.dockCreateStatus,'function');
   assert.equal(JSON.parse(fs.readFileSync(path.join(other,'appsscript.json'))).timeZone,'Europe/Berlin');
@@ -137,9 +137,18 @@ test('persistently unconfirmed deployment stays failed after bounded reads',asyn
  const saved=JSON.parse(fs.readFileSync(path.join(f.recordDir,'deployment-record.json')));assert.equal(saved.state,'failed');
 });
 
+// Without these a release could not be rolled back to one from before the media part.
+test('current tooling still accepts and restores the nine-file release format',async t=>{
+ const f=fixture(t),m=f.manifest;
+ for(const name of ['Media.js','MediaPage.js']){fs.unlinkSync(path.join(f.artifact,name));delete m.files[name];}
+ m.schema=2;m.digest=digestFiles(m.files);fs.writeFileSync(path.join(f.artifact,'release-manifest.json'),JSON.stringify(m));
+ assert.equal(Object.keys(verifyArtifact(f.artifact).files).length,9);
+ f.operation='rollback';f.receipt=receipt(f);const mock=fake(f);
+ const record=await deploy(f,mock.runner);assert.equal(record.version,4);assert.equal(Object.keys(mock.pushedFiles).length,9);
+});
 test('current tooling still accepts and restores the original seven-file release format',async t=>{
  const f=fixture(t),m=f.manifest;
- for(const name of ['App.js','Browser.js']){fs.unlinkSync(path.join(f.artifact,name));delete m.files[name];}
+ for(const name of ['App.js','Browser.js','Media.js','MediaPage.js']){fs.unlinkSync(path.join(f.artifact,name));delete m.files[name];}
  m.schema=1;m.digest=digestFiles(m.files);fs.writeFileSync(path.join(f.artifact,'release-manifest.json'),JSON.stringify(m));
  assert.equal(Object.keys(verifyArtifact(f.artifact).files).length,7);
  f.operation='rollback';f.receipt=receipt(f);const mock=fake(f);

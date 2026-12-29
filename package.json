@@ -2,7 +2,7 @@
   "name": "tiddlydock",
   "private": true,
   "scripts": {
-    "test": "node --test tests/*.test.cjs",
+    "test": "node --test tests/*.test.cjs tests/media/*.test.cjs tests/media/*.test.mjs",
     "build:test": "node scripts/build-test.cjs",
     "measure:transfer": "node scripts/measure-transfer.cjs",
     "build:release": "node scripts/release/build.cjs"

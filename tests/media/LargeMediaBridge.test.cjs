@@ -1,0 +1,11 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const crypto=require('node:crypto'),create=require('../../src/media/page/LargeMediaBridge.js');
+const bytes=Buffer.alloc(5*1024*1024+1,19),blob=new Blob([bytes],{type:'application/pdf'}),revision=crypto.createHash('sha256').update(bytes).digest('hex');
+function setup(){
+ let ready=false,folder='SelectedFolder123',nonceCalls=0,hashSizes=[],operations=[],fail=false;
+ const host=create({chooseFolder:async()=>folder,rpc:async(_m,p)=>({destination:p.folderId}),createHasher:()=>{const h=crypto.createHash('sha256');return {update(b){hashSizes.push(b.length);h.update(b);},digest:f=>h.digest(f)};},randomNonce:()=>{nonceCalls++;return 'a'.repeat(32);},isRendererReady:m=>ready&&m==='application/pdf',createRpc:async p=>{operations.push(p);return {transport:{},chunkSize:1024*1024};},transfer:async()=>{if(fail)throw Error('interrupted');return {confirmed:true,readable:true,reference:{version:1,storage:'tiddlydock',id:'DriveFile12345',mime:blob.type,size:blob.size,revision}};}});
+ return {host,hashSizes,operations,nonceCalls:()=>nonceCalls,tweak:o=>{if('ready'in o)ready=o.ready;if('folder'in o)folder=o.folder;if('fail'in o)fail=o.fail;}};
+}
+test('large file hashing is bounded; retry retains operation nonce, exact checksum',async()=>{const x=setup();x.tweak({ready:true,fail:true});await x.host.chooseDestination();const item={title:'PDF',name:'test.pdf',blob};await assert.rejects(x.host.bridge.uploadFile(item),/interrupted/);x.tweak({fail:false});await x.host.bridge.uploadFile(item);assert.equal(x.nonceCalls(),1);assert.equal(x.operations[0].nonce,x.operations[1].nonce);assert.equal(x.operations[0].revision,revision);assert.ok(x.hashSizes.every(n=>n<=1024*1024));assert.equal(x.hashSizes.reduce((a,b)=>a+b,0),2*blob.size);});
+test('requires ready MIME renderer and folder; hash cancellation creates no reservation',async()=>{const x=setup(),item={title:'PDF',name:'test.pdf',blob};await assert.rejects(x.host.bridge.uploadFile(item));await x.host.chooseDestination();await assert.rejects(x.host.bridge.uploadFile(item));x.tweak({ready:true});const controller=new AbortController();await assert.rejects(x.host.bridge.uploadFile({...item,signal:controller.signal,onProgress:()=>controller.abort()}),/cancelled/);assert.equal(x.operations.length,0);});

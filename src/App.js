@@ -118,8 +118,8 @@ function dockPrepareHtml_(blob,context) {
   const serialized=JSON.stringify(context).replace(/</g,'\\u003c');
   // No legacy opening token: the known embedded controller stays inactive.
   const injected='<script>window.__TIDDLYDOCK_CONTEXT__='+serialized+';'+
-    dockBrowserScript_().replace(/<\/script/gi,'<\\/script')+'<\/script>';
-  return html.replace(/<\/head\s*>/i,injected+'</head>');
+    (dockBrowserScript_()+(typeof dockMediaPage_==='function'?dockMediaPage_():'')).replace(/<\/script/gi,'<\\/script')+'<\/script>';
+  return html.replace(/<\/head\s*>/i,()=>injected+'</head>');
 }
 function dockOpenWiki(request) {
   dockUser_();
