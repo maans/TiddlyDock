@@ -1,0 +1,73 @@
+name: Media Lab (test project HEAD)
+# Runs only when target.json changes on the development branch. "action": "lab"
+# puts the lab in HEAD of the test project; "restore" puts the served version back.
+on:
+  push:
+    branches: [feat/private-media-upload-prototype]
+    paths: [experiments/media-lab/target.json]
+permissions:
+  contents: read
+concurrency:
+  # Same group as "Publish Apps Script" for test, so they never overlap.
+  group: tiddlydock-apps-script-test
+  cancel-in-progress: false
+jobs:
+  build:
+    # Third-party build tools run here, without access to any credentials.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - id: target
+        run: |
+          node -e '
+          const t=require("./experiments/media-lab/target.json");
+          if(!/^[a-f0-9]{40}$/.test(t.forgeCommit)||!/^[a-f0-9]{16}$/.test(t.labKey)||!/^[a-f0-9]{64}$/.test(t.ownerSha256))throw Error("Invalid target.json");
+          console.log("forge="+t.forgeCommit+"\nkey="+t.labKey+"\nowner="+t.ownerSha256);' >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          repository: maans/huwiki-forge
+          ref: ${{ steps.target.outputs.forge }}
+          path: build/forge
+          persist-credentials: false
+      - run: node --test tests/*.test.cjs experiments/media-upload/*.test.cjs experiments/media-lab/*.test.cjs
+      - run: npm install --prefix "$RUNNER_TEMP/tools" --ignore-scripts --no-audit --no-fund esbuild@0.28.2 hash.js@1.1.7
+      - run: node experiments/media-lab/build.cjs build/forge
+        env:
+          NODE_PATH: ${{ runner.temp }}/tools/node_modules
+          LAB_KEY: ${{ steps.target.outputs.key }}
+          LAB_OWNER_SHA256: ${{ steps.target.outputs.owner }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: media-lab
+          path: build/media-lab
+          if-no-files-found: error
+          retention-days: 14
+  head:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: test
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install pinned deployment CLI
+        run: npm install --global --ignore-scripts @google/clasp@3.4.1
+      - uses: actions/download-artifact@v4
+        with:
+          name: media-lab
+          path: ${{ runner.temp }}/lab
+      - name: Replace or restore HEAD and read it back
+        run: node experiments/media-lab/deploy.cjs
+        env:
+          LAB_DIR: ${{ runner.temp }}/lab
+          APPS_SCRIPT_ID: ${{ secrets.APPS_SCRIPT_ID }}
+          APPS_SCRIPT_DEPLOYMENT_ID: ${{ secrets.APPS_SCRIPT_DEPLOYMENT_ID }}
+          CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}

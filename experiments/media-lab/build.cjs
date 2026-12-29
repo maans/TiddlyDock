@@ -1,0 +1,89 @@
+// Local build only. No deployment, no IDs or credentials in source.
+const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+const crypto=require('node:crypto'),zlib=require('node:zlib'),assert=require('node:assert/strict');
+const root=path.resolve(__dirname,'../..'),forge=path.resolve(process.argv[2]);
+const read=file=>fs.readFileSync(path.resolve(root,file),'utf8');
+// LAB_USERS (two SHA-256 values) builds the whole TiddlyDock app with media instead:
+// see experiments/shared-wiki.
+const users=process.env.LAB_USERS?JSON.parse(process.env.LAB_USERS):null;
+assert(!users||Array.isArray(users)&&users.length===2&&new Set(users).size===2&&users.every(x=>/^[a-f0-9]{64}$/.test(x)));
+const out=path.resolve(root,users?'build/shared-wiki':'build/media-lab');
+fs.mkdirSync(out,{recursive:true});
+const key=process.env.LAB_KEY;
+// The address itself is not needed; the server compares SHA-256 values.
+const owner=users?users[0]:process.env.LAB_OWNER_SHA256||(process.env.LAB_OWNER?crypto.createHash('sha256').update(process.env.LAB_OWNER.toLowerCase()).digest('hex'):'');
+assert(/^[a-f0-9]{64}$/.test(owner)&&/^[a-f0-9]{16}$/.test(key||''));
+const files=['pdf.js','pdf-worker.js'];
+for(const [i,name] of files.entries()){
+ const src=read(forge+'/plugins/instantwiki/vendor/'+name);
+ assert.equal(crypto.createHash('sha256').update(src).digest('hex'),[
+ '4c16d74f623721a3558c5f58cecbda395639b2d4009bca57a120d197127808da',
+ 'dbf93a537161174993a4549944ed83f61064412c75ecc3a82983e434936ca324'][i]);
+}
+// TiddlyWiki modules and the pinned PDF.js vendor pair are CommonJS.
+const stage=root+'/build/lab-cjs';
+for(const rel of ['experiments/media-lab/viewer.js',...files.map(x=>'plugins/instantwiki/vendor/'+x),
+ ...['media-reference','direct-media-import','pdf-range','private-pdf-provider','repertoire-private-pdf','private-media-view','private-media-widget','media-access'].map(x=>'plugins/media-services/src/'+x+'.js')]){
+ fs.mkdirSync(path.dirname(stage+'/'+rel),{recursive:true});
+ fs.copyFileSync(forge+'/'+rel,stage+'/'+rel);
+}
+const bundle=require('esbuild').buildSync({
+ nodePaths:(process.env.NODE_PATH||'').split(path.delimiter).filter(Boolean),stdin:{contents:read(__dirname+'/host.js'),resolveDir:__dirname},write:false,bundle:true,platform:'browser',minify:true,
+ define:{LAB_FOLDER:JSON.stringify(users?'Vælg den mappe, filen skal ligge i':'Vælg mappen TiddlyDock Media Lab '+key.slice(-6))},
+ alias:{'lab-viewer':stage+'/experiments/media-lab/viewer.js',
+ '$:/plugins/huwiki/media-services':stage+'/plugins/media-services/src'}
+}).outputFiles[0].text;
+if(users){require('../shared-wiki/assemble.cjs')({root,out,users,bundle});process.exit(0);}
+// Large wikis: start page, and the save step inside the opened wiki.
+const appSource=read('src/App.js')+'\n'+read('src/DriveStore.js'),app=vm.createContext({});vm.runInContext(appSource,app);
+fs.writeFileSync(path.resolve(root,'build/wiki-tools.js'),['dockHtmlKind_','dockCheckHtml_','dockWikiSourceTitles_'].map(x=>app[x].toString()).join('\n')+'\nmodule.exports={check:dockCheckHtml_,titles:dockWikiSourceTitles_};');
+const pack=entry=>require('esbuild').buildSync({entryPoints:[path.resolve(root,'experiments/large-wiki/'+entry)],write:false,bundle:true,platform:'browser',minify:true,charset:'ascii',alias:{'wiki-tools':path.resolve(root,'build/wiki-tools.js')}}).outputFiles[0].text;
+const startScript=pack('start.js').replace(/<\/script/gi,'<\\/script'),saveScript=pack('save.js');
+const saveFrom='var payload = await packHtml(html);',saveTo='.dockSaveSession(Object.assign(payload,{session:context.session}));';
+function largeBrowser(source){
+ const a=source.indexOf(saveFrom),b=source.indexOf(saveTo,a);assert(a>0&&b>a&&source.indexOf(saveFrom,a+1)<0);
+ return source.slice(0,a)+`if (largeSave) {
+          phases.compressMs=0;phases.rpcStartedAt=Date.now();
+          var largeResult=await largeSave({html:html,baseSha:baseSha});
+          afterCall(largeResult, seq, sentSnapshot,phases);
+          return;
+        }
+        `+source.slice(a);
+}
+// Plugins belong to the wiki, so the test wiki gets them like any other wiki would.
+const seedTiddlers=[...['lightbox','photo-gallery','lightbox-forge','file-uploads','file-uploads-forge'].map(x=>JSON.parse(read(forge+'/plugins/'+x+'/dist/plugin.json'))),
+ {title:'Media Lab',text:'Filerne ligger ved siden af wikien. En lokal kopi af wikien viser dem, når de ligger i samme mappe.'}];
+const seed=read(forge+'/core/empty.html').replace(/(<script class="tiddlywiki-tiddler-store" type="application\/json">\[)/,(_,start)=>start+seedTiddlers.map(t=>JSON.stringify(t).replace(/</g,'\\u003C')).join(',')+',');
+assert(seed.includes('Filerne ligger ved siden af wikien'));
+function packed(text){return JSON.stringify(zlib.gzipSync(text).toString('base64'));}
+const server=[
+ 'const LAB_START=labUnpack_('+packed(startScript)+');',
+ 'const LAB_OWNER='+JSON.stringify(owner)+',LAB_KEY='+JSON.stringify('dock.lab.'+key)+';',
+ 'function labUnpack_(data){return Utilities.ungzip(Utilities.newBlob(Utilities.base64Decode(data),"application/gzip")).getDataAsString("UTF-8");}',
+ read(__dirname+'/server.js').replace('LAB_SEED',()=> 'labUnpack_('+packed(seed)+')'),
+ read('src/App.js').split('function dockReadAudio(')[0]
+ .replace('function dockOpenWiki(', 'function dockOpenWiki_(')
+ .replace('return dockFileId_(data.fileId);','return labWiki_(dockFileId_(data.fileId));')
+ .replace('function dockPickerConfig() {','function dockPickerConfig() { labOwner_();')
+ .replaceAll('TIDDLYDOCK_SESSION_SECRET','MEDIA_LAB_SESSION_SECRET')
+ .replace('dockSaveWiki(', 'dockSaveWiki_(')
+ .replace('appUrl:dockAccountUrl_()', "appUrl:ScriptApp.getService().getUrl()")
+ .replace(/    try \{dockRememberFile_.*\n/,'')
+ .replace("injected+'</head>'","()=>injected+'</head>'")
+ .replace('dockBrowserScript_().replace',()=>"(dockBrowserScript_()+labUnpack_("+packed(bundle)+")).replace"),
+ read('src/DriveStore.js').replace('function dockSaveWiki(','function dockSaveWiki_('),
+  largeBrowser(read('src/Browser.js')).replace('window.__TIDDLYDOCK_STARTED__=true;','window.__TIDDLYDOCK_STARTED__=true;var largeSave=window.__DOCK_LARGE_SAVE__;delete window.__DOCK_LARGE_SAVE__;'),
+ read('experiments/media-upload/MediaUpload.js').split('function dockMediaReservePrototype')[0]
+ .replace('function dockMediaPrototypeFolder_(folderId) {',"function dockMediaPrototypeFolder_(folderId) { if(!folderId||folderId!==labIds_().folder)throw Error('Wrong lab folder');"),
+ read('src/Create.js').replaceAll(/^function (dock\w*[a-zA-Z])\(/gm,'function $1_(').replace(/dockDriveTemplate\(/g,'dockDriveTemplate_('),
+ read('experiments/large-wiki/LargeWiki.js').replace('function dockLargeCommitPrototype(','function dockLargeCommitPrototype_(').replace('script:dockBrowserScript_()',()=>'script:labUnpack_('+packed(saveScript)+')+dockBrowserScript_()'),
+ ...['RangeRead','ResumableHost'].map(x=>read('experiments/media-upload/'+x+'.js'))
+].join('\n');
+new vm.Script(server);
+const exposed=Array.from(server.matchAll(/^function (\w+)\(/gm),m=>m[1]).filter(x=>!x.endsWith('_')).sort();
+assert.deepEqual(exposed,['doGet','dockPickerConfig','dockSaveSession','labOpen','labLargeCommit','labLargeCreate','labLargeList','labLargeOpen','dockLargeProbePrototype','dockLargeSavePrototype',...['MediaSelectFolder','MediaFolder','MediaLink','MediaMissing','MediaSharing','MediaAccept','RangeCheck','RangeRead','RangeGrant','ResumeStart','ResumeDirect','ResumeProbe','ResumeChunk','ResumeConfirm'].map(x=>'dock'+x+'Prototype')].sort());
+const manifest=JSON.parse(read('migration/appsscript.json'));
+manifest.webapp.access='MYSELF';
+fs.writeFileSync(out+'/appsscript.json',JSON.stringify(manifest,null,2));
+fs.writeFileSync(out+'/Lab.js',server);
+console.log('Lab build verified',exposed.length);

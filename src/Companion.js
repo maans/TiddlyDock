@@ -20,7 +20,12 @@ function dockCompanionPost_(fileId,name,parent) {
   if(parent)meta.parents=[parent];
   const html='<!doctype html><html><head><meta charset="utf-8"></head><body><h1>'+dockEscapeHtml_(meta.name)+
     '</h1><p><a href="'+dockEscapeHtml_(target)+'">Åbn '+dockEscapeHtml_(name)+' i TiddlyDock</a></p>'+
-    '<p>Åbner den gemte HTML-fil. Brug en Google-konto med adgang til filen.</p></body></html>';
+    '<p>Åbner den gemte HTML-fil. Brug en Google-konto med adgang til filen.</p>'+
+    // The people who receive the folder open this document first.
+    '<h2>Når du deler med andre</h2>'+
+    '<p>Læg filen i en mappe på Drev, og del mappen i stedet for kun filen. Så er billeder, lyd og andre filer i mappen delt med de samme personer. Vælg Redaktør til dem, der skal kunne skrive.</p>'+
+    '<p>En fil fra et andet sted på dit Drev skal du dele særskilt eller flytte til mappen.</p>'+
+    '<p>Første gang en person åbner filen, skal den vælges i Googles vindue. Er den ikke på listen, er den ikke delt med personen.</p></body></html>';
   const boundary='dock_entry_'+Utilities.getUuid();
   const payload='--'+boundary+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+JSON.stringify(meta)+
     '\r\n--'+boundary+'\r\nContent-Type: text/html; charset=UTF-8\r\n\r\n'+html+'\r\n--'+boundary+'--';

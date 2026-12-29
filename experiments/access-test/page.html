@@ -1,0 +1,50 @@
+<!doctype html><html lang="da"><meta charset="utf-8"><title>Delingstest</title>
+<style>body{font:16px/1.5 system-ui;max-width:760px;margin:24px auto;padding:0 16px;color:#123831}button{font:inherit;min-height:44px;background:#15584c;color:#fff;border:0;border-radius:6px;padding:8px 14px;margin:4px 6px 4px 0}button:disabled{opacity:.5}table{border-collapse:collapse;width:100%;margin:8px 0 20px}td,th{text-align:left;padding:6px 8px;border-bottom:1px solid #cfdcd8}[hidden]{display:none}#error{color:#842014}</style>
+<h1>Delingstest</h1><p id="who">Henter …</p>
+<div id="owner" hidden><button id="setup">1. Opret testmappe</button><button id="later">Tilføj en fil senere</button><p id="share"></p></div>
+<div id="member" hidden><p>Tryk på knapperne i rækkefølge. Hver måling tilføjes nedenfor.</p></div>
+<button id="measure">Mål igen</button><button id="folder">Vælg mappen</button><button id="files">Vælg filer</button><button id="grant">Giv adgang til de manglende filer</button>
+<p id="error" role="alert"></p><div id="log" aria-live="polite"></div>
+<script>
+(function(){
+ var $=function(id){return document.getElementById(id);},round=0,lacking=[],buttons=Array.from(document.querySelectorAll('button'));
+ function busy(on){buttons.forEach(function(b){b.disabled=on;});}
+ function call(name){return new Promise(function(ok,no){google.script.run.withSuccessHandler(ok).withFailureHandler(no)[name]();});}
+ function add(parent,tag,text){var e=document.createElement(tag);if(text!==undefined)e.textContent=text;parent.appendChild(e);return e;}
+ function word(code){return code===200?'ja':code===404?'nej (404)':code===403?'afvist (403)':'fejl ('+code+')';}
+ function show(r,why){
+  lacking=r.files.filter(function(f){return f.info!==200;}).map(function(f){return f.id;});
+  $('who').textContent=r.owner?'Du er ejer af testen.':'Du er den anden konto.';$('owner').hidden=!r.owner;$('member').hidden=r.owner;
+  if(!r.folder){$('share').textContent='Der er ingen testmappe endnu.';return;}
+  $('share').textContent='';
+  if(r.owner){var a=add($('share'),'a','Åbn testmappen på Drev');a.href='https://drive.google.com/drive/folders/'+r.folder;a.target='_blank';a.rel='noopener';add($('share'),'span',' og del den med den anden konto. Læg også en ligegyldig fil i mappen direkte på Drev.');}
+  var box=document.createElement('section');add(box,'h2','Måling '+(++round)+': '+why);
+  var t=add(box,'table'),head=add(t,'tr');['','Kan ses','Kan åbnes'].forEach(function(x){add(head,'th',x);});
+  function row(a,b,c){var tr=add(t,'tr');[a,b,c].forEach(function(x){add(tr,'td',x);});}
+  row('Selve mappen',word(r.folderCode),'');
+  r.files.forEach(function(f){row(f.name,word(f.info),word(f.content));});
+  (r.listed||[]).filter(function(f){return !f.known;}).forEach(function(f){row(f.name+' (lagt direkte på Drev)','ja',word(f.content));});
+  add(box,'p','Mappens indholdsliste viser '+(r.listed?r.listed.length+' filer':'intet')+' for denne konto.');
+  $('log').prepend(box);
+ }
+ function run(name,why){$('error').textContent='';busy(true);return call(name).then(function(r){show(r,why);}).catch(function(e){$('error').textContent=e.message;}).then(function(){busy(false);});}
+ function api(){return new Promise(function(ok,no){if(window.gapi)return ok();var s=document.createElement('script');s.src='https://apis.google.com/js/api.js';s.onload=ok;s.onerror=function(){no(Error('Google kunne ikke hentes'));};document.head.appendChild(s);}).then(function(){return new Promise(function(ok,no){gapi.load('picker',{callback:ok,onerror:no,timeout:15000,ontimeout:no});});});}
+ function pick(folder,ids){
+  $('error').textContent='';if(ids&&!ids.length){$('error').textContent='Denne konto mangler ingen filer.';return;}busy(true);
+  Promise.all([call('accessPicker'),api()]).then(function(x){
+   var c=x[0],p=google.picker,view=folder?new p.DocsView(p.ViewId.FOLDERS).setIncludeFolders(true).setSelectFolderEnabled(true):new p.DocsView(p.ViewId.DOCS).setIncludeFolders(true).setParent(c.folder);
+   if(folder&&typeof view.setFileIds==='function')view.setFileIds(c.folder);
+   if(ids)view=new p.DocsView(p.ViewId.DOCS).setMode(p.DocsViewMode.LIST).setFileIds(ids.join(','));
+   return new Promise(function(ok){new p.PickerBuilder().enableFeature(p.Feature.MULTISELECT_ENABLED).addView(view).setAppId(c.projectNumber).setDeveloperKey(c.apiKey).setOAuthToken(c.oauthToken)
+    .setOrigin(google.script.host.origin||location.origin).setTitle(folder?'Vælg kun testmappen':ids?'Markér alle filerne, og klik på Vælg':'Vælg filerne i testmappen').setCallback(function(d){if(d.action===p.Action.CANCEL)ok(null);if(d.action===p.Action.PICKED)ok(d[p.Response.DOCUMENTS]);}).build().setVisible(true);}).then(function(docs){
+     if(!docs){busy(false);return;}
+     if(folder&&!(docs.length===1&&docs[0][p.Document.ID]===c.folder)){$('error').textContent='Det var ikke testmappen. Intet er målt.';busy(false);return;}
+     return run('accessMeasure',folder?'efter valg af mappen':'efter valg af '+docs.length+(ids?' af '+ids.length+' manglende':'')+' fil(er)');
+    });
+  }).catch(function(e){$('error').textContent=e&&e.message||'Filvælgeren kunne ikke åbnes';busy(false);});
+ }
+ $('setup').onclick=function(){run('accessSetup','testmappen er klar');};$('later').onclick=function(){run('accessAddLater','efter en ny fil');};
+ $('measure').onclick=function(){run('accessMeasure','målt igen');};$('folder').onclick=function(){pick(true);};$('grant').onclick=function(){pick(false,lacking.slice());};$('files').onclick=function(){pick(false);};
+ run('accessMeasure','før noget er valgt');
+})();
+</script></html>

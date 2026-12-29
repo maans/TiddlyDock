@@ -1,0 +1,33 @@
+name: Access test (own address in the test project)
+# Runs only when target.json changes on the development branch. Publishes the
+# two-account Drive test as its own deployment and puts HEAD back afterwards.
+on:
+  push:
+    branches: [feat/private-media-upload-prototype]
+    paths: [experiments/access-test/target.json]
+permissions:
+  contents: read
+concurrency:
+  group: tiddlydock-apps-script-test
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: test
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tests/*.test.cjs experiments/access-test/*.test.cjs
+      - run: node experiments/access-test/build.cjs
+      - name: Install pinned deployment CLI
+        run: npm install --global --ignore-scripts @google/clasp@3.4.1
+      - name: Publish, verify and restore HEAD
+        run: node experiments/access-test/deploy.cjs
+        env:
+          ACCESS_DIR: ${{ github.workspace }}/build/access-test
+          APPS_SCRIPT_ID: ${{ secrets.APPS_SCRIPT_ID }}
+          CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
