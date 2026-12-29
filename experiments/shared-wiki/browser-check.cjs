@@ -43,7 +43,7 @@ let done=0;const ok=t=>console.log('ok',++done,'-',t),errors=[];
    story:l=>page.evaluate(l=>$tw.wiki.addTiddler({title:'$:/StoryList',list:l}),l),
    async menu(){const t=page.locator('#tiddlydock-toolbar button[aria-controls]');if(await t.getAttribute('aria-expanded')!=='true')await t.click();},
    async upload(name,title){await this.menu();const [c]=await Promise.all([page.waitForEvent('filechooser'),page.locator('.dock-media').getByRole('button',{name:'Upload fil'}).click()]);await c.setFiles({name:title,mimeType:name.endsWith('.png')?'image/png':'audio/wav',buffer:fs.readFileSync(path.join(dir,name))});await page.waitForFunction(t=>$tw.wiki.tiddlerExists(t),title,{timeout:60000});await page.locator('.dock-notice').getByText(title+' ligger nu i Bandmappe (delt)').waitFor();},
-   badge:page.locator('.dock-count'),async grant(){await this.menu();await page.locator('.dock-media').getByRole('button',{name:/^Giv adgang til/}).click();},
+   badge:page.locator('.dock-count'),async grant(){await this.menu();await page.locator('.dock-media').getByRole('button',{name:/skal vælges/}).click();},
    async closeMenu(){const t=page.locator('#tiddlydock-toolbar button[aria-controls]');if(await t.getAttribute('aria-expanded')==='true')await t.click();}});
  };
  const a=await person(owner),b=await person(member),img=(p,t)=>p.page.locator('.tc-tiddler-frame[data-tiddler-title="'+t+'"] .forge-private-media img');
@@ -53,15 +53,15 @@ let done=0;const ok=t=>console.log('ok',++done,'-',t),errors=[];
  lab.slow(400);await b.visit();await b.page.locator('#loadPanel').waitFor();if(shots)await b.page.screenshot({path:path.join(shots,'aabning.png')});
  await b.ready();lab.slow(0);assert.deepEqual(b.offered,[[wiki]]);assert.equal(await b.text('Aftale'),'Øver tirsdag');
  await b.badge.waitFor();assert.equal(await b.badge.textContent(),'1');await b.story(['Ejerens billede']);
- await b.page.getByRole('button',{name:'Giv adgang',exact:true}).click();await b.badge.waitFor({state:'detached'});await img(b,'Ejerens billede').waitFor();
+ await b.page.getByRole('button',{name:'Vælg filen',exact:true}).click();await b.badge.waitFor({state:'detached'});await img(b,'Ejerens billede').waitFor();
  ok('the member opens the link: loader, one selection, the wiki; then one request for the picture');
  await b.write('Aftale','Øver onsdag');await b.upload(wav,'Medlemmets lyd');assert.deepEqual(b.offered.at(-1),[folder]);const asked=b.offered.length;await b.upload(png,'Endnu en');assert.equal(b.offered.length,asked,'the folder is asked for once');await b.saved();
  ok('the member edits, uploads and autosaves in the shared wiki');
  // A file from the member's own Drive is not shared by adding it.
  const mine=lab.add({name:'Min node.png',mimeType:'image/png',data:Buffer.concat([fs.readFileSync(path.join(dir,png)),Buffer.from([3])]),by:member});
  b.next=[mine];await b.menu();await b.page.locator('.dock-media').getByRole('button',{name:'Tilføj fil fra Drev'}).click();
- await b.badge.waitFor();await b.page.getByText('Filen er ikke delt med alle, der har wikien.').waitFor();assert((await b.page.getByRole('link',{name:/Del den på Drev/}).getAttribute('href')).includes(mine));
- await b.menu();await b.page.getByText('1 fil er ikke delt med de andre').waitFor();if(shots)await b.page.screenshot({path:path.join(shots,'ikke-delt.png')});await b.closeMenu();
+ await b.badge.waitFor();await b.page.getByText('Filen er ikke delt med alle, der har wikien.').waitFor();assert((await b.page.getByRole('link',{name:/Åbn den på Drev/}).getAttribute('href')).includes(mine));
+ await b.menu();await b.page.getByText('1 fil er ikke delt med de andre').waitFor();await b.page.getByText('Filer i wikiens mappe er delt med de andre').waitFor();await b.page.getByText('Læg den i mappen “Bandmappe”').first().waitFor();if(shots)await b.page.screenshot({path:path.join(shots,'ikke-delt.png')});await b.closeMenu();
  lab.change(mine,{permissions:['user',owner],shared:true});await b.page.evaluate(()=>window.dispatchEvent(new Event('focus')));await b.badge.waitFor({state:'detached'});await b.page.getByText('Filen er ikke delt med alle').first().waitFor({state:'detached'});await b.saved();
  ok('the person who adds an unshared file is told, until it is shared on Drive');
  // The owner still has the older version open.

@@ -88,3 +88,10 @@ test('recent history remains within a User Property size limit',()=>{
  const h=companion();for(let i=0;i<60;i++)h.context.dockRememberFile_('remembered-file-'+i,'🎵'.repeat(200),'html',false);
  const result=h.context.dockRecentFiles();assert.ok(result.items.length<=20);assert.ok(Buffer.byteLength(JSON.stringify(result.items.map(({url,...item})=>item)))<=8000);
 });
+
+test('the launch document explains sharing the folder, in the created document only',()=>{
+ const source=require('node:fs').readFileSync(require('node:path').join(__dirname,'../src/Companion.js'),'utf8');
+ const sent=[],c=require('node:vm').createContext({olavWebAppUrl_:()=>'https://script.google.com/macros/s/x/exec',Utilities:{getUuid:()=>'id'},dockCreateFetch_:(url,o)=>{sent.push(o.payload);return {status:200};}});
+ require('node:vm').runInContext(source,c);c.dockCompanionPost_('File1234567890','Band <1>','Folder12345678');
+ assert.match(sent[0],/<h2>Når du deler med andre<\/h2>/);assert.match(sent[0],/del mappen i stedet for kun filen/);assert.match(sent[0],/Band &lt;1&gt; i TiddlyDock/);assert.ok(sent[0].includes('</p></body></html>'));
+});

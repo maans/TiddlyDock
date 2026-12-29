@@ -48,15 +48,19 @@ const TYPES='image/png,image/jpeg,image/webp,image/gif,image/avif,audio/mpeg,aud
 // Without folders Google lists the files themselves, newest first. With folders, all
 // folders come first and the files are easily missed, so that is a tab of its own.
 const fileView=(api,folders)=>new api.DocsView(api.ViewId.DOCS).setIncludeFolders(folders).setSelectFolderEnabled(false).setMimeTypes(TYPES).setMode(api.DocsViewMode.LIST);
-const chooseFiles=()=>pick((builder,api)=>builder.enableFeature(api.Feature.MULTISELECT_ENABLED)
- .enableFeature(api.Feature.SUPPORT_DRIVES)
- .addView(fileView(api,false).setOwnedByMe(true).setLabel('Mine filer')).addView(fileView(api,false).setOwnedByMe(false).setLabel('Delt med mig'))
+// The wiki's own folder comes first: what lies there is shared like the wiki.
+const chooseFiles=()=>pick((builder,api)=>{
+ builder.enableFeature(api.Feature.MULTISELECT_ENABLED).enableFeature(api.Feature.SUPPORT_DRIVES);
+ const home=host.destination();
+ if(home)builder.addView(fileView(api,true).setParent(home.id).setLabel(home.name.length>24?home.name.slice(0,23)+'…':home.name));
+ return builder.addView(fileView(api,false).setOwnedByMe(true).setLabel('Mine filer')).addView(fileView(api,false).setOwnedByMe(false).setLabel('Delt med mig'))
  .addView(fileView(api,true).setLabel('Mapper')).addView(fileView(api,true).setEnableDrives(true).setLabel('Fællesdrev'))
- .setTitle('Vælg billeder, lyd, video eller PDF'));
+ .setTitle('Vælg billeder, lyd, video eller PDF');
+});
 // Exactly the files the wiki lacks. Google leaves out files not shared with the user.
 const chooseThese=ids=>pick((builder,api)=>builder.enableFeature(api.Feature.MULTISELECT_ENABLED)
  .addView(new api.DocsView(api.ViewId.DOCS).setMode(api.DocsViewMode.LIST).setFileIds(ids.join(',')))
- .setTitle('Markér alle filerne, og klik på Vælg'));
+ .setTitle('Markér filerne, og klik på Vælg'));
 const viewer=require('lab-viewer'),drive=require('../media-upload/DirectDrive');
 let readRoute=null;
 const host=require('../media-upload/LargeMediaBridge')({

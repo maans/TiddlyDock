@@ -30,7 +30,7 @@ const errors=[],done=[];const ok=t=>{done.push(t);console.log('ok',done.length,'
  await context.addInitScript(folder=>{
   const make=(ok,bad)=>new Proxy({},{get:(_,k)=>k==='withSuccessHandler'?f=>make(f,bad):k==='withFailureHandler'?f=>make(ok,f):
    arg=>{window.localRpc(k,arg).then(r=>r.error?bad&&bad(Error(r.error)):ok&&ok(r.value));}});
-  class View{setIncludeFolders(){return this;}setSelectFolderEnabled(){return this;}setMode(){return this;}setOwnedByMe(){return this;}setMimeTypes(){this.files=true;return this;}setLabel(){return this;}setEnableDrives(){return this;}setFileIds(ids){this.ids=ids.split(',');return this;}}
+  class View{setIncludeFolders(){return this;}setSelectFolderEnabled(){return this;}setMode(){return this;}setOwnedByMe(){return this;}setMimeTypes(){this.files=true;return this;}setLabel(){return this;}setParent(id){(window.localParents=window.localParents||[]).push(id);return this;}setEnableDrives(){return this;}setFileIds(ids){this.ids=ids.split(',');return this;}}
   class Builder{constructor(){for(const k of ['enableFeature','setAppId','setDeveloperKey','setOAuthToken','setLocale','setSize','setOrigin','setTitle'])this[k]=()=>this;}
    addView(v){this.files=!!v.files;this.ids=v.ids;return this;}
    setCallback(f){this.f=f;return this;}build(){if(this.ids)return {setVisible:()=>window.localChoose(this.ids).then(l=>this.f(l?{action:'picked',docs:l.map(id=>({id}))}:{action:'cancel'}))};return {setVisible:()=>setTimeout(()=>this.f({action:'picked',docs:this.files?window.localPick:[{id:window.localFolder}]}),0)};}}
@@ -176,6 +176,7 @@ const errors=[],done=[];const ok=t=>{done.push(t);console.log('ok',done.length,'
   other:lab.add({name:'Andens.png',mimeType:'image/png',data:source(png),shared:true,ownedByMe:false}),doc:lab.add({name:'Noter',mimeType:'application/vnd.google-apps.document',data:Buffer.from('x')})};
  const choose=async list=>{await page.evaluate(l=>{window.localPick=l;},list.map(k=>({id:own[k],name:k})));await menu();await item('Tilføj fil fra Drev').click();};
  await choose(['photo','tune','open','other','doc']);
+ assert.equal(await page.evaluate(()=>window.localParents.at(-1)),lab.folder());
  await notice().getByText('doc: filtypen kan ikke bruges').waitFor();for(const t of ['Øvelokale.png','Band live .m4a','Lab åben.png','Andens.png'])await exists(t);await notice().getByRole('button',{name:'Luk'}).click();assert.equal(await notice().count(),0);
  const uploadsBefore=lab.files().length;await story(['Øvelokale.png']);await frame('Øvelokale.png').locator('.forge-private-media img').waitFor();
  lab.change(own.photo,{name:'Nyt navn.png',parents:['EnAndenMappe1'],shared:true});await story(['GettingStarted']);await story(['Øvelokale.png']);await frame('Øvelokale.png').locator('.forge-private-media img').waitFor();
@@ -198,9 +199,9 @@ const errors=[],done=[];const ok=t=>{done.push(t);console.log('ok',done.length,'
  await saved(page);await page.close();lab.forget();const savesBefore=lab.stats.wikiSaves;
  page=await open();const badge=page.locator('.dock-count');await badge.waitFor();
  const total=await page.evaluate(()=>new Set($tw.wiki.filterTiddlers('[has[forge-media-ref]!has[draft.of]]').map(t=>$tw.wiki.getTiddler(t).fields['forge-media-ref'])).size);
- assert.equal(await badge.textContent(),String(total));const grant=()=>item(/^Giv adgang til/);
- await story([png]);const inline=frame(png).getByRole('button',{name:'Giv adgang'});await inline.waitFor();await shot('adgang-lukket');
- await menu();await page.getByText('Giv adgang til '+total+' filer').waitFor();await shot('adgang');
+ assert.equal(await badge.textContent(),String(total));const grant=()=>item(/skal vælges/);
+ await story([png]);const inline=frame(png).getByRole('button',{name:'Vælg filen'});await inline.waitFor();await shot('adgang-lukket');
+ await menu();await page.getByText(total+' filer skal vælges').waitFor();await shot('adgang');
  choice=()=>null;await grant().click();await page.waitForTimeout(200);assert.equal(await badge.textContent(),String(total));
  const pngId=lab.id(png),wavId=lab.id(wav);
  choice=ids=>ids.filter(x=>x!==wavId);await inline.click();

@@ -65,5 +65,5 @@
    return Object.freeze({confirmed:true,readable:true,reference:Object.freeze({...ref})});
   }finally{active=false;}
  }
- return Object.freeze({chooseDestination,restoreDestination,destination:()=>destination&&Object.freeze({name:destination.name,shared:destination.shared}),bridge:Object.freeze({getStatus,uploadFile})});
+ return Object.freeze({chooseDestination,restoreDestination,destination:()=>destination&&Object.freeze({id:destination.folder,name:destination.name,shared:destination.shared}),bridge:Object.freeze({getStatus,uploadFile})});
 });
