@@ -4,7 +4,7 @@ Læs denne side, før du skriver om mediedelen eller ændrer den. Den forklarer 
 
 ## Status
 
-29. december 2026: Koden er på `main` og klar til næste udgave. **Den er ikke udgivet til brugerne endnu.** Denne linje rettes, når den er. Åbning af wikier over 40 MB er en særskilt test og ikke med. Tidligere forsøg og historik: grenen `feat/private-media-upload-prototype` og Forges [faseplan](https://github.com/maans/huwiki-forge/blob/feat/media-integration-phases/docs/media-integration-plan.md).
+29. december 2026: Koden er på `main` og ligger som version 56 i testprojektet (commit `4570e74`). Åbning, valg af filer i Googles vindue og visning er set virke dér på rigtigt Drev. **Den er ikke udgivet til brugerne endnu.** Denne linje rettes, når den er. Åbning af wikier over 40 MB er en særskilt test og ikke med. Tidligere forsøg og historik: grenen `feat/private-media-upload-prototype` og Forges [faseplan](https://github.com/maans/huwiki-forge/blob/feat/media-integration-phases/docs/media-integration-plan.md).
 
 ## Kort fortalt
 
