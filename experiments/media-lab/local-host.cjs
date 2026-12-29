@@ -131,7 +131,9 @@ module.exports=function create({file,owner}){
   call(method,arg){
    if(!/^[A-Za-z]\w*[A-Za-z]$/.test(method)||typeof context[method]!=='function')throw Error('Unknown server method');
    if(method==='labLargeCommit'&&beforeCommit){beforeCommit();beforeCommit=null;}
-   return JSON.parse(JSON.stringify(context[method](arg===undefined?undefined:JSON.parse(JSON.stringify(arg)))??null));
+   // google.script.run promises no order of the fields in an answer.
+   const turned=v=>Array.isArray(v)?v.map(turned):v&&typeof v==='object'?Object.fromEntries(Object.entries(v).reverse().map(([k,x])=>[k,turned(x)])):v;
+   return turned(JSON.parse(JSON.stringify(context[method](arg===undefined?undefined:JSON.parse(JSON.stringify(arg)))??null)));
   },
   stats,files:()=>[...files.values()],data:name=>find(name)?.[1].data,id:name=>find(name)?.[0],
   folder:()=>[...files].find(([,f])=>f.mimeType.endsWith('folder'))?.[0],

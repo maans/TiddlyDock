@@ -1,6 +1,6 @@
 # Billeder, lyd, video og PDF i en delt wiki
 
-*Mediedelen er under udvikling og er ikke med i den udgivne TiddlyDock endnu.*
+*Se [status](MEDIA_STATUS.md). Mediedelen er under udvikling og er ikke med i den udgivne TiddlyDock endnu.*
 
 **Til dig selv:** Vælg frit filer på dit Drev med **Tilføj fil fra Drev**. Filen bliver, hvor den er, og wikien husker kun, hvilken fil det er.
 
