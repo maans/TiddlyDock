@@ -29,6 +29,12 @@ Et almindeligt Drev-link uden `importUrl` åbner fortsat den eksisterende fil. F
 
 **English.** Press the TiddlyDock button at the top left of the wiki and then **Copy link**. TiddlyWiki's own **permalink** (one tiddler) and **permaview** (all open tiddlers) buttons also copy a link that opens in TiddlyDock. Outside TiddlyDock they work as always; nothing is stored in the wiki. The recipient needs access to the file in Drive.
 
+### Filer ved siden af wikien / Files beside the wiki
+
+**Dansk.** Filer, som TiddlyDock selv lægger op (**Upload fil**, pluginet File Uploads og **Gem på Drev** i PDF Publisher og SitePublisher), skal i en mappe på **Mit drev**. TiddlyDock kan ikke lægge filer på et **fællesdrev**, heller ikke når wikien selv ligger der. Skal filen ligge på fællesdrevet, så læg den selv i mappen, og vælg den derefter med **Tilføj fil fra Drev**. Det gælder billeder, lyd, video og PDF.
+
+**English.** Files that TiddlyDock uploads (**Upload file**, the File Uploads plugin, and **Save to Drive** in PDF Publisher and SitePublisher) must go to a folder in **My Drive**. TiddlyDock cannot put files on a **shared drive**, not even when the wiki itself is there. If the file should be on the shared drive, put it in the folder yourself, and then choose it with **Add file from Drive**. This works for pictures, sound, video and PDF.
+
 ## Udviklingshistorik
 Dette repository er oprettet til versionsstyret udvikling af den eksisterende **VisTWSite**-app. Den fungerende Apps Script-implementering må ikke overskrives under migreringen.
 
