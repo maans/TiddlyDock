@@ -176,3 +176,9 @@ test('the refresh button saves first and then opens the same wiki again in the w
  ({b,press}=wired({}));b.edit('A','mine');press();await Promise.resolve();await Promise.resolve();
  b.pending[0].success({ok:false,error:'CONFLICT',message:'x'});[...b.timers.values()].find(x=>x.delay===250).fn();assert.equal(opened(b).length,0);assert.equal(b.state().blocked,true);
 });
+
+test('the yellow bar has no save button where TiddlyDock saves by itself, and keeps it without write access',()=>{
+ const style=b=>b.nodes.find(n=>n.id==='tiddlydock-reload-bar');
+ assert.match(style(browser({})).textContent,/save-button-dynamic\)\{display:none\}/);assert.match(style(browser({language:'$:/languages/da-DK'})).textContent,/TiddlyDock gemmer selv/);
+ assert.equal(style(browser({readOnly:true})),undefined);
+});
