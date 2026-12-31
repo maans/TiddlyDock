@@ -11,16 +11,16 @@
  const add=(parent,tag,cls,text)=>{const e=doc.createElement(tag);e.className=cls;if(text)e.textContent=text;parent.append(e);return e;};
  const button=(parent,cls,text,run)=>{const b=add(parent,'button',cls,text);b.type='button';b.onclick=run;return b;};
  add(doc.head,'style','').textContent=`
- #tiddlydock-toolbar .dock-media{display:flex;flex-direction:column;border-top:1px solid #e3ebe8;margin:4px -5px 0;padding-top:4px}
+ #tiddlydock-toolbar .dock-media{display:flex;flex-direction:column;border-top:1px solid #e3ebe8;margin:4px -2px 0;padding-top:4px}
  #tiddlydock-toolbar .dock-media:empty{display:none}
- #tiddlydock-toolbar .dock-item{display:block;box-sizing:border-box;width:100%;min-height:36px;margin:0;padding:6px 5px;border:0;border-radius:8px;background:none;color:#184450;font:inherit;text-align:left;cursor:pointer}
+ #tiddlydock-toolbar .dock-item{display:block;box-sizing:border-box;width:100%;min-height:36px;margin:0;padding:6px 7px;border:0;border-radius:8px;background:none;color:#184450;font:inherit;text-align:left;cursor:pointer}
  #tiddlydock-toolbar .dock-item:hover{background:#eef5f2}
  #tiddlydock-toolbar .dock-item:disabled{opacity:.5;cursor:default}
  #tiddlydock-toolbar .dock-strong{background:#fff3d6;color:#5a3a00}
  #tiddlydock-toolbar .dock-strong:hover{background:#ffeabb}
  #tiddlydock-toolbar .dock-detail{display:block;max-width:230px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;color:#55706a}
  #tiddlydock-toolbar .dock-strong .dock-detail{color:#6d4d10}
- #tiddlydock-toolbar .dock-side{align-self:flex-start;min-height:28px;margin:0 0 2px 5px;padding:2px 0;border:0;background:none;color:#184450;font:11px system-ui;text-decoration:underline;cursor:pointer}
+ #tiddlydock-toolbar .dock-side{align-self:flex-start;min-height:28px;margin:0 0 2px 7px;padding:2px 0;border:0;background:none;color:#184450;font:11px system-ui;text-decoration:underline;cursor:pointer}
  #tiddlydock-toolbar .dock-count{position:absolute;top:-4px;left:32px;min-width:18px;height:18px;box-sizing:border-box;padding:0 5px;border-radius:9px;background:#b45309;color:#fff;font:600 11px/18px system-ui;text-align:center;pointer-events:none}
  #tiddlydock-toolbar .dock-notice{position:absolute;top:4px;left:54px;box-sizing:border-box;display:flex;align-items:center;gap:10px;width:max-content;max-width:min(420px,calc(100vw - 78px));padding:7px 10px;border:1px solid #d5e0dc;border-radius:10px;background:#fff;box-shadow:0 2px 6px #163c331f;font:12px/1.4 system-ui;color:#183d39}
  #tiddlydock-toolbar .dock-notice span{overflow-wrap:anywhere}

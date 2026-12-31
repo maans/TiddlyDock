@@ -182,3 +182,17 @@ test('the yellow bar has no save button where TiddlyDock saves by itself, and ke
  assert.match(style(browser({})).textContent,/save-button-dynamic\)\{display:none\}/);assert.match(style(browser({language:'$:/languages/da-DK'})).textContent,/TiddlyDock gemmer selv/);
  assert.equal(style(browser({readOnly:true})),undefined);
 });
+
+test('the menu starts with a copy button; the link carries neither account nor session',()=>{
+ for(const language of ['$:/languages/da-DK','$:/languages/en-GB'])for(const readOnly of [false,true]){
+  const b=browser({language,readOnly}),d=b.context.document,copied=[];
+  const button=b.nodes.find(n=>n.id==='tiddlydock-copy-link'),title=()=>b.nodes.map(n=>n.textContent);
+  assert.ok(button);assert.ok(title().includes(language.endsWith('da-DK')?'Kopiér link':'Copy link'));
+  button.focus=()=>{};d.body.removeChild=()=>{};
+  const make=d.createElement;d.createElement=()=>Object.assign(make(),{select(){copied.push(this.value);},setSelectionRange(){}});
+  d.execCommand=()=>true;button.onclick();
+  assert.deepEqual(copied,['https://example.invalid/exec?fileId=target-file-123']);
+  assert.ok(title().includes(language.endsWith('da-DK')?'Linket er kopieret ✓':'Link copied ✓'));
+  assert.equal(b.pending.length,0);assert.equal(b.state().pending,false);
+ }
+});

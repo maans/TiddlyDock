@@ -7,6 +7,11 @@ function dockBrowserRuntime_() {
   english['Genindlæs wikien, så det nye plugin virker. TiddlyDock gemmer selv.']='Reload the wiki to use the new plugin. TiddlyDock saves by itself.';
   english['Alt er gemt. Tryk her for at genindlæse wikien']='Everything is saved. Tap here to reload the wiki';
   english['Der er rettelser, som ikke er gemt i wikien endnu. De forsvinder. Vil du genindlæse alligevel?']='Some edits are not saved in the wiki yet. They will be lost. Reload anyway?';
+  english['Kopiér link']='Copy link';
+  english['Til wikien, fx i en mail']='To this wiki, e.g. for an email';
+  english['Linket er kopieret ✓']='Link copied ✓';
+  english['Modtageren skal have adgang til filen på Drev']='The recipient needs access to the file in Drive';
+  english['Markér og kopiér linket her']='Select and copy the link here';
   english['Skjul TiddlyDock-værktøjer']='Hide TiddlyDock tools';
   english['Vis TiddlyDock-værktøjer']='Show TiddlyDock tools';
   function t(text){
@@ -154,23 +159,79 @@ function dockBrowserRuntime_() {
     dockIcon.style.cssText='width:24px;height:24px;display:block;pointer-events:none;';
     toolbarToggle.appendChild(dockIcon);
     function setToolbarExpanded(expanded){
+      if(expanded&&copyReady)copyReady();
       toolbarContent.hidden=!expanded;
       toolbarContent.style.display=expanded?'flex':'none';
       toolbarToggle.setAttribute('aria-expanded',String(expanded));
       toolbarToggle.title=t(expanded?'Skjul TiddlyDock-værktøjer':'Vis TiddlyDock-værktøjer');
       toolbarToggle.setAttribute('aria-label',toolbarToggle.title);
     }
-    toolbarContent.style.cssText='position:absolute;top:calc(100% + 6px);left:0;box-sizing:border-box;width:max-content;max-width:min(360px,calc(100vw - 24px));max-height:calc(100vh - 65px);overflow:auto;flex-direction:column;align-items:stretch;gap:4px;padding:7px;border:1px solid #d5e0dc;border-radius:12px;background:#fff;box-shadow:0 6px 20px #163c3326;';
+    toolbarContent.style.cssText='position:absolute;top:calc(100% + 6px);left:0;box-sizing:border-box;width:max-content;min-width:min(250px,calc(100vw - 24px));max-width:min(360px,calc(100vw - 24px));max-height:calc(100vh - 65px);overflow:auto;flex-direction:column;align-items:stretch;gap:4px;padding:7px;border:1px solid #d5e0dc;border-radius:12px;background:#fff;box-shadow:0 6px 20px #163c3326;';
     toolbarToggle.onclick=function(){setToolbarExpanded(toolbarContent.hidden);};
     toolbar.appendChild(toolbarToggle);toolbar.appendChild(toolbarContent);
     toolbar.onkeydown=function(event){if(event.key==='Escape'&&!toolbarContent.hidden){setToolbarExpanded(false);toolbarToggle.focus();}};
     setToolbarExpanded(false);
 
     toolbar.style.cssText='position:fixed;top:max(6px,env(safe-area-inset-top));left:max(6px,env(safe-area-inset-left));z-index:2147483640;font:13px system-ui;color:#183d39;';
+    // Every row has the look of the media entries. Only the copy button is
+    // filled, so it is found at once however long the menu grows.
+    var menuStyle=document.createElement('style');
+    menuStyle.textContent='#tiddlydock-toolbar-content>a{display:flex;align-items:center;box-sizing:border-box;min-height:36px;margin:0 -2px;padding:6px 7px;border-radius:8px;color:#184450;text-decoration:none}'+
+      '#tiddlydock-toolbar-content>a:hover{background:#eef5f2}'+
+      '#tiddlydock-toolbar .dock-copy{display:flex;align-items:center;gap:10px;box-sizing:border-box;flex:none;width:100%;min-height:48px;margin:0 0 4px;padding:7px 11px;border:0;border-radius:8px;background:#184450;color:#fff;font:13px/1.35 system-ui;text-align:left;cursor:pointer}'+
+      '#tiddlydock-toolbar .dock-copy:hover{background:#0f5b52}'+
+      '#tiddlydock-toolbar .dock-copy:focus-visible{outline:3px solid #7fc4b4;outline-offset:1px}'+
+      '#tiddlydock-toolbar .dock-copy svg{flex:none;width:18px;height:18px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}'+
+      '#tiddlydock-toolbar .dock-copy b{display:block;font-weight:600}'+
+      '#tiddlydock-toolbar .dock-copy small{display:block;font-size:11px;color:#d3e6e1}'+
+      '#tiddlydock-toolbar .dock-link{box-sizing:border-box;width:100%;margin:0 0 4px;padding:7px 8px;border:1px solid #9bb8b0;border-radius:8px;background:#fff;color:#183d39;font:12px system-ui}';
+    (document.head||document.body).appendChild(menuStyle);
+    // The address for others: without the account that opened the wiki here.
+    var shareUrl=context.appUrl.split(/[?#]/)[0]+'?fileId='+encodeURIComponent(context.fileId);
+    // Mail programs may drop a bracket or apostrophe at the end of a link.
+    function linkPart(text){return encodeURIComponent(text).replace(/[!'()*]/g,function(c){return '%'+c.charCodeAt(0).toString(16).toUpperCase();});}
+    var copyButton=document.createElement('button'),copyTimer=null,linkField=null;
+    copyButton.type='button';copyButton.id='tiddlydock-copy-link';copyButton.className='dock-copy';
+    copyButton.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>';
+    var copyText=document.createElement('span'),copyTitle=document.createElement('b'),copyDetail=document.createElement('small');
+    copyText.setAttribute('role','status');
+    copyText.appendChild(copyTitle);copyText.appendChild(copyDetail);copyButton.appendChild(copyText);
+    function copyLabel(title,detail){copyTitle.textContent=t(title);copyDetail.textContent=t(detail);}
+    function copyReady(){copyLabel('Kopiér link','Til wikien, fx i en mail');}
+    function copied(){
+      if(linkField){linkField.parentNode.removeChild(linkField);linkField=null;}
+      copyLabel('Linket er kopieret ✓','Modtageren skal have adgang til filen på Drev');
+      clearTimeout(copyTimer);copyTimer=setTimeout(copyReady,6000);
+    }
+    // When the browser refuses both ways, the link itself is shown.
+    function showLink(){
+      clearTimeout(copyTimer);copyLabel('Kopiér link','Markér og kopiér linket her');
+      if(!linkField){
+        linkField=document.createElement('input');linkField.className='dock-link';linkField.readOnly=true;linkField.value=shareUrl;
+        linkField.setAttribute('aria-label',t('Kopiér link'));
+        copyButton.parentNode.insertBefore(linkField,copyButton.nextSibling);
+      }
+      linkField.focus();linkField.select();
+    }
+    function copyBySelection(){
+      var field=document.createElement('textarea'),done=false;
+      field.value=shareUrl;field.readOnly=true;field.style.cssText='position:fixed;top:0;left:0;width:1px;height:1px;padding:0;border:0;opacity:0;font-size:16px;';
+      document.body.appendChild(field);field.select();field.setSelectionRange(0,shareUrl.length);
+      try{done=document.execCommand('copy');}catch(error){}
+      document.body.removeChild(field);copyButton.focus();
+      return done;
+    }
+    // Google's frame may refuse the clipboard; the older way needs the tap itself, so it goes first.
+    copyButton.onclick=function(){
+      if(copyBySelection()){copied();return;}
+      if(window.navigator&&navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(shareUrl).then(copied,showLink);
+      else showLink();
+    };
+    copyReady();toolbarContent.appendChild(copyButton);
     var link=document.createElement('a');link.textContent=t("Filer");link.title=t("Åbn en anden fil");
     link.href=context.appUrl+(context.appUrl.indexOf('?')<0?'?':'&')+'choose=1';link.target='_top';
-    link.style.cssText='display:inline-flex;align-items:center;min-height:32px;color:#184450;text-decoration:none';toolbarContent.appendChild(link);
-    var entry=document.createElement('a');entry.id='dockCompanionLink';entry.textContent=t("Opretter genvej …");entry.style.cssText=link.style.cssText;
+    toolbarContent.appendChild(link);
+    var entry=document.createElement('a');entry.id='dockCompanionLink';entry.textContent=t("Opretter genvej …");
     toolbarContent.appendChild(entry);
     // The launcher and menu overlay the wiki without changing its layout.
     document.body.insertBefore(toolbar,document.body.firstChild);
@@ -673,6 +734,35 @@ function dockBrowserRuntime_() {
     if(!takeRefresh()){
       var refreshTries=150,refreshClock=setInterval(function(){if(takeRefresh()||--refreshTries<=0)clearInterval(refreshClock);},200);
     }
+    // TiddlyWiki's own permalink and permaview copy the address of Google's inner
+    // frame, which opens for nobody. The two buttons are the wiki's own; only the
+    // address they make is TiddlyDock's. The wiki's settings for them still count.
+    function takePermalink(name) {
+      var root=$tw.rootWidget,setting='$:/config/Navigation/Permalinkview/';
+      if(!root||!root.eventListeners||!root.eventListeners[name]||!$tw.utils.copyToClipboard)return false;
+      function wanted(key){return wiki.getTiddlerText(setting+key,'yes').trim()==='yes';}
+      delete root.eventListeners[name];root.addEventListener(name,function(event){
+        var place={},param=event.paramObject||{},story=wiki.getTiddlerList('$:/StoryList');
+        var title=event.param||event.tiddlerTitle||'';
+        if(!title){
+          var visited=wiki.getTiddlerData('$:/HistoryList',[]);
+          title=visited.length?visited[visited.length-1].title:'';
+          if(story.indexOf(title)<0)title='';
+        }
+        if(title)place.tiddler=title;
+        if(name==='tm-permaview'&&story.length)place.story=$tw.utils.stringifyList(story);
+        if(wanted('CopyToClipboard'))$tw.utils.copyToClipboard(shareUrl+Object.keys(place).map(function(key){return '&'+key+'='+linkPart(place[key]);}).join(''),
+          {successNotification:param.successNotification,failureNotification:param.failureNotification});
+        var history=window.google&&google.script&&google.script.history;
+        if(wanted('UpdateAddressBar')&&history&&history.replace)history.replace({},Object.assign({fileId:context.fileId,lang:t('Filer')==='Filer'?'da':'en'},context.account?{authuser:context.account}:{},place),'');
+        return false;
+      });
+      return true;
+    }
+    ['tm-permalink','tm-permaview'].forEach(function(name){
+      if(takePermalink(name))return;
+      var tries=150,clock=setInterval(function(){if(takePermalink(name)||--tries<=0)clearInterval(clock);},200);
+    });
     renderStatus();
     // An inspectable status is useful for diagnosing browser behavior.
     window.tiddlyDockState = function () {

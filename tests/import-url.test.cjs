@@ -50,3 +50,12 @@ test('prefill writes text and opens the existing panel',()=>{
  context.prefillImportUrl(source);assert.equal(field.value,source);assert.equal(panel.open,true);
  assert.match(html,/else prefillImportUrl\(localeConfig.importUrl\)/);
 });
+test('a link to one or all open tiddlers survives sign-in and account change',()=>{
+ const place={tiddler:"Antons vise & <kor>",story:'Forside [[Antons vise]]'};
+ const got=bootstrap({fileId:'fake-file-id',...place}),again=new URLSearchParams(got.data.accountSwitchUrl);
+ assert.deepEqual(got.data.place,place);assert.doesNotMatch(got.raw,/</);
+ for(const k of ['tiddler','story'])assert.equal(again.get(k),place[k]);assert.equal(again.get('fileId'),'fake-file-id');
+ assert.deepEqual(bootstrap({fileId:'fake-file-id'}).data.place,{});
+ for(const p of [{choose:'1',fileId:'fake-file-id'},{},{create:'forge',edition:'music',fileId:'fake-file-id'}])assert.deepEqual(bootstrap({...p,...place}).data.place,{});
+ assert.deepEqual(bootstrap({fileId:'fake-file-id',tiddler:'x'.repeat(6001)}).data.place,{});
+});
