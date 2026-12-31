@@ -94,6 +94,12 @@ const errors=[],done=[];const ok=t=>{done.push(t);console.log('ok',done.length,'
  await page.waitForFunction(()=>{const c=document.querySelector('.forge-private-media canvas');if(!c||!c.width)return false;const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let dark=0;for(let i=0;i<d.length;i+=4)if(d[i+3]>0&&d[i]<200)dark++;return dark>20;},null,{timeout:30000});
  const read=lab.stats.rangeBytes-before;await shot('pdf');console.log('  pdf bytes read',read,'of',source(pdf).length);
  if(source(pdf).length>8*1024*1024)assert(read<source(pdf).length/4);ok('PDF renders from range reads');
+ // Plugins such as AudioSuite read a recording through the page, never a file the wiki does not name.
+ const got=await page.evaluate(async names=>{const read=f=>tiddlyDockMediaUpload.load(f),out=[];
+  for(const n of names){const b=await read($tw.wiki.getTiddler(n).fields),d=await crypto.subtle.digest('SHA-256',await b.arrayBuffer());out.push(b.type+' '+Array.from(new Uint8Array(d),x=>x.toString(16).padStart(2,'0')).join(''));}
+  const f={...$tw.wiki.getTiddler(names[0]).fields};for(const x of [{...f,'drive-file-id':'EnHeltAndenFil1'},{...f,_canonical_uri:'./ukendt.wav'}])out.push(await read(x).then(()=>'read',()=>'refused'));return out;},[wav,mp4]);
+ assert.deepEqual(got,[...[[wav,'audio/wav'],[mp4,'video/mp4']].map(([n,type])=>type+' '+crypto.createHash('sha256').update(source(n)).digest('hex')),'refused','refused']);
+ ok('a plugin can read the wiki\'s own sound and film, and nothing else');
  // In the tiddlers themselves. Files above the limit wait for a click.
  const edits=await page.evaluate(()=>tiddlyDockState().editSeq);
  for(const [n,tag] of [[png,'img'],[wav,'audio'],[mp4,'video']]){

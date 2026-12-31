@@ -113,11 +113,23 @@ function start(tw,host,bridge,{menu,pdfEngine,link=null,access=null,canEdit=true
  }
  const store=views.createStore({bridge});
  inline.install({tw,store,mountPdf,access:tracker,sharedFolder:()=>folder&&folder.shared?folder.name:null});
- if(!canEdit)return;
+ // Plugins that work with sound and film, such as AudioSuite, can read a file this wiki
+ // already refers to. It is the same file, access and picker as when the tiddler is shown.
+ const load=async fields=>{
+  const ref=refs.fromTiddler(fields),item=refs.find(wiki,fields._canonical_uri);
+  if(!item||item.ref.id!==ref.id||item.ref.revision!==ref.revision)throw Error('Unknown media reference');
+  if(ref.size>limit)throw Error('Media above viewer limit');
+  return store.load(ref,{signal:new AbortController().signal});
+ };
+ if(!canEdit){
+  window.tiddlyDockMediaUpload=Object.freeze({load});
+  window.dispatchEvent(new Event('tiddlydock-media'));return;
+ }
  // A storage place for the File Uploads plugin, when the wiki has it. Files dragged into
  // the wiki then go to the same folder, one at a time, as files chosen in the menu.
  let turn=Promise.resolve();
  window.tiddlyDockMediaUpload=Object.freeze({
+  load,
   label:()=>folder?folder.name:'',
   async connect(){if(!folder&&!await chooseFolder()){const e=Error('No folder chosen');e.name='AbortError';throw e;}},
   store(item){
