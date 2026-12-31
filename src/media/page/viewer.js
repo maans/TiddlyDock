@@ -35,10 +35,11 @@ function start(tw,host,bridge,{menu,pdfEngine,link=null,access=null,canEdit=true
  const names=l=>l.slice(0,3).join(', ')+(l.length>3?tr(' og flere',' and more'):'');
  const openTiddler=title=>new tw.Story({wiki}).navigateTiddler(title);
  const WHY=()=>({type:tr('filtypen kan ikke bruges','this file type cannot be used'),download:tr('ejeren har slået hentning fra','the owner has turned off downloads'),checksum:tr('Drev har intet fingeraftryk af den','Drive has no checksum for it'),size:tr('størrelsen kan ikke bruges','this size cannot be used'),access:tr('Drev gav ikke adgang','Drive gave no access')});
+ const linkFiles=()=>importer.linkFiles({wiki,link,writeReference:writeTiddler,onProgress:(n,all)=>menu.notice({text:tr('Tilføjer fil ','Adding file ')+(n+1)+tr(' af ',' of ')+all+' …',busy:true})});
  async function addFromDrive(){
   menu.close();
   try{
-   const done=await importer.linkFiles({wiki,link,writeReference:writeTiddler,onProgress:(n,all)=>menu.notice({text:tr('Tilføjer fil ','Adding file ')+(n+1)+tr(' af ',' of ')+all+' …',busy:true})});
+   const done=await linkFiles();
    if(!done){menu.notice(null);return;}
    const good=done.filter(x=>x.title),bad=done.filter(x=>!x.title);
    if(good.length)openTiddler(good[0].title);
@@ -131,6 +132,16 @@ function start(tw,host,bridge,{menu,pdfEngine,link=null,access=null,canEdit=true
  window.tiddlyDockMediaUpload=Object.freeze({
   load,
   label:()=>folder?folder.name:'',
+  // For a plugin's own button, such as AudioSuite's workshop: Google's window, and then the
+  // titles of the chosen files. They are linked, not copied. An empty list when cancelled.
+  ...(link?{async pickFromDrive(){
+   menu.close();
+   try{
+    const done=await linkFiles()||[],bad=done.filter(x=>!x.title);
+    menu.notice(bad.length?{error:true,text:bad.map(x=>x.name+': '+WHY()[x.status]).join('. ')+'.'}:null);
+    return done.filter(x=>x.title).map(x=>x.title);
+   }catch(e){menu.notice({error:true,text:tr('Filerne kunne ikke tilføjes. ','The files could not be added. ')+e.message});return [];}
+  }}:{}),
   async connect(){if(!folder&&!await chooseFolder()){const e=Error('No folder chosen');e.name='AbortError';throw e;}},
   store(item){
    const mine=turn.then(async()=>{
@@ -139,7 +150,7 @@ function start(tw,host,bridge,{menu,pdfEngine,link=null,access=null,canEdit=true
     try{
      const blob=normalise(new File([item.blob],item.name,{type:item.blob.type}));
      if(!supports(blob.type)){const e=Error('Type');e.da='Filtypen kan ikke bruges.';e.en='This file type cannot be used.';throw e;}
-     const r=await host.bridge.uploadFile({title:item.title,name:item.name,blob});
+     const r=await host.bridge.uploadFile({title:item.title,name:item.name,blob,onProgress:p=>{if(p.phase==='upload'&&typeof item.progress==='function')item.progress(p.total?p.done/p.total:0);}});
      const {_canonical_uri:address,...fields}=refs.tiddler(r.reference,{name:r.name,beside:r.beside===true,taken:refs.taken(wiki,r.reference.id)});
      delete fields.text;return {address,fields};
     }finally{uploading=false;draw();}

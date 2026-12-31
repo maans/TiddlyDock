@@ -10,7 +10,7 @@ const pick=ext=>names.find(n=>n.endsWith(ext));
 const errors=[],done=[];const ok=t=>{done.push(t);console.log('ok',done.length,'-',t);};
 (async()=>{
  // An ordinary wiki in a folder, with the wiki's own plugins.
- const plugins=['lightbox','photo-gallery','lightbox-forge','file-uploads','file-uploads-forge'].map(x=>JSON.parse(fs.readFileSync(path.join(process.argv[5],'plugins',x,'dist/plugin.json'),'utf8')));
+ const plugins=['lightbox','photo-gallery','lightbox-forge','file-uploads-forge'].map(x=>JSON.parse(fs.readFileSync(path.join(process.argv[5],'plugins',x,'dist/plugin.json'),'utf8')));
  const seed=fs.readFileSync(process.argv[4],'utf8').replace(/(<script class="tiddlywiki-tiddler-store" type="application\/json">\[)/,(_,x)=>x+plugins.map(t=>JSON.stringify(t).replace(/</g,'\\u003C')).join(',')+',');
  const folder=lab.add({name:'Min mappe',mimeType:'application/vnd.google-apps.folder',data:Buffer.alloc(0)}),wikiId=lab.add({name:'Media Lab.html',mimeType:'text/html',data:Buffer.from(seed),parents:[folder]});
  // One local HTTPS server plays both the Apps Script page and googleapis.com, so
@@ -157,6 +157,11 @@ const errors=[],done=[];const ok=t=>{done.push(t);console.log('ok',done.length,'
  await choose(['photo']);await drawn('Øvelokale.png');
  assert.equal(lab.files().length,uploadsBefore);await saved(page);assert(html().includes(own.tune)&&html().includes(own.other)&&!html().includes(own.doc));await story(['GettingStarted']);
  ok('existing Drive files are linked without copying; moving is fine, changed content must be chosen again');
+ own.film=lab.add({name:'Fra Drev.mp4',mimeType:'video/mp4',data:source(mp4)});own.two=lab.add({name:'Noter to',mimeType:'application/vnd.google-apps.document',data:Buffer.from('x')});
+ const beforePick=lab.files().length,viaPlugin=list=>page.evaluate(l=>{window.localPick=l;return tiddlyDockMediaUpload.pickFromDrive();},list.map(k=>({id:own[k],name:k})));
+ assert.deepEqual(await viaPlugin(['film']),['Fra Drev.mp4']);assert.equal(await page.evaluate(()=>$tw.wiki.getTiddler('Fra Drev.mp4').fields['drive-file-id']),own.film);assert.equal(await notice().count(),0);
+ assert.deepEqual(await viaPlugin(['two']),[]);await notice().getByText('filtypen kan ikke bruges').waitFor();await notice().getByRole('button',{name:'Luk'}).click();assert.equal(lab.files().length,beforePick);
+ ok('a plugin can open the same window and gets the titles; nothing is copied');
  // The fallback for uploads: no CORS answer, and Apps Script refusing the header.
  await page.setViewportSize({width:1200,height:850});await page.evaluate(id=>{window.localFolder=id;},lab.folder());
  for(const [title,on,off] of [['Uden CORS',()=>{lab.origins.upload=false;},()=>{lab.origins.upload=true;}],['Uden Origin',()=>lab.refuse(true),()=>lab.refuse(false)]]){
