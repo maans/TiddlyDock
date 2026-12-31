@@ -23,6 +23,12 @@ Et almindeligt Drev-link uden `importUrl` åbner fortsat den eksisterende fil. F
 
 **English.** Put the address of an HTML file right after the question mark: `https://måns.dk/td/?tiddlywiki.com/empty.html`. You can leave out `https://`. The short form exists only on `måns.dk/td/`, which turns it into `importUrl`. The full form is `https://måns.dk/td/?importUrl=` followed by a URL-encoded address; use it when the address contains special characters such as `#`, or when linking directly to the Apps Script address. Cancelling the folder choice saves nothing, and an address that cannot be fetched stays in the field for correction. The link continues straight to the folder choice; nothing is saved before you choose a folder. Drive sharing links and file links from the same TiddlyDock deployment also work. Confirm the source in Google Picker if prompted. Choosing a folder creates and opens a separate copy. Shared folders can grant access to others. Both copy and destination permissions are required. Public web pages are fetched automatically and saved when you choose a folder. Direct file opening and Forge links remain unchanged. Only use trusted sources.
 
+### Del et link til din wiki / Share a link to your wiki
+
+**Dansk.** Tryk på TiddlyDock-knappen øverst til venstre i wikien og derefter **Kopiér link**. TiddlyWikis egne knapper **permalink** (én tiddler) og **permaview** (alle åbne tiddlere) kopierer også et link, der åbner i TiddlyDock. Uden for TiddlyDock virker de som altid; der gemmes ikke noget i wikien. Modtageren skal have adgang til filen på Drev.
+
+**English.** Press the TiddlyDock button at the top left of the wiki and then **Copy link**. TiddlyWiki's own **permalink** (one tiddler) and **permaview** (all open tiddlers) buttons also copy a link that opens in TiddlyDock. Outside TiddlyDock they work as always; nothing is stored in the wiki. The recipient needs access to the file in Drive.
+
 ## Udviklingshistorik
 Dette repository er oprettet til versionsstyret udvikling af den eksisterende **VisTWSite**-app. Den fungerende Apps Script-implementering må ikke overskrives under migreringen.
 

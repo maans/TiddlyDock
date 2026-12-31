@@ -34,8 +34,12 @@ function doGet(e) {
   // Explicit Drive opens and Forge launches retain their current precedence.
   const candidate=typeof params.importUrl==='string'?params.importUrl.trim():'';
   const importUrl=!forge&&(!requested||choose)&&candidate.length<=4096&&/^https?:\/\/[^/?#\s]+/i.test(candidate)&&!/[\s\\\u0000-\u001f\u007f]/.test(candidate)?candidate:'';
-  const resume=forge?'create=forge&edition='+encodeURIComponent(forge.editionId)+'&lang='+(forge.language==='en-GB'?'en':'da'):requested&&!choose?'fileId='+encodeURIComponent(requested):'choose=1'+(importUrl?'&importUrl='+encodeURIComponent(importUrl):'');
-  const initial={fileId:forge||choose?'':requested,account:dockUser_(),language:String(params.lang||''),forge,importUrl,accountSwitchUrl:dockAccountSwitchUrl_(resume)};
+  // A shared link may name a tiddler, or all open tiddlers, in the wiki. They lie in
+  // the query because Google's sign-in does not carry an address's # part along.
+  const place=['tiddler','story'].filter(name=>!forge&&requested&&!choose&&typeof params[name]==='string'&&params[name]&&params[name].length<=6000)
+    .map(name=>[name,params[name]]);
+  const resume=forge?'create=forge&edition='+encodeURIComponent(forge.editionId)+'&lang='+(forge.language==='en-GB'?'en':'da'):requested&&!choose?'fileId='+encodeURIComponent(requested)+place.map(([name,value])=>'&'+name+'='+encodeURIComponent(value)).join(''):'choose=1'+(importUrl?'&importUrl='+encodeURIComponent(importUrl):'');
+  const initial={fileId:forge||choose?'':requested,account:dockUser_(),language:String(params.lang||''),forge,importUrl,place:Object.fromEntries(place),accountSwitchUrl:dockAccountSwitchUrl_(resume)};
   const template=HtmlService.createTemplateFromFile('Filvalg');
   template.bootstrapJson=JSON.stringify(initial).replace(/</g,'\\u003c');
   return template.evaluate()

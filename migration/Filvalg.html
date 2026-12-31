@@ -454,7 +454,7 @@ window.__TIDDLYDOCK_BOOTSTRAP__ = <?!= bootstrapJson ?>;
         return;
       }
       if (google.script.history && google.script.history.replace) {
-        var historyParams={fileId:selectedFileId,lang:uiLanguage};if(account)historyParams.authuser=account;
+        var historyParams=Object.assign({fileId:selectedFileId,lang:uiLanguage},linkedPlace());if(account)historyParams.authuser=account;
         google.script.history.replace({}, historyParams, '');
       }
       prepareCompanion(selectedFileId);
@@ -477,6 +477,7 @@ window.__TIDDLYDOCK_BOOTSTRAP__ = <?!= bootstrapJson ?>;
         loadTimings.decodeMs=Date.now()-decodeStarted;
         loadTimings.bootStartedAt=Date.now();
         window.__TIDDLYDOCK_LOAD_TIMINGS__=loadTimings;
+        openPlace();
         document.open();
         document.write(html);
         document.close();
@@ -489,6 +490,15 @@ window.__TIDDLYDOCK_BOOTSTRAP__ = <?!= bootstrapJson ?>;
       showError(t("Google Drev svarede ikke: ") + t(String(err && err.message || err)));
     });
     runner.dockOpenWiki({fileId:selectedFileId,plain:plain});
+  }
+  function linkedPlace() {return selectedFileId===localeConfig.fileId&&localeConfig.place||{};}
+  // TiddlyWiki reads the place from its own address when it starts. That address
+  // is Google's inner frame, which never sees the link the person opened.
+  function openPlace() {
+    var place=linkedPlace();
+    if(!place.tiddler&&!place.story)return;
+    var hash='#'+encodeURIComponent(place.tiddler||'')+(place.story?':'+encodeURIComponent(place.story):'');
+    if(hash!=='#:safe')window.location.replace(window.location.href.split('#')[0]+hash);
   }
   async function decode(result) {
     if (result.encoding === 'plain') return result.data;
