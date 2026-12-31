@@ -11,7 +11,7 @@ function browser(options={}) {
  const downloadSaver={info:{name:'download'},save(text,method,callback,options){
   downloads.push({text,method,options});callback(null);return true;
  }};
- const document={body:{appendChild:n=>nodes.push(n),insertBefore:n=>nodes.unshift(n)},head:{appendChild:n=>nodes.push(n)},createElement:()=>({appendChild:n=>nodes.push(n),style:{},attributes:{},setAttribute(k,v){this.attributes[k]=v;}})};
+ const document={body:{appendChild:n=>nodes.push(n),insertBefore:n=>nodes.unshift(n)},head:{appendChild:n=>nodes.push(n)},createElement:()=>({clicks:0,click(){this.clicks++;},appendChild:n=>nodes.push(n),style:{},attributes:{},setAttribute(k,v){this.attributes[k]=v;}})};
  const wiki={each:fn=>Object.entries(tiddlers).forEach(([name,t])=>fn(t,name)),getTiddler:n=>tiddlers[n]||shadows[n],tiddlerExists:n=>Object.prototype.hasOwnProperty.call(tiddlers,n),getTiddlerText:(name,fallback)=>name==='$:/language'?(options.language||'$:/languages/da-DK'):(tiddlers[name]?.fields.text??fallback),
   addEventListener:(event,fn)=>{listener=fn;},renderTiddler:()=> '<!doctype html><html><script class="tiddlywiki-tiddler-store">'+JSON.stringify(tiddlers)+'</script></html>'};
  const mediaPending=[];
@@ -20,7 +20,7 @@ function browser(options={}) {
   setTimeout:(fn,delay)=>{const id=++counter;timers.set(id,{fn,delay});return id;},clearTimeout:id=>timers.delete(id),setInterval:()=>++counter,clearInterval(){}});
  context.window=context;context.addEventListener=()=>{};context.google={script:{run}};
  context.__TIDDLYDOCK_CONTEXT__={session:'signed-session',account:options.account||'test@example.invalid',baseSha:'a'.repeat(64),fileId:'target-file-123',name:options.name,canEdit:!options.readOnly,waitMs:1000,appUrl:'https://example.invalid/exec',sourceTiddlerTitles:'sourceTiddlerTitles' in options?options.sourceTiddlerTitles:['A']};
- context.$tw={wiki,config:{},saverHandler:{saveWiki:nativeSave,savers:[downloadSaver]},boot:{executedStartupModules:{startup:true}},utils:{each:(obj,fn)=>Object.keys(obj).forEach(k=>fn(obj[k],k))}};
+ context.$tw={rootWidget:options.rootWidget,wiki,config:{},saverHandler:{saveWiki:nativeSave,savers:[downloadSaver]},boot:{executedStartupModules:{startup:true}},utils:{each:(obj,fn)=>Object.keys(obj).forEach(k=>fn(obj[k],k))}};
  vm.runInContext(fs.readFileSync(path.join(__dirname,'../src/Browser.js'),'utf8'),context);context.dockBrowserRuntime_();
  return {context,pending,mediaPending,timers,nodes,nativeSave,downloads,downloadSaver,
   edit(name,text,fields={}){tiddlers[name]={fields:{title:name,text,...fields}};if(listener)listener({[name]:{normal:true}});},
@@ -157,4 +157,28 @@ test('media Picker selects only registered file with list view and a bounded dia
  calls.callback({action:'picked',docs:[{id:ref.id}]});await result;
  const wrong=b.context.tiddlyDockMedia.authorize(ref);await new Promise(resolve=>setImmediate(resolve));calls.callback({action:'picked',docs:[{id:'wrong-file'}]});
  await assert.rejects(wrong,/does not match/);
+});
+
+test('the refresh button saves first and then opens the same wiki again in the whole window',async()=>{
+ const make=options=>{const listeners={'tm-browser-refresh':['core']};
+  return {listeners,root:{eventListeners:listeners,addEventListener(type,fn){(listeners[type]=listeners[type]||[]).push(fn);}}};};
+ const wired=options=>{const w=make(),b=browser({...options,rootWidget:w.root});return {b,press:()=>w.listeners['tm-browser-refresh'].forEach(fn=>fn({})),listeners:w.listeners};};
+ const opened=b=>b.nodes.filter(n=>n.target==='_top'&&/fileId=/.test(n.href||''));
+ let {b,press,listeners}=wired({});
+ assert.equal(listeners['tm-browser-refresh'].length,1);assert.equal(typeof listeners['tm-browser-refresh'][0],'function');
+ press();assert.equal(opened(b).length,1);assert.match(opened(b)[0].href,/^https:\/\/example\.invalid\/exec\?fileId=target-file-123&lang=/);assert.equal(opened(b)[0].clicks,1);
+ // A plugin was just installed: Drive must have it before the page is left.
+ ({b,press}=wired({}));b.edit('$:/plugins/x','new');press();await Promise.resolve();await Promise.resolve();
+ assert.equal(b.pending.length,1);assert.equal(opened(b).length,0);
+ b.pending[0].success({ok:true,baseSha:'b'.repeat(64)});
+ const next=[...b.timers.entries()].find(([,x])=>x.delay===250);next[1].fn();assert.equal(opened(b).length,1);
+ // Drive refuses: stay, so that nothing is lost.
+ ({b,press}=wired({}));b.edit('A','mine');press();await Promise.resolve();await Promise.resolve();
+ b.pending[0].success({ok:false,error:'CONFLICT',message:'x'});[...b.timers.values()].find(x=>x.delay===250).fn();assert.equal(opened(b).length,0);assert.equal(b.state().blocked,true);
+});
+
+test('the yellow bar has no save button where TiddlyDock saves by itself, and keeps it without write access',()=>{
+ const style=b=>b.nodes.find(n=>n.id==='tiddlydock-reload-bar');
+ assert.match(style(browser({})).textContent,/save-button-dynamic\)\{display:none\}/);assert.match(style(browser({language:'$:/languages/da-DK'})).textContent,/TiddlyDock gemmer selv/);
+ assert.equal(style(browser({readOnly:true})),undefined);
 });
