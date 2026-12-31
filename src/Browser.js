@@ -4,6 +4,8 @@ function dockBrowserRuntime_() {
   'use strict';
   var english={"TiddlyDock kunne ikke starte autogemning. Genindlæs siden.":"TiddlyDock could not start autosave. Reload the page.","Filer":"Files","Åbn en anden fil":"Open another file","Opretter genvej …":"Creating shortcut …","Gemmekonflikt: ":"Save conflict: "," Luk ikke siden.":" Do not close this page.","Kunne ikke gemme på Drev: ":"Could not save to Drive: ",". Prøver igen.":". Retrying.","Afventer bekræftelse fra Drev · ":"Awaiting confirmation from Drive · ","Gemmer på Drev · ":"Saving to Drive · ","Læseadgang · Gem henter en lokal kopi":"Read-only · Save downloads a local copy","Ændringer afventer gemning":"Changes waiting to save","Gemt på Drev ✓":"Saved to Drive ✓","Ingen ændringer at gemme":"No changes to save","Kunne ikke danne den samlede wiki.":"Could not generate the complete wiki.","Gzip ikke tilgængelig; bruger ukomprimeret overførsel":"Gzip unavailable; using uncompressed transfer","Ændringerne er ikke gemt.":"The changes have not been saved.","Ingen bekræftelse fra Apps Script":"No confirmation from Apps Script","Ugyldig bekræftelse fra Google Drev":"Invalid confirmation from Google Drive","Ugyldig oprettelse.":"Invalid creation request.","Drev har ikke bekræftet den oprettede wiki. Intet eksisterende indhold er overskrevet.":"Drive has not confirmed the created wiki. No existing content has been overwritten.","Drev har ikke bekræftet wikiens indhold. Genoptag oprettelsen.":"Drive has not confirmed the wiki content. Resume creation.","Drev kunne ikke bekræfte oprettelsen. Prøv igen (HTTP ":"Drive could not confirm creation. Try again (HTTP ","Wikien er for stor til oprettelse (maks. 40 MB).":"The wiki exceeds the creation limit (40 MB).","Drev er optaget. Prøv igen.":"Drive is busy. Try again.","Denne oprettelse har andre valg. Genoptag den oprindelige oprettelse.":"This creation has different choices. Resume the original creation.","Drev kunne ikke kontrollere oprettelsen (HTTP ":"Drive could not check creation (HTTP ","Du kan ikke oprette filer i den valgte mappe. Vælg en mappe med skriveadgang.":"You cannot create files in this folder. Choose a folder with write access.","Drev kunne ikke reservere en ny fil.":"Drive could not reserve a new file.","Drev har ikke bekræftet oprettelsen. Genoptag for at kontrollere samme fil (HTTP ":"Drive has not confirmed creation. Resume to check the same file (HTTP ","Vælg en Edition på Forge.":"Choose an Edition on Forge.","Ugyldigt Drive-fil-ID.":"Invalid Drive file ID.","Google Drev returnerede ugyldige filoplysninger.":"Google Drive returned invalid file metadata.","Google Drev bekræftede ikke den valgte HTML-fil.":"Google Drive did not confirm the selected HTML file.","Google Drev returnerede en tom HTML-fil.":"Google Drive returned an empty HTML file.","Ugyldigt wiki-dataformat.":"Invalid wiki data format.","Dette ligner ikke en komplet TiddlyWiki. Intet er skrevet.":"This does not look like a complete TiddlyWiki. Nothing has been written.","Ugyldig eller manglende åbningsversion. Genindlæs siden.":"Invalid or missing opening version. Reload the page.","Wikien er for stor til gemning (maks. 40 MB).":"The wiki exceeds the save limit (40 MB).","Google Drev er optaget. Prøv igen senere.":"Google Drive is busy. Try again later.","Du har ikke skriveadgang til den valgte fil. Hent din egen kopi med Gem-knappen.":"You do not have write access to this file. Download your own copy with Save.","Der ligger en nyere wiki på Drev. Intet er overskrevet. Hent din egen kopi med Gem-knappen.":"There is a newer wiki on Drive. Nothing has been overwritten. Download your own copy with Save.","Google Drev har ikke bekræftet det gemte indhold. Behold siden åben og hent en lokal kopi.":"Google Drive has not confirmed the saved content. Keep this page open and download a local copy.","Log ind med den Google-konto, der skal åbne wikien.":"Sign in with the Google account that should open the wiki.","Forbindelsen er optaget. Prøv igen.":"The connection is busy. Try again.","Ugyldig wiki-session. Genindlæs siden.":"Invalid wiki session. Reload the page.","Wiki-sessionen kunne ikke bekræftes. Genindlæs siden.":"The wiki session could not be verified. Reload the page.","Wiki-sessionen er udløbet eller tilhører en anden konto. Hent en lokal kopi, og genindlæs siden.":"The wiki session has expired or belongs to another account. Download a local copy and reload the page.","Mangler wiki-session.":"Missing wiki session.","Google-filvælgeren mangler opsætning. Du kan åbne en fil via dens link, hvis TiddlyDock allerede har adgang.":"Google Picker is not configured. You can open a file by its link if TiddlyDock already has access.","Wikien mangler et afsluttet head-element.":"The wiki is missing a closing head element.","HTML-filen er ikke gyldig UTF-8. Hent og konvertér en kopi før redigering.":"The HTML file is not valid UTF-8. Download and convert a copy before editing.","HTML-filen er større end TiddlyDocks nuværende grænse på 40 MB.":"The HTML file exceeds TiddlyDock's current 40 MB limit.","Drev har ikke bekræftet Åbn-dokumentet.":"Drive has not confirmed the Open document.","Drev kunne ikke kontrollere Åbn-dokumentet. Prøv igen.":"Drive could not check the Open document. Try again.","Drev kunne ikke afslutte kontrollen af Åbn-dokumentet.":"Drive could not finish checking the Open document.","Drev er optaget. Prøv genvejen igen.":"Drive is busy. Try the shortcut again.","Drev kunne ikke kontrollere Åbn-dokumentet.":"Drive could not check the Open document.","Åbn-dokumentet afventer bekræftelse fra Drev. Prøv genvejen igen.":"The Open document is awaiting confirmation from Drive. Try the shortcut again.","Drev kunne ikke oprette Åbn-dokumentet. Prøv genvejen igen.":"Drive could not create the Open document. Try the shortcut again."};
   english['Wikien blev ikke indlæst fuldstændigt. Automatisk gemning er slået fra. Genindlæs siden.']='The wiki did not load completely. Autosave is disabled. Reload the page.';
+  english['Alt er gemt. Tryk her for at genindlæse wikien']='Everything is saved. Tap here to reload the wiki';
+  english['Der er rettelser, som ikke er gemt i wikien endnu. De forsvinder. Vil du genindlæse alligevel?']='Some edits are not saved in the wiki yet. They will be lost. Reload anyway?';
   english['Skjul TiddlyDock-værktøjer']='Hide TiddlyDock tools';
   english['Vis TiddlyDock-værktøjer']='Show TiddlyDock tools';
   function t(text){
@@ -609,6 +611,54 @@ function dockBrowserRuntime_() {
       }
     });
 
+    // TiddlyWiki's own refresh button reloads the page. Here the wiki lies in
+    // Google's frame, and reloading that alone leaves a blank page. Save first,
+    // then open the same wiki again in the whole window.
+    var reloadWanted=false,reloadButton=null,reloadTimer=null;
+    var wikiUrl=context.appUrl+(context.appUrl.indexOf('?')<0?'?':'&')+'fileId='+encodeURIComponent(context.fileId);
+    function openAgain() {
+      reloadWanted=false;
+      var again=document.createElement('a');
+      again.href=wikiUrl+'&lang='+(t('Filer')==='Filer'?'da':'en');again.target='_top';
+      document.body.appendChild(again);
+      again.click();
+      if(again.parentNode)again.parentNode.removeChild(again);
+      // After a long save the browser may want a new tap before it leaves.
+      setTimeout(function(){
+        if(reloadButton)return;
+        reloadButton=document.createElement('a');reloadButton.id='tiddlydock-reload';
+        reloadButton.href=again.href;reloadButton.target='_top';
+        reloadButton.textContent=t('Alt er gemt. Tryk her for at genindlæse wikien');
+        reloadButton.style.cssText='position:fixed;bottom:52px;right:12px;z-index:2147483641;padding:12px 16px;border-radius:10px;background:#184450;color:#fff;font:15px system-ui,sans-serif;text-decoration:none;';
+        document.body.appendChild(reloadButton);
+      },4000);
+    }
+    function reloadWhenSaved() {
+      if(reloadTimer!==null){clearTimeout(reloadTimer);reloadTimer=null;}
+      if(!reloadWanted)return;
+      // Nothing is thrown away when Drive refuses. The status tells why.
+      if(blocked||lastFailure){reloadWanted=false;return;}
+      if(!hasUnsaved()||!context.canEdit){openAgain();return;}
+      if(!busy){cancelIdle();due=true;flush();}
+      reloadTimer=setTimeout(reloadWhenSaved,250);
+    }
+    function reloadWiki() {
+      if(reloadWanted)return;
+      var drafts=false;
+      wiki.each(function(tiddler){if(tiddler.fields&&tiddler.fields['draft.of'])drafts=true;});
+      if((drafts||!context.canEdit&&hasContentChanges())&&!window.confirm(t('Der er rettelser, som ikke er gemt i wikien endnu. De forsvinder. Vil du genindlæse alligevel?')))return;
+      reloadWanted=true;lastFailure='';reloadWhenSaved();
+    }
+    // TiddlyWiki adds its own listener late in startup. It must be replaced.
+    function takeRefresh() {
+      var root=$tw.rootWidget,name='tm-browser-refresh';
+      if(!root||!root.eventListeners||!root.eventListeners[name])return false;
+      delete root.eventListeners[name];root.addEventListener(name,function(){reloadWiki();return false;});
+      return true;
+    }
+    if(!takeRefresh()){
+      var refreshTries=150,refreshClock=setInterval(function(){if(takeRefresh()||--refreshTries<=0)clearInterval(refreshClock);},200);
+    }
     renderStatus();
     // An inspectable status is useful for diagnosing browser behavior.
     window.tiddlyDockState = function () {
