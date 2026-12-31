@@ -659,7 +659,7 @@ function dockBrowserRuntime_() {
       if(!context.canEdit)return;
       if(!barStyle){barStyle=document.createElement('style');barStyle.id='tiddlydock-reload-bar';(document.head||document.body).appendChild(barStyle);}
       var bar='.tc-plugin-reload-warning';
-      barStyle.textContent=bar+'{font-size:0}'+bar+'::before{font-size:1rem;content:"'+t('Genindlæs wikien, så det nye plugin virker. TiddlyDock gemmer selv.')+' "}'+
+      barStyle.textContent=bar+'{font-size:0;box-sizing:border-box;padding-left:56px;padding-right:56px}'+bar+' p{display:inline;margin:0}'+bar+'::before{font-size:1rem;content:"'+t('Genindlæs wikien, så det nye plugin virker. TiddlyDock gemmer selv.')+' "}'+
         bar+' button{font-size:1rem}'+bar+' button:has(.tc-image-save-button),'+bar+' button:has(.tc-image-save-button-dynamic){display:none}';
     }
     dressReloadBar();
