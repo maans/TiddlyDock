@@ -10,7 +10,7 @@ const pick=ext=>names.find(n=>n.endsWith(ext));
 const errors=[],done=[];const ok=t=>{done.push(t);console.log('ok',done.length,'-',t);};
 (async()=>{
  // An ordinary wiki in a folder, with the wiki's own plugins.
- const plugins=['lightbox','photo-gallery','lightbox-forge','file-uploads','file-uploads-forge'].map(x=>JSON.parse(fs.readFileSync(path.join(process.argv[5],'plugins',x,'dist/plugin.json'),'utf8')));
+ const plugins=['lightbox','photo-gallery','lightbox-forge','file-uploads-forge'].map(x=>JSON.parse(fs.readFileSync(path.join(process.argv[5],'plugins',x,'dist/plugin.json'),'utf8')));
  const seed=fs.readFileSync(process.argv[4],'utf8').replace(/(<script class="tiddlywiki-tiddler-store" type="application\/json">\[)/,(_,x)=>x+plugins.map(t=>JSON.stringify(t).replace(/</g,'\\u003C')).join(',')+',');
  const folder=lab.add({name:'Min mappe',mimeType:'application/vnd.google-apps.folder',data:Buffer.alloc(0)}),wikiId=lab.add({name:'Media Lab.html',mimeType:'text/html',data:Buffer.from(seed),parents:[folder]});
  // One local HTTPS server plays both the Apps Script page and googleapis.com, so
