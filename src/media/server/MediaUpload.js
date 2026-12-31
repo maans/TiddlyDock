@@ -3,7 +3,7 @@
  * Script Property TIDDLYDOCK_MEDIA=off switches the whole media part off at once,
  * without a new release: pages opened afterwards are as before, and calls are refused. */
 function dockMediaOn_(){return String(PropertiesService.getScriptProperties().getProperty('TIDDLYDOCK_MEDIA')||'').trim().toLowerCase()!=='off';}
-const DOCK_MEDIA_MIME = /^(?:image\/(?:png|jpeg|webp|gif|avif)|audio\/(?:mpeg|mp3|mp4|wav|x-wav|ogg|webm|aac|flac|aiff|x-aiff)|video\/(?:mp4|webm)|application\/pdf)$/;
+const DOCK_MEDIA_MIME = /^(?:image\/(?:png|jpeg|webp|gif|avif)|audio\/(?:mpeg|mp3|mp4|wav|x-wav|ogg|webm|aac|flac|aiff|x-aiff)|video\/(?:mp4|webm)|application\/pdf|text\/html)$/;
 const DOCK_MEDIA_FIELDS = 'id,name,mimeType,trashed,size,sha256Checksum,version,parents,shared,driveId,capabilities(canAddChildren,canDownload)';
 // What an open wiki gets. Never a reason for the wiki not to open.
 function dockMediaPage_(){

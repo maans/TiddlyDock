@@ -9,7 +9,7 @@
 })(typeof globalThis==='undefined'?this:globalThis,function create(opts){
  'use strict';
  const {rpc,chooseFolder,createHasher,createRpc,transfer,directUpload=null,origin=null,isRendererReady=()=>false,randomNonce=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('')}=opts||{};
- const maxSize=1024*1024*1024,block=1024*1024,pattern=/^(?:image\/(?:png|jpeg|webp|gif|avif)|audio\/(?:mpeg|mp3|mp4|wav|x-wav|ogg|webm|aac|flac|aiff|x-aiff)|video\/(?:mp4|webm)|application\/pdf)$/;
+ const maxSize=1024*1024*1024,block=1024*1024,pattern=/^(?:image\/(?:png|jpeg|webp|gif|avif)|audio\/(?:mpeg|mp3|mp4|wav|x-wav|ogg|webm|aac|flac|aiff|x-aiff)|video\/(?:mp4|webm)|application\/pdf|text\/html)$/;
  if([rpc,chooseFolder,createHasher,createRpc,transfer].some(fn=>typeof fn!=='function'))throw Error('Missing direct media dependencies');
  let destination=null,suggestion=null,selecting=false,active=false;
  const operations=new Map();

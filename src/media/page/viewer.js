@@ -9,7 +9,9 @@ const inline=require('../wiki/private-media-widget');
 const memberAccess=require('../wiki/media-access');
 const refs=require('../wiki/media-reference');
 const pdf='application/pdf',limit=views.limits.view;
-const supports=m=>m===pdf||['image/png','image/jpeg','image/webp','image/gif','audio/wav','audio/x-wav','audio/mpeg','audio/mp4','video/webm','video/mp4'].includes(m);
+// An HTML file is only taken from a plugin that has just made one. In the menu, and when
+// dragged into the wiki, an HTML file is something else: tiddlers to import.
+const page='text/html',supports=m=>m===pdf||m===page||['image/png','image/jpeg','image/webp','image/gif','audio/wav','audio/x-wav','audio/mpeg','audio/mp4','video/webm','video/mp4'].includes(m);
 // Browsers report Apple's file names with their own types. The container is MP4;
 // a file the browser cannot play still gives a clear message when it is shown.
 const aliases={'video/x-m4v':'video/mp4','audio/x-m4a':'audio/mp4','audio/mp3':'audio/mpeg'};
@@ -61,7 +63,7 @@ function start(tw,host,bridge,{menu,pdfEngine,link=null,access=null,canEdit=true
   try{
    for(const [n,raw] of files.entries()){
     const file=normalise(raw);
-    if(!supports(file.type))throw Error(file.name+': '+WHY().type+'.');
+    if(!supports(file.type)||file.type===page)throw Error(file.name+': '+WHY().type+'.');
     if(file.type!==pdf&&file.size>limit)throw Error(file.name+tr(' fylder ',' is ')+mb(file.size)+tr(' MB. Grænsen er ',' MB. The limit is ')+limit/1048576+' MB.');
     if(!folder&&!await chooseFolder()){menu.notice(null);return;}
     const title=freeTitle(file.name),many=files.length>1?' ('+(n+1)+'/'+files.length+')':'';
@@ -132,6 +134,7 @@ function start(tw,host,bridge,{menu,pdfEngine,link=null,access=null,canEdit=true
  window.tiddlyDockMediaUpload=Object.freeze({
   load,
   label:()=>folder?folder.name:'',
+  accepts:supports,
   // For a plugin's own button, such as AudioSuite's workshop: Google's window, and then the
   // titles of the chosen files. They are linked, not copied. An empty list when cancelled.
   ...(link?{async pickFromDrive(){

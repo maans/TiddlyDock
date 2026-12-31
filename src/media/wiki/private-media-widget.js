@@ -12,7 +12,7 @@ module-type: library
 // Enlarging an image is up to the wiki's own plugins.
 const refs=require('./media-reference.js');
 const views=require('./private-media-view.js');
-const TYPES=['audio/mpeg','audio/mp3','audio/mp4','audio/wav','audio/x-wav','audio/ogg','audio/webm','audio/aac','audio/flac','video/mp4','video/webm','application/pdf'];
+const TYPES=['audio/mpeg','audio/mp3','audio/mp4','audio/wav','audio/x-wav','audio/ogg','audio/webm','audio/aac','audio/flac','video/mp4','video/webm','application/pdf','text/html'];
 const MiB=1024*1024;
 // Larger files wait for a click, so opening a tiddler never starts a long download.
 const AUTO={audio:12*MiB,video:12*MiB};
@@ -27,6 +27,22 @@ function install({tw,store,mountPdf,access=null,sharedFolder=()=>null}){
  const drive=ref=>'https://drive.google.com/file/d/'+encodeURIComponent(ref.id)+'/view';
  const hint=(doc,box,text)=>{const p=doc.createElement('span');p.className='forge-media-hint';p.textContent=text;box.appendChild(p);return p;};
  const link=(doc,box,label,href)=>{const a=doc.createElement('a');a.textContent=label;a.href=href;a.target='_blank';a.rel='noopener noreferrer';box.appendChild(a);return a;};
+ // Down to the device, from the file as it is on Drive.
+ const download=(doc,box,tr,item,label)=>{
+  const b=quiet(doc,box,label+' ('+views.amount(item.ref.size,tr)+')',async()=>{
+   b.disabled=true;
+   try{
+    if(item.ref.size>views.limits.view)throw Error('Too large');
+    const blob=await store.load(item.ref,{signal:new AbortController().signal}),url=URL.createObjectURL(blob),a=doc.createElement('a');
+    const end=item.ref.mime==='text/html'?'.html':'.pdf',name=item.title.replace(/[\x00-\x1f\x7f\/\\:*?"<>|]+/g,'-');
+    a.href=url;a.download=name.toLowerCase().endsWith(end)?name:name+end;doc.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+   }catch(_){
+    if(access)await access.check();
+    if(access&&access.lacks(item.ref))offer(doc,box,tr,item);
+    else link(doc,hint(doc,box,tr('Filen kunne ikke hentes her.','The file could not be downloaded here.')),tr('Åbn den på Drev ↗','Open it on Drive ↗'),drive(item.ref));
+   }finally{b.disabled=false;}
+  });return b;
+ };
  // Google cannot tell the app whether a file is unshared or only unselected, so
  // both cases are explained. Asking happens on Drive's own page, not through the app.
  const offer=(doc,box,tr,item)=>{
@@ -58,7 +74,23 @@ function install({tw,store,mountPdf,access=null,sharedFolder=()=>null}){
   const win=doc.defaultView;
   if(ref.mime==='application/pdf'){
    const uri=this.uri;undo.push(whenVisible(win,box,async()=>{if(access){await access.check();if(this.uri!==uri)return;if(access.lacks(ref)){offer(doc,box,tr,item);return;}}
+    download(doc,box,tr,item,tr('Hent PDF','Download PDF')).classList.add('forge-media-get');
     const view=mountPdf(box,title);undo.push(()=>view.destroy());shareHint(doc,box,tr,ref);}));return;
+  }
+  if(ref.mime==='text/html'){
+   // A published site. It is shown when asked for, and shut off from the wiki and TiddlyDock.
+   const show=quiet(doc,box,tr('Vis siden her','Show the page here'),()=>{
+    show.disabled=true;
+    store.load(ref,{signal:new AbortController().signal}).then(blob=>blob.text()).then(text=>{
+     const frame=doc.createElement('iframe');frame.className='forge-media-page';frame.title=title;
+     frame.setAttribute('sandbox','allow-scripts allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads');
+     frame.srcdoc=text;show.remove();box.appendChild(frame);
+    }).catch(async()=>{
+     show.disabled=false;if(access)await access.check();
+     if(access&&access.lacks(ref))offer(doc,box,tr,item);else hint(doc,box,tr('Siden kunne ikke hentes. Prøv igen.','The page could not be fetched. Try again.'));
+    });
+   });
+   download(doc,box,tr,item,tr('Hent HTML-fil','Download HTML file'));shareHint(doc,box,tr,ref);return;
   }
   const load=()=>{
    box.replaceChildren();
