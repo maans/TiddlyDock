@@ -8,4 +8,5 @@ RELEASE_COMMIT=$(git rev-parse HEAD) node scripts/release/build.cjs
 node tests/media/browser-check.cjs "$2" "$3" "$1/core/empty.html" "$1"
 node tests/media/sharing-check.cjs "$2" "$3" "$1/core/empty.html"
 node tests/media/link-check.cjs "$2" "$3" "$1/core/empty.html"
+node tests/media/publisher-check.cjs "$2" "$3" "$1/core/empty.html" "$1"
 DOCK_MEDIA=off node tests/media/off-check.cjs "$1/core/empty.html"

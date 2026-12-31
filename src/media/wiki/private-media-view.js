@@ -141,6 +141,8 @@ const css=`
 .forge-private-media{margin:.5em 0}
 .forge-private-media button{font:inherit;min-height:36px;background:none;color:#15584c;border:1px solid #b9cdc6;border-radius:8px;padding:4px 12px;margin:6px 6px 0 0;cursor:pointer}
 .forge-private-media button:hover{background:#eef5f2}
+.forge-media-page{display:block;box-sizing:border-box;width:100%;height:74vh;margin-top:10px;border:1px solid #b9cdc6;border-radius:8px;background:#fff}
+.forge-private-media .forge-media-get{float:right;margin-right:0}
 .forge-private-media canvas{max-width:100%}
 .forge-media-hint{display:block;margin:6px 0 0;font-size:.9em;color:#6d4d10}
 .forge-media-hint :is(button,a){margin:0 0 0 8px;min-height:0;padding:0;border:0;background:none;font:inherit;color:#15584c;text-decoration:underline;cursor:pointer}

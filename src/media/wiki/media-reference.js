@@ -8,7 +8,7 @@ module-type: library
 // A media tiddler is an ordinary TiddlyWiki one: type, empty text and an address in
 // _canonical_uri that works without this code. Three plain fields let TiddlyDock find
 // the same file on Drive. Never a credential, upload session or account.
-const MIME=/^(?:image\/(?:png|jpeg|webp|gif|avif)|audio\/(?:mpeg|mp3|mp4|wav|x-wav|ogg|webm|aac|flac|aiff|x-aiff)|video\/(?:mp4|webm)|application\/pdf)$/;
+const MIME=/^(?:image\/(?:png|jpeg|webp|gif|avif)|audio\/(?:mpeg|mp3|mp4|wav|x-wav|ogg|webm|aac|flac|aiff|x-aiff)|video\/(?:mp4|webm)|application\/pdf|text\/html)$/;
 const ID=/^[A-Za-z0-9_-]{10,200}$/;
 const SHA=/^[a-f0-9]{64}$/;
 const KEYS=['version','storage','id','mime','size','revision'];

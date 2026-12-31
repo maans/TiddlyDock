@@ -35,7 +35,7 @@ function dockLinkMeta_(id){
  // Own files, files shared with this user and shared drives. Google has already
  // checked that this user can read it; nothing about the sharing is changed.
  const mime=DOCK_LINK_MIME[meta.mimeType]||meta.mimeType;
- if(!DOCK_MEDIA_MIME.test(mime))throw Error('Unsupported file type [type]');
+ if(!DOCK_MEDIA_MIME.test(mime)||mime==='text/html')throw Error('Unsupported file type [type]');
  if(!meta.capabilities||meta.capabilities.canDownload!==true)throw Error('Download not allowed [download]');
  if(!/^[a-f0-9]{64}$/.test(meta.sha256Checksum||''))throw Error('Drive has no checksum for this file [checksum]');
  const size=Number(meta.size);
