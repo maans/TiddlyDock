@@ -82,3 +82,31 @@ function dockRememberFile_(fileId,name,kind,created) {
     props.setProperty('dock-recent-v1',JSON.stringify(items));
   } finally {lock.releaseLock();}
 }
+
+/** Every HTML file this user has opened or created with TiddlyDock, newest first.
+ * The stored history holds only 20; Drive lists the rest through drive.file, which
+ * shows an app nothing but the files it was given. Names and links only. */
+const DOCK_WIKI_LIST_MAX=1000;
+function dockWikiList(request) {
+  dockSessionFile_(request&&request.session);
+  const found=new Map(),base=olavWebAppUrl_()+'?fileId=';let complete=false,page='';
+  for(const x of dockRecentFiles().items)found.set(x.fileId,{name:x.name,opened:x.openedAt||''});
+  const query="trashed = false and (mimeType = 'text/html' or mimeType = 'application/xhtml+xml')",listed=new Set();
+  for(let i=0;i<10&&listed.size<DOCK_WIKI_LIST_MAX;i++) {
+    const result=dockCreateFetch_('drive/v3/files?spaces=drive&supportsAllDrives=true&includeItemsFromAllDrives=true&pageSize=1000&q='+encodeURIComponent(query)+
+      '&fields='+encodeURIComponent('files(id,name,viewedByMeTime),nextPageToken,incompleteSearch')+(page?'&pageToken='+encodeURIComponent(page):''));
+    if(result.status!==200||!Array.isArray(result.data?.files))break;
+    for(const file of result.data.files) {
+      if(!/^[A-Za-z0-9_-]{10,200}$/.test(file.id||''))continue;
+      listed.add(file.id);
+      // Drive has the current name; the history knows when TiddlyDock opened it.
+      found.set(file.id,{name:String(file.name||'HTML-fil'),opened:found.get(file.id)?.opened||file.viewedByMeTime||''});
+    }
+    page=result.data.nextPageToken||'';
+    if(!page){complete=!result.data.incompleteSearch;break;}
+  }
+  // A complete answer also tells which files in the history are gone.
+  const items=Array.from(found,([fileId,x])=>({fileId,name:x.name.slice(0,200),opened:x.opened,url:base+encodeURIComponent(fileId)}))
+    .filter(x=>!complete||listed.has(x.fileId)).sort((a,b)=>a.opened<b.opened?1:a.opened>b.opened?-1:0);
+  return {ok:true,complete:complete&&items.length<=DOCK_WIKI_LIST_MAX,items:items.slice(0,DOCK_WIKI_LIST_MAX)};
+}
