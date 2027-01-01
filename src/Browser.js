@@ -48,6 +48,30 @@ function dockBrowserRuntime_() {
   english["Du kan hente rettelserne ind uden at genindlæse."]="You can fetch the changes without reloading.";
   english["Hent ind"]="Fetch";
   english["Rettelser i hver jeres tiddlere bliver flettet."]="Changes in different tiddlers are merged.";
+  english["Vælg den registrerede fil"]="Select the registered file";
+  english["Vælg lydfiler på Drev"]="Select audio files on Drive";
+  english["{antal} af {alle} lydfiler klar"]="{antal} of {alle} audio files ready";
+  english[" · kunne ikke hentes: "]=" · could not be fetched: ";
+  english[" · henter …"]=" · fetching …";
+  english["Åbner filvælger …"]="Opening file picker …";
+  english["Filvælgeren kunne ikke åbnes. "]="The file picker could not be opened. ";
+  english["Lydfil "]="Audio file ";
+  english["ikke gemte rettelser"]="unsaved changes";
+  english["Google Drev afviste adgang til den valgte fil (HTTP "]="Google Drive refused access to the selected file (HTTP ";
+  english["Google Drev afviste gemningen (HTTP "]="Google Drive refused the save (HTTP ";
+  english["Google Drev afviste kontrollen (HTTP "]="Google Drive refused the check (HTTP ";
+  english["Drev-filen er ikke en lydoptagelse."]="The Drive file is not an audio recording.";
+  english["Lydfilen kan ikke hentes direkte. Brug Drev-afspilleren."]="The audio file cannot be fetched directly. Use the Drive player.";
+  english["Lydfilen blev ændret under hentningen. Prøv igen."]="The audio file changed while it was being fetched. Try again.";
+  english["Ugyldig mediereference."]="Invalid media reference.";
+  english["Mediefilen matcher ikke den registrerede version."]="The media file does not match the registered version.";
+  english["Mediefilen er ændret. Vælg den nye version."]="The media file has changed. Select the new version.";
+  english["Mediefilen blev ændret under hentningen."]="The media file changed while it was being fetched.";
+  english["Ugyldig forespørgsel."]="Invalid request.";
+  english["Backuppen er for stor. Hent din egen kopi med Gem-knappen."]="The backup is too large. Download your own copy with the Save button.";
+  english["Ugyldig backup."]="Invalid backup.";
+  english["Drev kunne ikke gemme backuppen (HTTP "]="Drive could not save the backup (HTTP ";
+  english["Backuppen findes ikke længere."]="The backup no longer exists.";
   english["En anden bruger"]="Another user";
   english["Genindlæs"]="Reload";
   english["Luk"]="Close";
@@ -115,7 +139,7 @@ function dockBrowserRuntime_() {
             view.setMimeTypes(ref.mime).setMode(api.DocsViewMode.LIST).setFileIds(ref.id);
             var width=Math.max(300,Math.min(900,(window.innerWidth||900)-32));
             var height=Math.max(360,Math.min(650,(window.innerHeight||650)-32));
-            new api.PickerBuilder().setSize(width,height).setTitle('Vælg den registrerede fil').addView(view).setAppId(config.projectNumber).setDeveloperKey(config.apiKey)
+            new api.PickerBuilder().setSize(width,height).setTitle(t('Vælg den registrerede fil')).addView(view).setAppId(config.projectNumber).setDeveloperKey(config.apiKey)
               .setOAuthToken(config.oauthToken).setOrigin((window.google.script.host&&window.google.script.host.origin)||window.location.origin)
               .setCallback(function(result){
                 if(result.action===api.Action.CANCEL){reject(Error('Media selection cancelled'));return;}
@@ -307,7 +331,7 @@ function dockBrowserRuntime_() {
     if(/^[A-Za-z0-9_-]{10,200}$/.test(audioFolder)){
       var audioButton=document.createElement('button');
       audioButton.type='button';
-      audioButton.textContent='Vælg lydfiler på Drev';
+      audioButton.textContent=t('Vælg lydfiler på Drev');
       var audioStatus=document.createElement('span');
       audioStatus.setAttribute('role','status');
       toolbarContent.appendChild(audioButton);toolbarContent.appendChild(audioStatus);
@@ -336,15 +360,15 @@ function dockBrowserRuntime_() {
       function preloadAudio(selection){
         var next=0,loaded=0,failed=[];
         function status(){
-          audioStatus.textContent=loaded+' af '+selection.length+' lydfiler klar'+
-            (failed.length?' · kunne ikke hentes: '+failed.join(', '):'')+
-            (loaded+failed.length<selection.length?' · henter …':'.');
+          audioStatus.textContent=t('{antal} af {alle} lydfiler klar').replace('{antal}',loaded).replace('{alle}',selection.length)+
+            (failed.length?t(' · kunne ikke hentes: ')+failed.join(', '):'')+
+            (loaded+failed.length<selection.length?t(' · henter …'):'.');
         }
         async function worker(){
           while(next<selection.length){
             var index=next++,file=selection[index];
             try{await window.tiddlyDockReadAudio(file.id);loaded++;}
-            catch(error){failed.push(file.name||'Lydfil '+(index+1));}
+            catch(error){failed.push(file.name||t('Lydfil ')+(index+1));}
             status();
           }
         }
@@ -362,7 +386,7 @@ function dockBrowserRuntime_() {
         return pickerReady;
       }
       audioButton.onclick=function(){
-        audioButton.disabled=true;audioStatus.textContent='Åbner filvælger …';
+        audioButton.disabled=true;audioStatus.textContent=t('Åbner filvælger …');
         Promise.all([loadAudioPicker(),new Promise(function(resolve,reject){
           window.google.script.run.withSuccessHandler(resolve).withFailureHandler(reject).dockPickerConfig();
         })]).then(function(results){
@@ -388,7 +412,7 @@ function dockBrowserRuntime_() {
               audioButton.disabled=false;
             }).build().setVisible(true);
         }).catch(function(error){
-          audioStatus.textContent='Filvælgeren kunne ikke åbnes. '+(error&&error.message||'');
+          audioStatus.textContent=t('Filvælgeren kunne ikke åbnes. ')+t(String(error&&error.message||''));
           audioButton.disabled=false;
         });
       };
@@ -1005,7 +1029,7 @@ function dockBrowserRuntime_() {
       var data=unsaved(),text=JSON.stringify([data.tiddlers,data.deleted]);
       if(!data.tiddlers.length&&!data.deleted.length||text===backupSent)return;
       backupSent=text;
-      server('dockSaveBackup',{tab:presenceTab,name:context.name,data:JSON.stringify(data)},function(){backupOnDrive=true;renderStatus();},function(){backupSent='';});
+      server('dockSaveBackup',{tab:presenceTab,name:context.name,label:t('ikke gemte rettelser'),data:JSON.stringify(data)},function(){backupOnDrive=true;renderStatus();},function(){backupSent='';});
     }
     function dropBackup(tab) {server('dockDropBackup',{tab:tab},function(){});}
     var localKey='tiddlydock:unsaved:'+context.account+':'+context.fileId+':';

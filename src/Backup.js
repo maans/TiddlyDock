@@ -36,7 +36,7 @@ function dockSaveBackup(request) {
   }
   if(!id) {
     const name=String(request.name||'wiki').replace(/[\u0000-\u001f/\\]/g,'-').replace(/\.html?$/i,'').slice(0,120);
-    const meta={name:name+' – ikke gemte rettelser.json',mimeType:'application/json',appProperties:{tiddlyDockBackupOf:fileId}};
+    const meta={name:name+' – '+(String(request.label||'').replace(/[\u0000-\u001f/\\]/g,'-').slice(0,40)||'unsaved changes')+'.json',mimeType:'application/json',appProperties:{tiddlyDockBackupOf:fileId}};
     const boundary='dock_backup_'+Utilities.getUuid();
     const result=dockCreateFetch_('upload/drive/v3/files?uploadType=multipart&fields=id',{method:'post',contentType:'multipart/related; boundary='+boundary,
       payload:'--'+boundary+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+JSON.stringify(meta)+
