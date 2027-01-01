@@ -26,7 +26,7 @@ function harness(options = {}) {
   const context = vm.createContext({
     ScriptApp: {getOAuthToken: () => 'test-only-token', getService: () => ({getUrl: () => 'https://example.invalid/exec'})},
     Session: {getEffectiveUser: () => ({getEmail: () => options.email || 'user@example.invalid'})},
-    PropertiesService: {getUserProperties:()=>({getProperty:key=>userProperties[key]||null,setProperty:(key,value)=>{userProperties[key]=value;}}),getScriptProperties: () => ({getProperty: key => properties[key] || null,setProperty:(key,value)=>{properties[key]=value;}})},
+    PropertiesService: {getUserProperties:()=>({getProperties:()=>({...userProperties}),deleteProperty:key=>{delete userProperties[key];},getProperty:key=>userProperties[key]||null,setProperty:(key,value)=>{userProperties[key]=value;}}),getScriptProperties: () => ({getProperty: key => properties[key] || null,setProperty:(key,value)=>{properties[key]=value;}})},
     CacheService:{getUserCache:()=>{if(options.noCache)throw Error('No cache');return {get:k=>own.get(k)??null,put:(k,v)=>{own.set(k,v);}};},getScriptCache:()=>{if(options.noCache)throw Error('No cache');return cache;}},
     LockService: {getUserLock:()=>({tryLock:()=>true,releaseLock(){}}),getScriptLock: () => ({tryLock: () => options.lock !== false, releaseLock: () => released++})},
     Utilities: {
@@ -71,7 +71,7 @@ function harness(options = {}) {
       return {getResponseCode: () => code, getContent: () => [...Buffer.from(body)], getBlob: () => blob(body), getContentText: () => body};
     }}
   });
-  for (const name of ['src/DriveStore.js', 'src/Presence.js', 'migration/LegacyStatus.js', 'migration/LegacyApi.js']) {
+  for (const name of ['src/DriveStore.js', 'src/Presence.js', 'src/Backup.js', 'migration/LegacyStatus.js', 'migration/LegacyApi.js']) {
     vm.runInContext(fs.readFileSync(path.join(root, name), 'utf8'), context, {filename: name});
   }
   return {context, calls, store, names, current: (id=fileId) => files[id], released: () => released,

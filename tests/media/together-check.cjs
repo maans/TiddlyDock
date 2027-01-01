@@ -19,6 +19,8 @@ let done=0;const ok=t=>console.log('ok',++done,'-',t),errors=[];
   const context=await browser.newContext({viewport:size,ignoreHTTPSErrors:true});
   await context.exposeFunction('localRpc',(method,arg)=>{lab.as(who);try{return {value:lab.call(method,arg)};}catch(e){return {error:e.message};}});
   await context.addInitScript(()=>{
+   // The older way, for when versions cannot be merged (an encrypted wiki, an old browser).
+   Object.defineProperty(window,'DOMParser',{value:undefined});
    const make=(ok,bad)=>new Proxy({},{get:(_,k)=>k==='withSuccessHandler'?f=>make(f,bad):k==='withFailureHandler'?f=>make(ok,f):arg=>{window.localRpc(k,arg).then(r=>r.error?bad&&bad(Error(r.error)):ok&&ok(r.value));}});
    window.google={script:{run:make(),host:{origin:location.origin}},picker:{}};window.gapi={load:(_,o)=>(o.callback||o)()};
   });

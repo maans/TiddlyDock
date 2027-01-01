@@ -17,6 +17,37 @@ function dockBrowserRuntime_() {
   english["Overvej kun at læse, til den anden er færdig. Ellers risikerer I, at den enes rettelser ikke kan gemmes."]="Consider only reading until they have finished. Otherwise one of you may be unable to save.";
   english["Du selv i en anden fane eller på en anden enhed"]="You, in another tab or on another device";
   english["Gør det færdigt der først. Ellers kan nogle af dine rettelser måske ikke gemmes."]="Finish there first. Otherwise some of your changes may not be saved.";
+  english["Henter andres rettelser ind …"]="Fetching other people's changes …";
+  english["Dine rettelser ligger også som backup på Drev."]="Your changes are also kept as a backup on Drive.";
+  english["Flere gemmer samtidig"]="Several people are saving at once";
+  english["Wikien er lavet om og skal genindlæses, før dine rettelser kan komme med."]="The wiki has been rebuilt and must be reloaded before your changes can be added.";
+  english["dig selv et andet sted"]="yourself elsewhere";
+  english["min udgave"]="my version";
+  english["{navn} er allerede ved at redigere »{titel}«."]="{navn} is already editing “{titel}”.";
+  english["Redigerer du alligevel, bliver begge udgaver gemt, men I skal selv samle dem bagefter."]="If you edit anyway, both versions are kept, but you will have to put them together yourselves.";
+  english["Luk min redigering"]="Close my edit";
+  english["Redigér alligevel"]="Edit anyway";
+  english["Du har allerede skrevet noget i kladden. Vil du kassere det?"]="You have already written something in the draft. Discard it?";
+  english["Rettet af jer begge. Den andens udgave står i wikien, og din ligger ved siden af:"]="Changed by both of you. The other version is in the wiki, and yours lies beside it:";
+  english["Den anden har også rettet den tiddler, du er i gang med. Din udgave bliver gemt ved siden af, hvis de ikke kan samles."]="The tiddler you are editing was also changed by the other person. If the two cannot be joined, yours is kept beside it.";
+  english["Rettet: "]="Changed: ";
+  english["Nye: "]="New: ";
+  english["Slettet: "]="Deleted: ";
+  english["I har rettet den samme tiddler."]="You have both changed the same tiddler.";
+  english["Hentede 1 rettelse fra {navn}."]="Fetched 1 change from {navn}.";
+  english["Hentede {antal} rettelser fra {navn}."]="Fetched {antal} changes from {navn}.";
+  english["Hentede 1 rettelse fra Drev."]="Fetched 1 change from Drive.";
+  english["Hentede {antal} rettelser fra Drev."]="Fetched {antal} changes from Drive.";
+  english["Vis begge"]="Show both";
+  english["Du havde også slettet disse. De er her stadig:"]="You had also deleted these. They are still here:";
+  english["1 rettelse fra {tid} kom ikke med sidst."]="1 change from {tid} was not saved last time.";
+  english["{antal} rettelser fra {tid} kom ikke med sidst."]="{antal} changes from {tid} were not saved last time.";
+  english["Kassér"]="Discard";
+  english["Se og hent ind"]="Review and import";
+  english["Vil du kassere de rettelser, der ikke kom med?"]="Discard the changes that were not saved?";
+  english["Du kan hente rettelserne ind uden at genindlæse."]="You can fetch the changes without reloading.";
+  english["Hent ind"]="Fetch";
+  english["Rettelser i hver jeres tiddlere bliver flettet."]="Changes in different tiddlers are merged.";
   english["En anden bruger"]="Another user";
   english["Genindlæs"]="Reload";
   english["Luk"]="Close";
@@ -436,9 +467,12 @@ function dockBrowserRuntime_() {
 
     function renderStatus() {
       placePresence();
-      if (blocked) {
+      if (merging) {
+        statusKind = 'merging';
+        status('saving', t("Henter andres rettelser ind …"));
+      } else if (blocked) {
         statusKind = 'conflict';
-        status(statusKind, t("Gemmekonflikt: ") + lastFailure + t(" Luk ikke siden."));
+        status(statusKind, t("Gemmekonflikt: ") + lastFailure + (backupOnDrive ? ' ' + t("Dine rettelser ligger også som backup på Drev.") : t(" Luk ikke siden.")));
       } else if (lastFailure) {
         statusKind = 'error';
         status(statusKind, t("Kunne ikke gemme på Drev: ") + lastFailure +
@@ -489,12 +523,17 @@ function dockBrowserRuntime_() {
       }
       return false;
     }
+    function inPack(title) { return !!($tw.animusPacks && $tw.animusPacks.held(title)); }
     function isTransient(title, current, previous) {
+      // Exactly as in the AniMus pack beside the wiki, so it is not saved in the wiki.
+      return !!current && inPack(title) || isPassing(title, current, previous);
+    }
+    function isPassing(title, current, previous) {
       if (title === '$:/StoryList' || title === '$:/HistoryList' ||
           title === '$:/isEncrypted' || title === '$:/UploadName' ||
           title.indexOf('$:/state/') === 0 || title.indexOf('$:/temp/') === 0) return true;
-      // Exactly as in the AniMus pack beside the wiki, so it is not saved in the wiki.
-      if (current && $tw.animusPacks && $tw.animusPacks.held(title)) return true;
+      // TiddlyWiki does not store an import that awaits an answer.
+      if (current && current.fields && current.fields.status === 'pending' && current.fields['plugin-type'] === 'import') return true;
       function isDraft(t) { return !!(t && t.fields && t.fields['draft.of']); }
       if (isDraft(current) || isDraft(previous)) rememberDraft(title);
       return !!knownDraftTitles[title] || belongsToDraft(title);
@@ -598,6 +637,7 @@ function dockBrowserRuntime_() {
 
     function retryAfterFailure(message) {
       retryCount += 1;
+      if (retryCount === 3) backupToDrive();
       lastFailure = message;
       renderStatus();
       cancelRetry();
@@ -622,10 +662,15 @@ function dockBrowserRuntime_() {
       finishCall();
       if (!result || !result.ok) {
         if (result && result.error === 'CONFLICT') {
+          // Somebody else was first. Fetch theirs, add ours and save again.
+          due = true;
+          if (mergeTries < 4 && canMerge()) { mergeTries += 1; if (fetchLatest()) return; }
+          if (mergeTries >= 4) { mergeTries = 0; retryAfterFailure(t("Flere gemmer samtidig")); return; }
           blocked = true;
           lastFailure = t(String(result.message || "Ændringerne er ikke gemt."));
           renderStatus();
           askPresence(true); // Who saved the newer version?
+          backupToDrive();
         } else retryAfterFailure(t("Ingen bekræftelse fra Apps Script"));
         return;
       }
@@ -637,9 +682,18 @@ function dockBrowserRuntime_() {
       delete phases.rpcStartedAt;
       phases.totalMs=phases.idleMs+lastDurationMs;
       phases.server=result.metrics && result.metrics.timings || null;
-      indicator.setAttribute('data-tiddlydock-timings',JSON.stringify(phases));
+      indicator.setAttribute('data-tiddlydock-timings',JSON.stringify(Object.assign({},phases,{sent:undefined})));
       baseSha = result.baseSha;
-      newer = null;drawPresence();
+      newer = null;
+      // What the file holds now, for a later comparison. Only the changed titles are looked at.
+      if (fileTitles || phases.sent) {
+        if (!fileTitles) { fileTitles = Object.create(null); (context.sourceTiddlerTitles || []).forEach(function (title) { fileTitles[title] = true; }); }
+        (phases.sent || []).forEach(function (title) { if (sentSnapshot[title]) fileTitles[title] = true; else delete fileTitles[title]; });
+      }
+      delete phases.sent;
+      fileBase = null; savedHere = true; mergeTries = 0;
+      baseAt = Date.parse(result.savedAt) || baseAt;
+      drawPresence();
       lastAckAt = Date.now(); // Only a verified Drive ACK counts as saved.
       savedSeq = Math.max(savedSeq, seq);
       // The server has acknowledged the exact state that was rendered.
@@ -649,6 +703,7 @@ function dockBrowserRuntime_() {
       retryCount = 0;
       cancelRetry();
       if (!hasUnsaved()) {
+        if (backupOnDrive) { backupOnDrive = false; backupSent = ''; dropBackup(presenceTab); }
         clearNativeDirtyWhenClean();
         renderStatus();
       } else {
@@ -658,7 +713,9 @@ function dockBrowserRuntime_() {
     }
 
     async function flush() {
-      if (!due || busy || blocked || !hasContentChanges() || !context.canEdit) return;
+      if (!due || busy || merging || blocked || !hasContentChanges() || !context.canEdit) return;
+      // Known to be behind: fetch first instead of sending a save that will be refused.
+      if (newer && mergeTries < 4 && canMerge()) { mergeTries += 1; if (fetchLatest()) return; }
       due = false;
       busy = true;
       busyStartedAt = Date.now();
@@ -673,7 +730,7 @@ function dockBrowserRuntime_() {
         // Capture the data state synchronously with serialization.
         // If another edit happens during compression/upload it is sent later.
         sentSnapshot = snapshot();
-        var phases={idleMs:Math.max(0,busyStartedAt-lastEditAt)},stepAt=Date.now();
+        var phases={sent:Object.keys(dirty),idleMs:Math.max(0,busyStartedAt-lastEditAt)},stepAt=Date.now();
         var html = currentHtml();
         phases.serializeMs=Date.now()-stepAt;stepAt=Date.now();
         var payload = await packHtml(html);
@@ -700,6 +757,8 @@ function dockBrowserRuntime_() {
         drawPresence();
       }
       noteDrafts(changes);
+      settleDrafts();
+      if (importing && changes['$:/Import']) { var imported = own('$:/Import'); if (!imported || imported.fields.status === 'complete') dropOffer(); }
       if (blocked) return;
       var realChanges = false;
       $tw.utils.each(changes, function (change, title) {
@@ -740,14 +799,18 @@ function dockBrowserRuntime_() {
     // Others with the same wiki open, and newer versions on Drive. Only notices:
     // whether a save is allowed is still decided by the version check when saving.
     var others=[],newer=null,presenceHidden=context.presenceHidden===true,wroteAt=0,touchedDrafts=Object.create(null),
-        wasEditing=false,asking=false,askAgain=false,askChecked=false,askedAt=0,checkedAt=0,askFailures=0,closedNotice='',presenceTab='',
+        wasEditing=false,wantNewest=false,asking=false,askAgain=false,askChecked=false,askedAt=0,checkedAt=0,askFailures=0,closedNotice='',presenceTab='',
         presenceBox=null,presenceList=null,presenceNames=null,presenceCount=null;
     function noteDrafts(changes) {
+      var moved=false;
       Object.keys(changes).forEach(function(title){
         var fields=(wiki.getTiddler(title)||{}).fields;
-        if(fields&&fields['draft.of']){touchedDrafts[title]=true;rememberDraft(title);}
+        if(fields&&fields['draft.of']){if(!touchedDrafts[title]){moved=true;wantNewest=true;}touchedDrafts[title]=true;rememberDraft(title);}
+        else if(touchedDrafts[title]){moved=true;if(!fields)allowed=Object.create(null);}
       });
       noteEditing();
+      // Others must know which tiddler is taken. Answered from the cache, not from Drive.
+      if(moved)askPresence(false);
     }
     // A draft opened in this page, or a change within five minutes. Old drafts
     // that happen to be stored in the wiki do not count.
@@ -761,8 +824,284 @@ function dockBrowserRuntime_() {
     }
     function noteEditing() {
       var now=!!editingNow();
-      if(now&&!wasEditing){closedNotice='';drawPresence();askPresence(true);}
+      if(now&&!wasEditing){closedNotice='';drawPresence();askPresence(Date.now()-checkedAt>600000);}
       wasEditing=now;
+    }
+    // ---- Two versions of the wiki ----
+    // Nothing here runs until Drive holds another version than this page. Then the newest
+    // file is fetched once and compared, tiddler by tiddler, with the version this page
+    // came from ("base") and with what has been changed here.
+    var merging=false,mergeTries=0,mergeProblem='',report=null,guards=Object.create(null),fileBase=null,savedHere=false,
+        fileTitles=null,baseAt=Number(context.baseAt)||0,myName='',backupSent='',backupOnDrive=false,offer=null,importing=null;
+    function server(name,payload,done,failed) {
+      try {window.google.script.run.withSuccessHandler(done).withFailureHandler(failed||function(){})[name](Object.assign({session:context.session},payload));}
+      catch(error) {if(failed)failed(error);}
+    }
+    function canMerge() {
+      return Array.isArray(context.sourceTiddlerTitles)&&!!window.DOMParser&&typeof window.google.script.run.dockReadLatest==='function'&&wiki.getTiddlerText('$:/isEncrypted')!=='yes';
+    }
+    function own(title) {return wiki.tiddlerExists(title)?wiki.getTiddler(title):undefined;}
+    function readStores(root) {
+      var map=Object.create(null),found=0;
+      Array.prototype.forEach.call(root.querySelectorAll('script.tiddlywiki-tiddler-store'),function(node){
+        if(node.getAttribute('type')!=='application/json'||node.closest&&node.closest('noscript'))return;
+        var data=JSON.parse(node.textContent);
+        (Array.isArray(data)?data:[data]).forEach(function(fields){found++;map[fields.title]=new $tw.Tiddler(fields);});
+      });
+      if(!found)throw Error('No tiddlers');
+      Object.keys(map).forEach(function(title){if(map[title].fields['draft.of'])delete map[title];});
+      return map;
+    }
+    async function unpack(result) {
+      if(result.encoding==='plain')return result.data;
+      var raw=atob(result.data),bytes=new Uint8Array(raw.length);
+      for(var i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
+      return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+    }
+    var LOOSE=['tags','list','caption','description','color','icon'];
+    function changedFields(from,to) {
+      var a=from.fields,b=to.fields;
+      return Object.keys(Object.assign({},a,b)).filter(function(k){return k!=='modified'&&k!=='modifier'&&!sameValue(a[k],b[k]);});
+    }
+    // Both changed the same tiddler. {value, copy}: copy is what could not be joined.
+    function joinTiddlers(base,mine,theirs) {
+      if(sameContent(mine,theirs)||base&&mine&&sameContent(mine,base))return {value:theirs};
+      if(base&&theirs&&sameContent(theirs,base))return {value:mine};
+      // Deleted by one and changed by the other: the changed one is kept.
+      if(!mine)return {value:theirs};
+      if(!theirs)return {value:mine};
+      if(mine.fields['plugin-type']||theirs.fields['plugin-type']) {
+        var newerMine=$tw.utils.checkVersions(String(mine.fields.version||'0'),String(theirs.fields.version||'0'))&&mine.fields.version!==theirs.fields.version;
+        return {value:newerMine?mine:theirs,plugin:true};
+      }
+      if(base) {
+        var here=changedFields(base,mine),there=changedFields(base,theirs),common=here.filter(function(k){return there.indexOf(k)>=0;});
+        var loose=function(list){return list.every(function(k){return LOOSE.indexOf(k)>=0;});};
+        // One of them only moved tags and the like: both can be kept in one tiddler.
+        // Text is never joined with other content fields, as they may depend on each other.
+        if((loose(here)||loose(there))&&common.every(function(k){return k==='tags'||k==='list';})) {
+          var fields={};
+          here.forEach(function(k){
+            if(common.indexOf(k)<0){fields[k]=mine.fields[k];return;}
+            var was=base.fields[k]||[],now=mine.fields[k]||[];
+            fields[k]=(theirs.fields[k]||[]).filter(function(x){return was.indexOf(x)<0||now.indexOf(x)>=0;});
+            now.forEach(function(x){if(was.indexOf(x)<0&&fields[k].indexOf(x)<0)fields[k].push(x);});
+          });
+          return {value:new $tw.Tiddler(theirs,fields)};
+        }
+      }
+      return {value:theirs,copy:mine};
+    }
+    function keepCopy(title,tiddler) {
+      var now=new Date(),name=wiki.getTiddlerText('$:/status/UserName','').trim()||myName||String(context.account||'').split('@')[0]||t('min udgave');
+      var start=title+' – '+name+' '+now.getDate()+'.'+(now.getMonth()+1)+'. '+('0'+now.getHours()).slice(-2)+'.'+('0'+now.getMinutes()).slice(-2),copy=start;
+      for(var n=2;wiki.getTiddler(copy);n++)copy=start+' ('+n+')';
+      // A copy of a system tiddler must not take effect beside the original.
+      wiki.addTiddler(new $tw.Tiddler(tiddler,{title:copy},title.indexOf('$:/')===0?{tags:undefined,'module-type':undefined}:{}));
+      return copy;
+    }
+    function draftFor(title) {
+      var found=null;
+      Object.keys(touchedDrafts).forEach(function(name){var d=own(name);if(d&&d.fields['draft.of']===title)found=name;});
+      return found;
+    }
+    // Returns 'same', 'merged' or 'reload'. Everything from here is done in one go, so
+    // whatever was typed while the file was on its way is included.
+    function mergeVersion(html,sha,at,by) {
+      if(sha===baseSha){newer=null;baseAt=at;return 'same';}
+      var theirs=readStores(new DOMParser().parseFromString(html,'text/html'));
+      Object.keys(theirs).forEach(function(title){if(isPassing(title,theirs[title],null))delete theirs[title];});
+      if(!fileTitles){fileTitles=Object.create(null);context.sourceTiddlerTitles.forEach(function(title){fileTitles[title]=true;});}
+      var core=own('$:/core'),theirCore=theirs['$:/core'];
+      if(!core!==!theirCore||core&&core.fields.version!==theirCore.fields.version)return 'reload';
+      var base=fileBase||(savedHere?persisted:readStores(document)),titles=Object.assign(Object.create(null),fileTitles);
+      Object.keys(theirs).forEach(function(title){titles[title]=true;});
+      var changed=[],gone=0;
+      Object.keys(titles).forEach(function(title){
+        if(isPassing(title,own(title),null)||inPack(title)&&!theirs[title])return;
+        var was=fileTitles[title]?base[title]:undefined,now=theirs[title];
+        if(now===undefined&&!was||now&&was&&sameContent(now,was))return;
+        if(!now)gone++;
+        changed.push(title);
+      });
+      // Another wiki has been put in the same file. That is not something to merge.
+      if(gone>50&&gone>Object.keys(fileTitles).length*0.3)return 'reload';
+      var next=Object.assign(Object.create(null),persisted),writes=[],result={by:by||null,added:[],edited:[],deleted:[],both:[]};
+      changed.forEach(function(title){
+        var mine=own(title),before=persisted[title],now=theirs[title],joined=sameContent(mine,before)||!mine&&!before||inPack(title)?{value:now}:joinTiddlers(before,mine,now);
+        if(now)next[title]=now;else delete next[title];
+        if(draftFor(title))guards[title]={base:guards[title]?guards[title].base:before,theirs:now,by:by};
+        if(joined.value!==mine&&!sameContent(joined.value,mine)) {
+          writes.push([title,joined.value]);
+          if(!joined.copy)result[!joined.value?'deleted':mine?'edited':'added'].push(title);
+        }
+        if(joined.copy)result.both.push([title,joined.copy]);
+      });
+      // First the record of what Drive holds, then the wiki: the change listener
+      // then sees that these are not edits to be saved.
+      persisted=next;fileBase=theirs;savedHere=false;fileTitles=Object.create(null);
+      Object.keys(theirs).forEach(function(title){fileTitles[title]=true;});
+      baseSha=sha;baseAt=at;newer=null;
+      writes.forEach(function(x){if(x[1]){observed[x[0]]=x[1];wiki.addTiddler(x[1]);}else{delete observed[x[0]];wiki.deleteTiddler(x[0]);}});
+      result.both=result.both.map(function(x){return {title:x[0],copy:keepCopy(x[0],x[1])};});
+      result.editing=Object.keys(guards);
+      rebuildDirty();
+      if(result.added.length+result.edited.length+result.deleted.length+result.both.length){report=result;closedNotice='';var shown=report;if(!result.both.length)setTimeout(function(){if(report===shown){report=null;drawPresence();}},20000);}
+      return 'merged';
+    }
+    // A draft that was open while somebody else's version of the same tiddler came in.
+    // When it is finished, that version must not disappear beneath it.
+    function settleDrafts() {
+      Object.keys(guards).forEach(function(title){
+        if(draftFor(title))return;
+        var guard=guards[title],mine=own(title);delete guards[title];
+        if(sameContent(mine,guard.theirs)||!mine&&!guard.theirs)return;
+        var joined=joinTiddlers(guard.base,mine,guard.theirs);
+        if(joined.value&&!sameContent(joined.value,mine))wiki.addTiddler(new $tw.Tiddler(joined.value));
+        if(joined.copy){report={by:guard.by||null,added:[],edited:[],deleted:[],both:[{title:title,copy:keepCopy(title,joined.copy)}],editing:[]};closedNotice='';drawPresence();}
+      });
+    }
+    function fetchLatest() {
+      if(merging||busy||!canMerge())return false;
+      merging=true;renderStatus();startClock();
+      function finish(outcome) {
+        merging=false;if(clockTimer!==null&&!busy){clearInterval(clockTimer);clockTimer=null;}
+        if(outcome==='reload') {
+          mergeProblem='reload';
+          if(hasContentChanges()){blocked=true;lastFailure=t("Wikien er lavet om og skal genindlæses, før dine rettelser kan komme med.");backupToDrive();}
+          else newer=newer||{sha:'reload',name:''};
+        } else {
+          blocked=false;lastFailure='';mergeProblem='';
+          if(hasContentChanges()){due=true;editSeq+=1;}
+          else {cancelIdle();clearNativeDirtyWhenClean();}
+        }
+        renderStatus();drawPresence();
+        if(due)flush();
+      }
+      function failed(error) {
+        merging=false;
+        if(hasContentChanges())retryAfterFailure(t(String(error&&error.message||error)));else{lastFailure='';renderStatus();}
+        drawPresence();
+      }
+      server('dockReadLatest',{plain:!window.DecompressionStream},function(result){
+        unpack(result).then(function(html){finish(mergeVersion(html,result.sha,Number(result.at)||Date.now(),result.by));}).catch(failed);
+      },failed);
+      return true;
+    }
+    // ---- Changes that could not be saved ----
+    function unsaved() {
+      var list=Object.create(null),deleted=[];
+      Object.keys(dirty).forEach(function(title){var x=own(title);if(x)list[title]=x.getFieldStrings();else deleted.push(title);});
+      Object.keys(touchedDrafts).forEach(function(name){
+        var d=own(name);if(!d||!d.fields['draft.of'])return;
+        var fields=d.getFieldStrings(),title=fields['draft.title']||fields['draft.of'];
+        delete fields['draft.of'];delete fields['draft.title'];fields.title=title;
+        if(!sameContent(new $tw.Tiddler(fields),own(title)||new $tw.Tiddler({title:title,text:''})))list[title]=fields;
+      });
+      return {at:Date.now(),tiddlers:Object.keys(list).map(function(title){return list[title];}),deleted:deleted};
+    }
+    function backupToDrive() {
+      if(!context.canEdit||!presenceTab||typeof window.google.script.run.dockSaveBackup!=='function')return;
+      var data=unsaved(),text=JSON.stringify([data.tiddlers,data.deleted]);
+      if(!data.tiddlers.length&&!data.deleted.length||text===backupSent)return;
+      backupSent=text;
+      server('dockSaveBackup',{tab:presenceTab,name:context.name,data:JSON.stringify(data)},function(){backupOnDrive=true;renderStatus();},function(){backupSent='';});
+    }
+    function dropBackup(tab) {server('dockDropBackup',{tab:tab},function(){});}
+    var localKey='tiddlydock:unsaved:'+context.account+':'+context.fileId+':';
+    function findOffers() {
+      offer=null;if(!context.canEdit)return;
+      var seen={};
+      try {
+        for(var i=localStorage.length-1;i>=0;i--) {
+          var key=localStorage.key(i);if(!key||key.indexOf(localKey)!==0)continue;
+          var data=null;try{data=JSON.parse(localStorage.getItem(key));}catch(_){}
+          var left=data&&remaining(data);
+          if(!left||!left.count||Date.now()-data.at>30*86400000){localStorage.removeItem(key);continue;}
+          seen[key.slice(localKey.length)]=true;
+          if(!offer||data.at>offer.at)offer={at:data.at,count:left.count,data:left,key:key,tab:key.slice(localKey.length)};
+        }
+      } catch(_) {}
+      (context.backups||[]).forEach(function(x){if(seen[x.tab]){if(offer&&offer.tab===x.tab)offer.drive=true;}else if(!offer)offer={at:x.at,count:x.count,tab:x.tab,drive:true};});
+    }
+    // Only what the wiki does not already hold.
+    function remaining(data) {
+      var tiddlers=(data.tiddlers||[]).filter(function(f){return f&&f.title&&!sameContent(new $tw.Tiddler(f),own(f.title));}),
+          deleted=(data.deleted||[]).filter(function(title){return !!own(title);});
+      return {tiddlers:tiddlers,deleted:deleted,count:tiddlers.length+deleted.length};
+    }
+    function dropOffer() {
+      var x=offer||importing;offer=importing=null;if(!x)return;
+      try{if(x.key)localStorage.removeItem(x.key);}catch(_){}
+      if(x.drive){dropBackup(x.tab);context.backups=(context.backups||[]).filter(function(y){return y.tab!==x.tab;});}
+      findOffers();drawPresence();
+    }
+    function openOffer() {
+      var x=offer;if(!x)return;
+      function show(data) {
+        if(!data.count){dropOffer();return;}
+        x.data=data;importing=x;offer=null;
+        if(data.tiddlers.length) {
+          var pack={};data.tiddlers.forEach(function(f){pack[f.title]=f;});
+          wiki.addTiddler(new $tw.Tiddler({title:'$:/Import',type:'application/json','plugin-type':'import',status:'pending',text:JSON.stringify({tiddlers:pack})}));
+          openTiddlers(['$:/Import']);
+        }
+        drawPresence();
+      }
+      if(x.data)show(x.data);
+      else server('dockReadBackup',{tab:x.tab},function(result){try{show(remaining(JSON.parse(result.data)));}catch(_){dropOffer();}},function(){});
+    }
+    function openTiddlers(titles) {
+      var story=wiki.getTiddlerList('$:/StoryList').filter(function(title){return titles.indexOf(title)<0;});
+      wiki.addTiddler(new $tw.Tiddler({title:'$:/StoryList'},own('$:/StoryList'),{list:titles.concat(story)}));
+      var history=wiki.getTiddlerData('$:/HistoryList',[]);
+      wiki.setTiddlerData('$:/HistoryList',(Array.isArray(history)?history:[]).concat({title:titles[0]}),{'current-tiddler':titles[0]});
+    }
+    function startBackup() {
+      findOffers();
+      window.addEventListener('pagehide',function(){
+        if(!context.canEdit||!presenceTab)return;
+        var data=unsaved();
+        try{if(data.tiddlers.length||data.deleted.length)localStorage.setItem(localKey+presenceTab,JSON.stringify(data));}catch(_){}
+      });
+      window.addEventListener('pageshow',function(event){if(event&&event.persisted)try{localStorage.removeItem(localKey+presenceTab);}catch(_){}});
+    }
+    // ---- The same tiddler open for editing in two places ----
+    var allowed=Object.create(null),lockBox=null;
+    function openTitles() {
+      var list=[];
+      Object.keys(touchedDrafts).forEach(function(name){var d=own(name);if(d&&d.fields['draft.of']&&own(d.fields['draft.of']))list.push(String(d.fields['draft.of']));});
+      return list;
+    }
+    function drawLock() {
+      var found=null;
+      if(context.canEdit)openTitles().forEach(function(title){others.forEach(function(x){
+        if(!found&&!allowed[title]&&(x.titles||[]).some(function(y){return y.first&&y.title===title.slice(0,100);}))found={title:title,who:x};
+      });});
+      if(!found){if(lockBox){document.body.removeChild(lockBox);lockBox=null;}return;}
+      if(lockBox)return;
+      lockBox=part(document.body,'div','','position:fixed;inset:0;z-index:2147483642;display:flex;align-items:center;justify-content:center;padding:16px;background:#1238;font:15px/1.5 system-ui,sans-serif');
+      lockBox.id='tiddlydock-lock';
+      var card=part(lockBox,'div','','box-sizing:border-box;max-width:440px;width:100%;padding:20px;border-radius:14px;background:#fff;color:#183d4c;box-shadow:0 8px 30px #0005;overflow-wrap:anywhere');
+      card.setAttribute('role','alertdialog');card.setAttribute('aria-modal','true');
+      var line=part(card,'p','','margin:0 0 8px;font-weight:600'),text=fill('{navn} er allerede ved at redigere »{titel}«.',nameOf(found.who),found.title),who=nameOf(found.who);
+      if(found.who.name&&!found.who.self&&text.indexOf(who)===0){personName(line,found.who,'color:inherit;text-decoration:underline');part(line,'span',text.slice(who.length));}
+      else line.textContent=text;
+      part(card,'p',t('Redigerer du alligevel, bliver begge udgaver gemt, men I skal selv samle dem bagefter.'),'margin:0 0 14px');
+      var row=part(card,'div','','display:flex;gap:8px;flex-wrap:wrap'),look='min-height:44px;padding:9px 15px;border-radius:9px;font:15px/1.4 system-ui,sans-serif;cursor:pointer;';
+      var leave=part(row,'button',t('Luk min redigering'),look+'background:#184450;color:#fff;border:1px solid #184450'),stay=part(row,'button',t('Redigér alligevel'),look+'background:#fff;color:#184450;border:1px solid #9bb8b0');
+      leave.type=stay.type='button';
+      leave.onclick=function(){
+        var name=draftFor(found.title),d=name&&own(name),original=own(found.title);
+        if(d&&original&&(d.fields.text||'')!==(original.fields.text||'')&&!window.confirm(t('Du har allerede skrevet noget i kladden. Vil du kassere det?')))return;
+        if(name) {
+          var story=wiki.getTiddlerList('$:/StoryList').map(function(x){return x===name?found.title:x;}).filter(function(x,i,all){return all.indexOf(x)===i;});
+          wiki.addTiddler(new $tw.Tiddler({title:'$:/StoryList'},own('$:/StoryList'),{list:story}));wiki.deleteTiddler(name);
+        }
+        drawLock();
+      };
+      stay.onclick=function(){allowed[found.title]=true;drawLock();};
+      leave.focus();
     }
     function askPresence(check) {
       if(!presenceTab)return;
@@ -774,25 +1113,47 @@ function dockBrowserRuntime_() {
         window.google.script.run.withSuccessHandler(function(result){
           askFailures=0;others=result&&result.others||[];
           // An answer from before or during our own save says nothing about it.
-          if(!busy&&asked===baseSha&&(blocked||!lastFailure))newer=result&&result.newer||null;
+          if(!busy&&!merging&&asked===baseSha&&(blocked||!lastFailure))newer=result&&result.newer||null;
+          myName=result&&result.me||myName;
+          // Starting to edit: begin with the newest version.
+          if(wantNewest&&newer&&!blocked)fetchLatest();
+          wantNewest=false;
           drawPresence();done();
         }).withFailureHandler(function(){askFailures++;done();}).dockPresence({session:context.session,tab:presenceTab,baseSha:asked,
-          check:!!check,editing:!!editing,title:editing?editing.title:'',hidden:presenceHidden});
+          check:!!check,baseAt:baseAt,editing:!!editing,title:editing?editing.title:'',titles:context.canEdit?openTitles():[],hidden:presenceHidden});
       } catch(error) {askFailures++;done();}
     }
     function fill(text,who,title) {return t(text).replace('{navn}',function(){return who;}).replace('{titel}',function(){return title;});}
     function nameOf(person) {return person.self?t('Du selv i en anden fane eller på en anden enhed'):person.person||person.name||t('En anden bruger');}
     function presenceNotice() {
-      if(newer) {
-        var first=newer.self||newer.name?fill('{navn} har gemt en nyere udgave af wikien.',nameOf(newer),''):t('Der er gemt en nyere udgave af wikien på Drev.');
-        return {key:'newer '+newer.sha,who:newer,strong:true,reload:true,close:'Luk',text:first+' '+t(!context.canEdit?'Genindlæs siden for at se den.':
-          hasUnsaved()?'Dine rettelser her kan ikke gemmes oven i den. Hent din egen kopi med Gem-knappen, før du genindlæser.':'Genindlæs siden, før du redigerer.')};
+      if(report) {
+        var total=report.added.length+report.edited.length+report.deleted.length,by=report.by&&(report.by.self||report.by.name)?report.by:null,lines=[];
+        if(report.both.length)lines.push(t('Rettet af jer begge. Den andens udgave står i wikien, og din ligger ved siden af:')+' '+report.both.map(function(x){return '»'+x.copy+'«';}).join(', '));
+        if(report.editing&&report.editing.length)lines.push(t('Den anden har også rettet den tiddler, du er i gang med. Din udgave bliver gemt ved siden af, hvis de ikke kan samles.'));
+        [['edited','Rettet: '],['added','Nye: '],['deleted','Slettet: ']].forEach(function(x){if(report[x[0]].length)lines.push(t(x[1])+report[x[0]].slice(0,40).join(', ')+(report[x[0]].length>40?' …':''));});
+        var head=!total?t('I har rettet den samme tiddler.'):by?fill(total===1?'Hentede 1 rettelse fra {navn}.':'Hentede {antal} rettelser fra {navn}.',by.self?t('dig selv et andet sted'):nameOf(by),'').replace('{antal}',total):t(total===1?'Hentede 1 rettelse fra Drev.':'Hentede {antal} rettelser fra Drev.').replace('{antal}',total);
+        var both=report.both;
+        return {key:'report'+baseSha+both.length,who:by,strong:both.length>0,close:'Luk',text:head,lines:lines,done:function(){report=null;},
+          action:both.length?{text:'Vis begge',run:function(){var list=[];both.forEach(function(x){list.push(x.title,x.copy);});report=null;openTiddlers(list);drawPresence();}}:null};
+      }
+      if(importing&&importing.data.deleted.length)return {key:'deleted'+importing.at,close:'Luk',strong:true,text:t('Du havde også slettet disse. De er her stadig:'),lines:[importing.data.deleted.join(', ')],done:function(){if(!importing.data.tiddlers.length)dropOffer();else importing.data.deleted=[];}};
+      if(offer) {
+        var at=new Date(offer.at),when=at.getDate()+'.'+(at.getMonth()+1)+'. '+('0'+at.getHours()).slice(-2)+'.'+('0'+at.getMinutes()).slice(-2);
+        return {key:'offer'+offer.at,strong:true,close:'Kassér',text:t(offer.count===1?'1 rettelse fra {tid} kom ikke med sidst.':'{antal} rettelser fra {tid} kom ikke med sidst.').replace('{antal}',offer.count).replace('{tid}',when),
+          done:function(){dropOffer();return true;},action:{text:'Se og hent ind',run:openOffer}};
+      }
+      // With a draft open the changes come in by themselves when it is finished.
+      if(newer&&!(merging||canMerge()&&!mergeProblem&&Object.keys(touchedDrafts).some(own))) {
+        var first=newer.self||newer.name?fill('{navn} har gemt en nyere udgave af wikien.',nameOf(newer),''):t('Der er gemt en nyere udgave af wikien på Drev.'),join=canMerge()&&!mergeProblem&&!blocked;
+        return {key:'newer '+newer.sha,who:newer,strong:true,close:'Luk',text:first+' '+t(join?'Du kan hente rettelserne ind uden at genindlæse.':!context.canEdit?'Genindlæs siden for at se den.':
+          hasUnsaved()?'Dine rettelser her kan ikke gemmes oven i den. Hent din egen kopi med Gem-knappen, før du genindlæser.':'Genindlæs siden, før du redigerer.'),
+          action:join?{text:'Hent ind',run:fetchLatest}:{text:'Genindlæs',reload:true}};
       }
       var writer=others.filter(function(x){return x.editing;})[0];
       if(!writer||!context.canEdit)return null;
-      return {key:'editing '+writer.name+writer.self,who:writer,close:'Jeg læser bare',
+      return {key:'editing '+writer.name+writer.self,who:writer,close:canMerge()?'Luk':'Jeg læser bare',
         text:fill(writer.title?'{navn} redigerer »{titel}« lige nu.':'{navn} redigerer wikien lige nu.',nameOf(writer),writer.title)+' '+
-          t(writer.self?'Gør det færdigt der først. Ellers kan nogle af dine rettelser måske ikke gemmes.':'Overvej kun at læse, til den anden er færdig. Ellers risikerer I, at den enes rettelser ikke kan gemmes.')};
+          t(canMerge()?'Rettelser i hver jeres tiddlere bliver flettet.':writer.self?'Gør det færdigt der først. Ellers kan nogle af dine rettelser måske ikke gemmes.':'Overvej kun at læse, til den anden er færdig. Ellers risikerer I, at den enes rettelser ikke kan gemmes.')};
     }
     function part(parent,tag,text,css) {
       var e=document.createElement(tag);if(text)e.textContent=text;if(css)e.style.cssText=css;parent.appendChild(e);return e;
@@ -810,31 +1171,45 @@ function dockBrowserRuntime_() {
     }
     function drawPresence() {
       if(!presenceTab)return;
+      drawLock();
       var notice=presenceNotice();
       if(notice&&notice.key===closedNotice)notice=null;
       if(!notice){if(presenceBox)presenceBox.style.display='none';}
       else {
         if(!presenceBox){presenceBox=document.createElement('div');presenceBox.id='tiddlydock-presence';presenceBox.setAttribute('role','status');document.body.appendChild(presenceBox);}
         // Drawn again only when it says something else, so a button keeps its focus.
-        var shown=notice.key+notice.text;
+        var shown=notice.key+notice.text+(notice.lines||[]).join('|');
         if(presenceBox.getAttribute('data-shown')!==shown) {
           presenceBox.setAttribute('data-shown',shown);presenceBox.textContent='';
           presenceBox.style.cssText='position:fixed;right:12px;box-sizing:border-box;max-width:min(370px,calc(100vw - 24px));z-index:2147483640;padding:11px 13px;border-radius:10px;'+
             'font:14px/1.45 system-ui,sans-serif;box-shadow:0 4px 16px #0003;border:1px solid '+(notice.strong?'#dec37a;background:#fff8e8;color:#633c00':'#b9cdd6;background:#f3f8fb;color:#183d4c');
-          var words=part(presenceBox,'div','','overflow-wrap:anywhere'),who=nameOf(notice.who),linked=notice.who.name&&notice.text.indexOf(who)===0;
-          if(linked)personName(words,notice.who,'color:inherit;font-weight:600;text-decoration:underline');
-          part(words,'span',linked?notice.text.slice(who.length):notice.text);
+          var words=part(presenceBox,'div','','overflow-wrap:anywhere'),who=notice.who?nameOf(notice.who):'',place=who&&notice.who.name&&!notice.who.self?notice.text.indexOf(who):-1;
+          if(place>=0) {
+            if(place)part(words,'span',notice.text.slice(0,place));
+            personName(words,notice.who,'color:inherit;font-weight:600;text-decoration:underline');
+          }
+          part(words,'span',place>=0?notice.text.slice(place+who.length):notice.text);
+          if(notice.lines&&notice.lines.length) {
+            var details=part(presenceBox,'div','','max-height:112px;overflow:auto;overscroll-behavior:contain;overflow-wrap:anywhere;margin-top:5px;font-size:13px');
+            notice.lines.forEach(function(line){part(details,'div',line);});
+          }
           var row=part(presenceBox,'div','','display:flex;gap:8px;margin-top:8px;flex-wrap:wrap'),look='box-sizing:border-box;min-height:36px;padding:7px 13px;border-radius:8px;font:14px/1.45 system-ui,sans-serif;text-decoration:none;cursor:pointer;';
-          if(notice.reload) {
-            var reload=part(row,'a',t('Genindlæs'),look+'background:#184450;color:#fff;border:1px solid #184450');
-            reload.href=wikiUrl;reload.target='_top';
-            reload.onclick=function(event){
-              var draft=false;Object.keys(touchedDrafts).forEach(function(name){if(wiki.getTiddler(name))draft=true;});
-              if((draft||hasUnsaved())&&!window.confirm(t('Der er rettelser, som ikke er gemt i wikien endnu. De forsvinder. Vil du genindlæse alligevel?')))event.preventDefault();
-            };
+          if(notice.action) {
+            var act=part(row,notice.action.reload?'a':'button',t(notice.action.text),look+'background:#184450;color:#fff;border:1px solid #184450');
+            if(notice.action.reload) {
+              act.href=wikiUrl;act.target='_top';
+              act.onclick=function(event){
+                var draft=false;Object.keys(touchedDrafts).forEach(function(name){if(wiki.getTiddler(name))draft=true;});
+                if((draft||hasUnsaved())&&!window.confirm(t('Der er rettelser, som ikke er gemt i wikien endnu. De forsvinder. Vil du genindlæse alligevel?')))event.preventDefault();
+              };
+            } else {act.type='button';act.onclick=function(){notice.action.run();};}
           }
           var close=part(row,'button',t(notice.close),look+'background:#fff;color:#184450;border:1px solid #9bb8b0');
-          close.type='button';close.onclick=function(){closedNotice=notice.key;drawPresence();};
+          close.type='button';close.onclick=function(){
+            if(notice.close==='Kassér'&&!window.confirm(t('Vil du kassere de rettelser, der ikke kom med?')))return;
+            if(notice.done)notice.done();else closedNotice=notice.key;
+            drawPresence();
+          };
         }
         presenceBox.style.display='block';placePresence();
       }
@@ -893,14 +1268,15 @@ function dockBrowserRuntime_() {
       presenceCount.id='tiddlydock-presence-count';
       presenceList=document.createElement('div');presenceList.id='tiddlydock-presence-list';presenceList.style.cssText='padding:5px;border-bottom:1px solid #e3ebe8;margin-bottom:4px';
       toolbarContent.insertBefore(presenceList,link);
+      checkedAt=Date.now();startBackup();
       drawPresence();askPresence(false);
       setInterval(function(){
         noteEditing();
         if(document.hidden&&!wasEditing)return;
         var wait=(others.length&&!document.hidden?30000:60000)*Math.pow(2,Math.min(4,askFailures));
-        if(Date.now()-askedAt>=wait)askPresence(Date.now()-checkedAt>300000);
+        if(Date.now()-askedAt>=wait)askPresence(Date.now()-checkedAt>1800000);
       },10000);
-      document.addEventListener('visibilitychange',function(){if(!document.hidden&&Date.now()-askedAt>15000)askPresence(true);});
+      document.addEventListener('visibilitychange',function(){if(!document.hidden&&Date.now()-askedAt>15000)askPresence(Date.now()-checkedAt>600000);});
     }
 
     // TiddlyWiki's own refresh button reloads the page. Here the wiki lies in
