@@ -24,6 +24,9 @@ function dockBrowserRuntime_() {
   english["Åben hos andre lige nu"]="Open for others right now";
   english["redigerer »{titel}«"]="editing “{titel}”";
   english["redigerer"]="editing";
+  english["Andre personer: {antal}"]="Other people: {antal}";
+  english["Dine andre faner: {antal}"]="Your other tabs: {antal}";
+  english["Åben flere steder lige nu"]="Open in several places right now";
   english["1 uden navn"]="1 without a name";
   english["{antal} uden navn"]="{antal} without a name";
   english["1 læser"]="1 reader";
@@ -823,12 +826,14 @@ function dockBrowserRuntime_() {
         var at=people.map(function(y){return y.who;}).indexOf(x.who);
         if(at<0)people.push(x);else if(x.editing&&!people[at].editing)people[at]=x;
       });
-      presenceCount.textContent=people.length>99?'99+':String(people.length);presenceCount.style.display=people.length?'block':'none';
-      presenceCount.title=t('Åben hos andre lige nu')+': '+people.length;
+      // The number: other people, plus one's own other tabs and devices.
+      var total=people.length+own.length;
+      presenceCount.textContent=total>99?'99+':String(total);presenceCount.style.display=total?'block':'none';
+      presenceCount.title=t('Andre personer: {antal}').replace('{antal}',people.length)+' · '+t('Dine andre faner: {antal}').replace('{antal}',own.length);
       var scrolled=presenceNames?presenceNames.scrollTop:0;
       presenceList.textContent='';presenceNames=null;
       if(others.length) {
-        part(presenceList,'b',t('Åben hos andre lige nu'),'display:block;font-weight:600;margin-bottom:2px');
+        part(presenceList,'b',t(people.length?'Åben hos andre lige nu':'Åben flere steder lige nu'),'display:block;font-weight:600;margin-bottom:2px');
         // Never taller than about six lines; the rest is reached by scrolling.
         presenceNames=part(presenceList,'div','','max-height:132px;overflow:auto;overscroll-behavior:contain');
         var oneLine='padding:2px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis';
