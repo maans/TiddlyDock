@@ -121,9 +121,42 @@ function dockCheckHtml_(html) {
 }
 
 /**
+ * One writer at a time per name (a file, a creation), never one for the whole app.
+ * The script lock is shared by every TiddlyDock user, so it is held only while
+ * the claim is noted in the cache, not during calls to Drive. Without a working
+ * cache the script lock is held throughout, as it was before.
+ */
+function dockClaim_(name, busyMessage) {
+  const key = 'dock-busy:' + name, token = Utilities.getUuid(), deadline = Date.now() + 30000;
+  for (let attempt = 0; attempt < 60 && Date.now() < deadline; attempt++) {
+    const lock = LockService.getScriptLock();
+    if (lock.tryLock(Math.max(1, Math.min(10000, deadline - Date.now())))) {
+      let keep = false;
+      try {
+        const cache = CacheService.getScriptCache();
+        if (!cache.get(key)) {
+          // Longer than Google lets one call run, so a live writer never loses it.
+          cache.put(key, token, 400);
+          if (cache.get(key) !== token) throw new Error('Cache did not keep the claim.');
+          return {
+            held: function () { try { return cache.get(key) === token; } catch (_) { return false; } },
+            release: function () { try { if (cache.get(key) === token) cache.remove(key); } catch (_) {} }
+          };
+        }
+      } catch (_) {
+        keep = true;
+        return {held: function () { return true; }, release: function () { lock.releaseLock(); }};
+      } finally { if (!keep) lock.releaseLock(); }
+    }
+    Utilities.sleep(300 + Math.floor(Math.random() * 400));
+  }
+  throw new Error(busyMessage);
+}
+
+/**
  * SHA-256 metadata avoids full-file preflight/readback when Google supplies it.
  * Missing checksum falls back to actual content, never a weaker hash.
- * ScriptLock serializes this app's writers. As in the reference, external writes
+ * A claim per file serializes this app's writers of that file. As in the reference, external writes
  * between preflight and PATCH are not atomic; do not claim an If-Match guarantee.
  */
 function dockSaveWiki(request) {
@@ -140,8 +173,7 @@ function dockSaveWiki(request) {
   const metrics = {driveRequests: 0, fullReads: 0, uploadedBytes: 0,
     timings: {prepareMs: Date.now() - startedAt}};
   const lockStarted = Date.now();
-  const lock = LockService.getScriptLock();
-  if (!lock.tryLock(30000)) throw new Error('Google Drev er optaget. Prøv igen senere.');
+  const claim = dockClaim_('file:' + fileId, 'Google Drev er optaget. Prøv igen senere.');
   metrics.timings.lockWaitMs = Date.now() - lockStarted;
   try {
     const preflightStarted = Date.now();
@@ -163,6 +195,8 @@ function dockSaveWiki(request) {
       return {ok: false, error: 'CONFLICT', message: 'Der ligger en nyere wiki på Drev. ' +
         'Intet er overskrevet. Hent din egen kopi med Gem-knappen.', metrics: metrics};
     }
+    // Nothing is written if the claim was lost; the page tries again by itself.
+    if (!claim.held()) throw new Error('Google Drev er optaget. Prøv igen senere.');
     const uploadStarted = Date.now();
     const uploaded = dockMetadata_(dockDriveRequest_(fileId, 'upload', html, metrics), fileId);
     metrics.timings.uploadMs = Date.now() - uploadStarted;
@@ -186,7 +220,7 @@ function dockSaveWiki(request) {
     return {ok: true, baseSha: confirmedSha, size: size, savedAt: new Date().toISOString(),
       preflight: preflight, verification: verification, metrics: metrics};
   } finally {
-    lock.releaseLock();
+    claim.release();
   }
 }
 

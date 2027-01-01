@@ -15,6 +15,7 @@ module.exports=function create({file,owner}){
  const picks=new Set(),bearer=who=>who===owner?'local-only':'local-only-'+who,whose=h=>[account,...props.users.keys()].find(who=>h==='Bearer '+bearer(who));
  const knows=(who,id,f)=>!unpicked.has(id)&&((f.by||owner)===who||picks.has(who+' '+id));
  const store=p=>{const v=props[p];return {getProperties:()=>Object.fromEntries(v),deleteProperty:k=>{v.delete(k);},getProperty:k=>v.get(k)??null,setProperty:(k,x)=>{v.set(k,String(x));}};};
+ const cached=new Map(),cache={get:k=>cached.get(k)??null,getAll:l=>Object.fromEntries(l.filter(k=>cached.has(k)).map(k=>[k,cached.get(k)])),put:(k,v)=>{cached.set(k,String(v));},remove:k=>{cached.delete(k);}};
  const lock={tryLock:()=>true,releaseLock(){}};
  // Own entries plus those inherited from the folder; 'user' is the owner.
  const people=f=>f?(f.permissions||['user']).map(x=>x==='user'?f.by||owner:x):[];
@@ -116,8 +117,8 @@ module.exports=function create({file,owner}){
   Session:{getEffectiveUser:email,getActiveUser:email},
   ScriptApp:{getOAuthToken:()=>bearer(account),getService:()=>({getUrl:()=>'https://script.google.com/macros/s/local/dev'})},
   PropertiesService:{getUserProperties:()=>store('user'),getScriptProperties:()=>store('script')},
-  LockService:{getUserLock:()=>lock,getScriptLock:()=>lock},UrlFetchApp:{fetch,fetchAll:list=>list.map(x=>fetch(x.url,x))},
-  Utilities:{getUuid:()=>crypto.randomUUID(),DigestAlgorithm:{SHA_256:1},Charset:{UTF_8:1},newBlob:blob,
+  CacheService:{getScriptCache:()=>cache},LockService:{getUserLock:()=>lock,getScriptLock:()=>lock},UrlFetchApp:{fetch,fetchAll:list=>list.map(x=>fetch(x.url,x))},
+  Utilities:{getUuid:()=>crypto.randomUUID(),sleep(){},DigestAlgorithm:{SHA_256:1},Charset:{UTF_8:1},newBlob:blob,
    computeDigest:(_,b)=>signed(crypto.createHash('sha256').update(typeof b==='string'?b:Buffer.from(b)).digest()),
    computeHmacSha256Signature:(b,k)=>signed(crypto.createHmac('sha256',k).update(b).digest()),
    base64Encode:b=>Buffer.from(b).toString('base64'),base64Decode:s=>signed(Buffer.from(s,'base64')),

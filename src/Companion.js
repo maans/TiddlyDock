@@ -34,7 +34,7 @@ function dockCompanionPost_(fileId,name,parent) {
 }
 function dockEnsureCompanion(request) {
   const fileId=dockFileId_(request&&request.fileId),props=dockCreateProperties_(),key='dock-entry:'+fileId;
-  const lock=LockService.getScriptLock();if(!lock.tryLock(30000))throw Error('Drev er optaget. Prøv genvejen igen.');
+  const claim=dockClaim_('entry:'+fileId,'Drev er optaget. Prøv genvejen igen.');
   try {
     const source=dockMetadata_(dockDriveRequest_(fileId,'metadata'),fileId);
     let saved;try {saved=JSON.parse(props.getProperty(key)||'null');}catch(_){}
@@ -60,7 +60,7 @@ function dockEnsureCompanion(request) {
     }
     const receipt=dockCompanionReceipt_(result.data,fileId);
     props.setProperty(key,JSON.stringify({id:receipt.id}));return receipt;
-  } finally {lock.releaseLock();}
+  } finally {claim.release();}
 }
 
 function dockRecentFiles() {

@@ -143,8 +143,7 @@ function dockCreateWiki(request) {
     sha=dockHash_(html);
   }
   const name=String(request.name||'Min wiki').trim().replace(/[\u0000-\u001f/\\]/g,'-').slice(0,150).replace(/\.html?$/i,'')+'.html';
-  const key='dock-create:'+requestId,lock=LockService.getScriptLock();
-  if(!lock.tryLock(30000))throw new Error('Drev er optaget. Prøv igen.');
+  const key='dock-create:'+requestId,claim=dockClaim_('create:'+requestId,'Drev er optaget. Prøv igen.');
   try {
     const raw=properties.getProperty(key);let ticket=raw?JSON.parse(raw):null;
     if(ticket) {
@@ -201,7 +200,7 @@ function dockCreateWiki(request) {
       const fetched=dockCreateGet_(ticket.fileId);if(fetched.status===200)confirmed=fetched.data;
     }
     return dockCreationReceipt_(confirmed,ticket);
-  } finally {lock.releaseLock();}
+  } finally {claim.release();}
 }
 
 /** Forge carries an Edition choice, never arbitrary fetch URLs or credentials. */
