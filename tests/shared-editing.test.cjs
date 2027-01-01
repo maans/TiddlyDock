@@ -35,9 +35,9 @@ test('without a cache the whole save is guarded by the script lock as before',()
 test('editors see each other; a hidden address and readers stay anonymous',()=>{
  const r=room(),a=r.user('a@example.org'),b=r.user('b@example.org'),c=r.user('c@example.org'),A=a.session(),B=b.session(),C=c.session(fileId,false);
  a.ask(A,'a',{editing:true,title:'Blues'});
- assert.deepEqual(b.ask(B,'b').others,[{self:false,canEdit:true,editing:true,name:'a@example.org',title:'Blues'}]);
+ assert.deepEqual(b.ask(B,'b').others,[{self:false,canEdit:true,editing:true,name:'a@example.org',person:'',title:'Blues'}]);
  assert.deepEqual(c.ask(C,'c',{editing:true,title:'X'}).others.map(x=>[x.name,x.title]),[['',''],['','']]);
- assert.deepEqual(a.ask(A,'a',{hidden:true}).others,[{self:false,canEdit:true,editing:false,name:'b@example.org',title:''},{self:false,canEdit:false,editing:false,name:'',title:''}]);
+ assert.deepEqual(a.ask(A,'a',{hidden:true}).others,[{self:false,canEdit:true,editing:false,name:'b@example.org',person:'',title:''},{self:false,canEdit:false,editing:false,name:'',person:'',title:''}]);
  assert.equal(b.ask(B,'b').others[0].name,'');assert.equal([...r.cache.values()].join().includes('c@example.org'),false);
  assert.equal(a.ask(A,'a2').others.find(x=>x.self).self,true);
  assert.equal(a.calls.length+b.calls.length+c.calls.length,0);
@@ -53,21 +53,28 @@ test('a newer version is reported with the name of the one who saved, before any
  assert.equal(a.context.dockSaveSession({session:a.session(),baseSha:hash(html),encoding:'plain',data:next}).ok,true);
  // The accounts read the same file at Google; here the harness keeps one each.
  b.save(fileId,'A');const seen=b.ask(b.session(),'b').newer;
- assert.deepEqual(seen,{sha:hash(next),self:false,name:'a@example.org'});
+ assert.deepEqual(seen,{sha:hash(next),self:false,name:'a@example.org',person:''});
  assert.equal(b.ask(b.session(fileId,false),'c').newer.name,'');
  assert.equal(b.ask(b.session(),'b',{baseSha:hash(next)}).newer,null);
 });
 test('an old note never raises a false alarm, and changes outside TiddlyDock are found',()=>{
  const r=room(),a=r.user('a@example.org');r.cache.set('dock-saved:'+fileId,JSON.stringify({sha:'e'.repeat(64),name:'old@example.org'}));
  assert.equal(a.ask(a.session(),'a').newer,null);assert.equal(r.cache.has('dock-saved:'+fileId),false);
- assert.deepEqual(a.ask(a.session(),'a',{baseSha:'d'.repeat(64),check:true}).newer,{sha:hash(html),self:false,name:''});
+ assert.deepEqual(a.ask(a.session(),'a',{baseSha:'d'.repeat(64),check:true}).newer,{sha:hash(html),self:false,name:'',person:''});
 });
 test('hiding removes an address already noted, only for that account',()=>{
  const r=room(),a=r.user('a@example.org'),b=r.user('b@example.org'),A=a.session();
- assert.equal(a.context.dockPresenceHidden_(),true);a.context.dockSetPresenceHidden({session:A,hidden:false});assert.equal(a.context.dockPresenceHidden_(),false);
+ assert.equal(a.context.dockPresenceHidden_(),false);
  a.context.dockSaveSession({session:A,baseSha:hash(html),encoding:'plain',data:html.replace('Test','A')});a.ask(A,'a');b.ask(b.session(),'b');
  a.context.dockSetPresenceHidden({session:A,hidden:true});const all=[...r.cache.values()].join();
  assert.equal(all.includes('a@example.org'),false);assert.equal(all.includes('b@example.org'),true);assert.equal(a.context.dockPresenceHidden_(),true);
+});
+test('the name from Drive is shown to editors, asked for once, and not for hidden accounts',()=>{
+ const r=room(),a=r.user('a@example.org',{userName:'Anna Andersen'}),b=r.user('b@example.org'),q=r.user('q@example.org',{userName:'Hidden Name'}),A=a.session(),B=b.session();
+ a.ask(A,'a');a.ask(A,'a');assert.equal(a.names.asked,1);assert.equal(b.ask(B,'b').others[0].person,'Anna Andersen');
+ assert.equal(b.ask(b.session(fileId,false),'c').others.some(x=>x.person),false);
+ q.ask(q.session(),'q',{hidden:true});assert.equal(q.names.asked,0);
+ a.context.dockSetPresenceHidden({session:A,hidden:true});assert.equal([...r.cache.values()].join().includes('Anna'),false);
 });
 test('a broken cache never makes a confirmed save look failed',()=>{
  const r=room({noCache:true}),a=r.user('a@example.org');
