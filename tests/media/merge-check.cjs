@@ -121,5 +121,8 @@ const started=Object.fromEntries(['Blues','Vals','Polka','Marked','Tags','Gammel
  const other=fs.readFileSync(process.argv[2],'utf8').replace(/"version":"5\.4\.1"/,'"version":"5.5.0"');lab.restore('Bandwiki.html',Buffer.from(other));
  await a.set('Blues',{text:'må ikke forsvinde'});await a.page.waitForFunction(()=>tiddlyDockState().blocked,null,{timeout:30000});assert.equal(lab.data('Bandwiki.html').toString(),other);await a.shot('m8-anden-wiki');
  assert(lab.files().some(f=>f.mimeType==='application/json'&&!f.trashed&&f.data.includes('må ikke forsvinde')));lab.restore('Bandwiki.html',before);ok('a rebuilt or different wiki in the same file is never merged or overwritten, and the changes are backed up');
+ // ---- English, as in any wiki that is not in Danish ----
+ await a.open();await b.open();await b.page.evaluate(()=>$tw.wiki.addTiddler({title:'$:/language',text:'$:/languages/en-GB'}));await b.saved();await a.edit('Tags');await a.page.waitForTimeout(400);await b.edit('Tags');
+ await b.lock.getByText('Anna Andersen is already editing “Tags”.').waitFor();await b.shot('m9-english');assert(!/[æøå]/i.test((await b.lock.textContent())));await b.lock.getByRole('button',{name:'Close my edit'}).click();ok('the same warning in English');
  assert(!lab.data('Bandwiki.html').toString().includes('@example.org'));assert.deepEqual(errors,[]);console.log('1..'+done);await browser.close();server.close();
 })().catch(async e=>{console.error(e);console.error(errors);process.exit(1);});
