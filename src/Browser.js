@@ -24,8 +24,13 @@ function dockBrowserRuntime_() {
   english["Åben hos andre lige nu"]="Open for others right now";
   english["redigerer »{titel}«"]="editing “{titel}”";
   english["redigerer"]="editing";
-  english["har wikien åben"]="has the wiki open";
-  english["læser"]="reading";
+  english["1 uden navn"]="1 without a name";
+  english["{antal} uden navn"]="{antal} without a name";
+  english["1 læser"]="1 reader";
+  english["{antal} læsere"]="{antal} readers";
+  english["Dig selv · redigerer et andet sted"]="You · editing somewhere else";
+  english["Dig selv · 1 anden fane eller enhed"]="You · 1 other tab or device";
+  english["Dig selv · {antal} andre faner eller enheder"]="You · {antal} other tabs or devices";
   english["Vis mit navn og min mail for andre, der kan redigere wikien"]="Show my name and email to others who can edit this wiki";
   english['Overblik']='Overview';
   english['Dine wikier i TiddlyDock']='Your wikis in TiddlyDock';
@@ -715,7 +720,7 @@ function dockBrowserRuntime_() {
     // whether a save is allowed is still decided by the version check when saving.
     var others=[],newer=null,presenceHidden=context.presenceHidden===true,wroteAt=0,touchedDrafts=Object.create(null),
         wasEditing=false,asking=false,askAgain=false,askChecked=false,askedAt=0,checkedAt=0,askFailures=0,closedNotice='',presenceTab='',
-        presenceBox=null,presenceList=null,presenceCount=null;
+        presenceBox=null,presenceList=null,presenceNames=null,presenceCount=null;
     function noteDrafts(changes) {
       Object.keys(changes).forEach(function(title){
         var fields=(wiki.getTiddler(title)||{}).fields;
@@ -811,14 +816,36 @@ function dockBrowserRuntime_() {
         presenceBox.style.display='block';placePresence();
       }
       // The discreet part: a number on the TiddlyDock button and the names in its menu.
-      presenceCount.textContent=String(others.length);presenceCount.style.display=others.length?'block':'none';
-      presenceCount.title=t('Åben hos andre lige nu')+': '+others.length;
-      presenceList.textContent='';
-      if(others.length)part(presenceList,'b',t('Åben hos andre lige nu'),'display:block;font-weight:600;margin-bottom:2px');
-      others.forEach(function(person){
-        var line=part(presenceList,'div','','padding:3px 0;overflow-wrap:anywhere');personName(line,person,'color:#184450');
-        part(line,'span',' · '+(person.editing?fill(person.title?'redigerer »{titel}«':'redigerer','',person.title):t(person.canEdit?'har wikien åben':'læser')));
+      // One entry per person, however many tabs; the one being edited in counts.
+      var people=[],own=others.filter(function(x){return x.self;}),ownEdit=own.filter(function(x){return x.editing;})[0];
+      others.forEach(function(x){
+        if(x.self)return;
+        var at=people.map(function(y){return y.who;}).indexOf(x.who);
+        if(at<0)people.push(x);else if(x.editing&&!people[at].editing)people[at]=x;
       });
+      presenceCount.textContent=people.length>99?'99+':String(people.length);presenceCount.style.display=people.length?'block':'none';
+      presenceCount.title=t('Åben hos andre lige nu')+': '+people.length;
+      var scrolled=presenceNames?presenceNames.scrollTop:0;
+      presenceList.textContent='';presenceNames=null;
+      if(others.length) {
+        part(presenceList,'b',t('Åben hos andre lige nu'),'display:block;font-weight:600;margin-bottom:2px');
+        // Never taller than about six lines; the rest is reached by scrolling.
+        presenceNames=part(presenceList,'div','','max-height:132px;overflow:auto;overscroll-behavior:contain');
+        var oneLine='padding:2px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis';
+        people.filter(function(x){return x.editing;}).forEach(function(x){
+          var line=part(presenceNames,'div','',oneLine);personName(line,x,'color:#184450');
+          var doing=fill(x.title?'redigerer »{titel}«':'redigerer','',x.title);part(line,'span',' · '+doing);line.title=nameOf(x)+' · '+doing;
+        });
+        var idle=people.filter(function(x){return !x.editing;}),named=idle.filter(function(x){return x.name;}),rest=part(presenceNames,'div','','overflow-wrap:anywhere'),
+            unnamed=idle.filter(function(x){return !x.name&&x.canEdit;}).length,readers=idle.filter(function(x){return !x.canEdit;}).length,first=true;
+        function comma(){if(!first)part(rest,'span',', ');first=false;}
+        function count(n,one,many){if(n){comma();part(rest,'span',n===1?t(one):t(many).replace('{antal}',n));}}
+        named.forEach(function(x){comma();personName(rest,x,'color:#184450');});
+        count(unnamed,'1 uden navn','{antal} uden navn');count(readers,'1 læser','{antal} læsere');
+        if(!first)rest.style.padding='2px 0';
+        if(own.length)part(presenceNames,'div',ownEdit?t('Dig selv · redigerer et andet sted'):own.length===1?t('Dig selv · 1 anden fane eller enhed'):t('Dig selv · {antal} andre faner eller enheder').replace('{antal}',own.length),oneLine);
+        presenceNames.scrollTop=scrolled;
+      }
       if(!context.canEdit)return;
       var label=part(presenceList,'label','','display:flex;gap:7px;align-items:flex-start;margin-top:4px;font-size:12px;color:#55706a;cursor:pointer'),box=part(label,'input','','margin:2px 0 0');
       box.type='checkbox';box.checked=!presenceHidden;part(label,'span',t('Vis mit navn og min mail for andre, der kan redigere wikien'));

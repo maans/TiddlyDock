@@ -58,13 +58,25 @@ let done=0;const ok=t=>console.log('ok',++done,'-',t),errors=[];
  await b.page.waitForTimeout(300);assert.equal(await b.box.isVisible().catch(()=>false)&&/nyere/.test(await b.box.textContent()),false);
  const html=lab.data('Bandwiki.html').toString();assert(html.includes('Fra Bo')&&html.includes('E A H'));
  assert(!html.includes('tiddlydock-presence')&&!html.includes('@example.org'));
- assert.equal(await b.page.evaluate(()=>/Du selv/.test(document.getElementById('tiddlydock-presence-list').textContent)),false);
+ assert.equal(await b.page.evaluate(()=>/Dig selv/.test(document.getElementById('tiddlydock-presence-list').textContent)),false);
  ok('after reloading both changes are in the file; no warning about own saves, no presence or address in the wiki');
  await b.page.locator('#tiddlydock-toolbar button[aria-controls]').click();await b.page.locator('#tiddlydock-presence-list input').uncheck();
  await a.back();await a.box.getByText('Der er gemt en nyere udgave af wikien på Drev.').waitFor();
  assert.equal((await a.page.locator('#tiddlydock-presence-list').textContent()).includes('bo@example.org'),false);
  await b.open();assert.equal(await b.page.locator('#tiddlydock-presence-list input').isChecked(),false);
  ok('hiding the address works and is remembered');
+ // A full house: 30 people and many own tabs must not fill the screen.
+ lab.picked([wiki],'dora@example.org');const full=await person('dora@example.org');
+ await full.page.evaluate(()=>{const make=google.script.run;google.script.run=new Proxy(make,{get:(t,k)=>k!=='withSuccessHandler'?t[k]:ok=>({withFailureHandler:()=>({dockPresence:()=>ok({others:[
+  ...Array.from({length:3},(_,i)=>({who:i,name:'e'+i+'@example.org',person:'Redaktør med et meget langt navn nummer '+i,canEdit:true,editing:true,title:'En tiddler med en lang titel'})),
+  ...Array.from({length:20},(_,i)=>({who:10+i,name:'p'+i+'@example.org',person:'Person '+i,canEdit:true})),...Array.from({length:7},(_,i)=>({who:40+i,name:''})),
+  {who:10,name:'p0@example.org',person:'Person 0',canEdit:true},{who:60,self:true,canEdit:true},{who:60,self:true,canEdit:true}]})})})});});
+ await full.back();await full.page.waitForFunction(()=>document.getElementById('tiddlydock-presence-count').textContent==='30');
+ await full.page.locator('#tiddlydock-toolbar button[aria-controls]').click();
+ const list=full.page.locator('#tiddlydock-presence-list'),words=await list.textContent();assert((await list.boundingBox()).height<220);
+ assert.equal(words.split('Person 0').length,2);assert(words.includes('7 læsere')&&words.includes('Dig selv · 2 andre faner eller enheder'));
+ assert(await full.page.locator('#tiddlydock-overview').isVisible());await full.shot('7-mange');await full.page.close();
+ ok('thirty people take six lines, and one person with two tabs counts once');
  const p=await person(member,{width:390,height:780},false);await p.draft();await p.shot('5-telefon');
  await a.page.evaluate(()=>$tw.wiki.addTiddler({title:'$:/language',text:'$:/languages/en-GB'}));await a.box.getByText('newer version').waitFor();await a.shot('6-english');
  ok('English follows the wiki language');

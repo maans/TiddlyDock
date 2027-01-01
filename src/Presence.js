@@ -57,7 +57,8 @@ function dockPresence(request) {
   if(mine>=0)cache.put(keys[mine],JSON.stringify({tab,user:me,at:now,edit:session.edit===true,editing,
     name:shown?email:'',person:shown?dockUserName_():'',title:editing?String(request.title||'').slice(0,100):''}),DOCK_PRESENCE_SECONDS);
   // One's own closed tabs disappear a little sooner than other people's.
-  const others=places.filter(x=>x&&x.tab!==tab&&!(x.user===me&&now-x.at>75000)).map(x=>({self:x.user===me,canEdit:x.edit,editing:x.editing,
+  // who: the same number for the same person's tabs; says nothing about the account.
+  const others=places.filter(x=>x&&x.tab!==tab&&!(x.user===me&&now-x.at>75000)).map(x=>({who:places.findIndex(y=>y&&y.user===x.user),self:x.user===me,canEdit:x.edit,editing:x.editing,
     name:session.edit===true?x.name:'',person:session.edit===true?x.person||'':'',title:session.edit===true||x.user===me?x.title:''}));
   // The note tells who saved; Drive decides whether this page is really behind.
   let saved=read(savedKey),newer=null;

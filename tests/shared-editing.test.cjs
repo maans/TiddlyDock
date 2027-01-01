@@ -12,7 +12,8 @@ function room(options={}) {
   const fetch=c.UrlFetchApp.fetch;let during=null;c.UrlFetchApp.fetch=(u,o)=>{if(o.method==='patch'&&during){const f=during;during=null;f();}return fetch(u,o);};
   return {...h,during:f=>{during=f;},session:(id=fileId,edit=true)=>c.dockIssueSession_(id,edit),
    save:(id,text)=>c.dockSaveWiki({fileId:id,baseSha:hash(html),encoding:'plain',data:html.replace('Test',text)}),
-   ask(session,tab,x={}){return JSON.parse(JSON.stringify(c.dockPresence({session,tab:tab.padEnd(16,'0'),baseSha:hash(html),...x})));}};
+   ask(session,tab,x={}){return JSON.parse(JSON.stringify(c.dockPresence({session,tab:tab.padEnd(16,'0'),baseSha:hash(html),...x})),(k,v)=>k==='who'?undefined:v);},
+   who(session,tab){return c.dockPresence({session,tab:tab.padEnd(16,'0'),baseSha:hash(html)}).others.map(x=>x.who);}};
  }};
 }
 test('a save does not hold up other wikis, and the same wiki still has one writer',()=>{
@@ -42,6 +43,10 @@ test('editors see each other; a hidden address and readers stay anonymous',()=>{
  assert.equal(a.ask(A,'a2').others.find(x=>x.self).self,true);
  assert.equal(a.calls.length+b.calls.length+c.calls.length,0);
  r.pass(151000);assert.deepEqual(a.ask(A,'a').others,[]);
+});
+test('several tabs of one person carry the same number, without revealing the account',()=>{
+ const r=room(),a=r.user('a@example.org'),b=r.user('b@example.org'),c=r.user('c@example.org'),A=a.session(),C=c.session();
+ a.ask(A,'a1');a.ask(A,'a2');c.ask(C,'c1');const [x,y,z]=b.who(b.session(),'b');assert.equal(x,y);assert.notEqual(x,z);
 });
 test('presence follows the signed session, not the request',()=>{
  const r=room(),a=r.user('a@example.org'),b=r.user('b@example.org');
