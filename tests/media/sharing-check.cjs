@@ -64,8 +64,8 @@ let done=0;const ok=t=>console.log('ok',++done,'-',t),errors=[];
  lab.change(mine,{permissions:['user',owner],shared:true});await b.page.evaluate(()=>window.dispatchEvent(new Event('focus')));await b.badge.waitFor({state:'detached'});await b.page.getByText('Filen er ikke delt med alle').first().waitFor({state:'detached'});await b.saved();
  ok('the person who adds an unshared file is told, until it is shared on Drive');
  // The owner still has the older version open.
- await a.write('Andet','x');await a.page.waitForFunction(()=>tiddlyDockState().blocked,null,{timeout:60000});assert(lab.data('Bandwiki.html').includes('Øver onsdag'));
- ok('saving from an older version is a conflict and overwrites nothing');
+ await a.write('Andet','x');await a.page.waitForFunction(()=>$tw.wiki.getTiddlerText('Aftale')==='Øver onsdag',null,{timeout:60000});await a.saved();assert(lab.data('Bandwiki.html').includes('Øver onsdag'));
+ ok('saving from an older version brings in the newer one and overwrites nothing');
  await a.page.evaluate(()=>{window.onbeforeunload=null;});a.page.on('dialog',d=>d.accept());await a.visit();await a.ready();assert.equal(await a.text('Aftale'),'Øver onsdag');
  await a.badge.waitFor();assert.equal(await a.badge.textContent(),'3');await a.grant();await a.badge.waitFor({state:'detached'});
  await a.story(['Medlemmets lyd']);await a.page.locator('.forge-private-media audio').waitFor();

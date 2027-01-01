@@ -143,7 +143,7 @@ function dockOpenWiki(request) {
     const kind=dockHtmlKind_(source);
     const sourceTiddlerTitles=kind==='tiddlywiki'?dockWikiSourceTitles_(source):null;
     try {dockRememberFile_(fileId,meta.name,kind,false);}catch(_){}
-    const context=kind==='tiddlywiki'?{session:dockIssueSession_(fileId,canEdit),presenceHidden:dockPresenceHidden_(),baseSha:baseSha,
+    const context=kind==='tiddlywiki'?{session:dockIssueSession_(fileId,canEdit),...dockUserChoices_(fileId),baseAt:started,baseSha:baseSha,
       fileId,name:String(meta.name || 'wiki.html'),canEdit,waitMs:1000,account:dockUser_(),appUrl:dockAccountUrl_(),sourceTiddlerTitles}:null;
     const html=kind==='tiddlywiki'?dockPrepareHtml_(blob,context):source;
     timings.prepareMs=Date.now()-prepareStarted;

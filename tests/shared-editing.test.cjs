@@ -12,7 +12,7 @@ function room(options={}) {
   const fetch=c.UrlFetchApp.fetch;let during=null;c.UrlFetchApp.fetch=(u,o)=>{if(o.method==='patch'&&during){const f=during;during=null;f();}return fetch(u,o);};
   return {...h,during:f=>{during=f;},session:(id=fileId,edit=true)=>c.dockIssueSession_(id,edit),
    save:(id,text)=>c.dockSaveWiki({fileId:id,baseSha:hash(html),encoding:'plain',data:html.replace('Test',text)}),
-   ask(session,tab,x={}){return JSON.parse(JSON.stringify(c.dockPresence({session,tab:tab.padEnd(16,'0'),baseSha:hash(html),...x})),(k,v)=>k==='who'?undefined:v);},
+   ask(session,tab,x={}){return JSON.parse(JSON.stringify(c.dockPresence({session,tab:tab.padEnd(16,'0'),baseSha:hash(html),baseAt:1,...x})),(k,v)=>k==='who'||k==='titles'&&!v.length?undefined:v);},
    who(session,tab){return c.dockPresence({session,tab:tab.padEnd(16,'0'),baseSha:hash(html)}).others.map(x=>x.who);}};
  }};
 }
@@ -63,16 +63,17 @@ test('a newer version is reported with the name of the one who saved, before any
  assert.equal(b.ask(b.session(),'b',{baseSha:hash(next)}).newer,null);
 });
 test('an old note never raises a false alarm, and changes outside TiddlyDock are found',()=>{
- const r=room(),a=r.user('a@example.org');r.cache.set('dock-saved:'+fileId,JSON.stringify({sha:'e'.repeat(64),name:'old@example.org'}));
- assert.equal(a.ask(a.session(),'a').newer,null);assert.equal(r.cache.has('dock-saved:'+fileId),false);
+ const r=room(),a=r.user('a@example.org');r.cache.set('dock-saved:'+fileId,JSON.stringify({sha:'e'.repeat(64),name:'old@example.org',at:5}));
+ assert.equal(a.ask(a.session(),'a',{baseAt:10}).newer,null);assert.equal(a.calls.length,0);
+ assert.equal(a.ask(a.session(),'a',{baseAt:10,check:true}).newer,null);assert.equal(r.cache.has('dock-saved:'+fileId),false);assert.equal(a.calls.length,1);
  assert.deepEqual(a.ask(a.session(),'a',{baseSha:'d'.repeat(64),check:true}).newer,{sha:hash(html),self:false,name:'',person:''});
 });
 test('hiding removes an address already noted, only for that account',()=>{
  const r=room(),a=r.user('a@example.org'),b=r.user('b@example.org'),A=a.session();
- assert.equal(a.context.dockPresenceHidden_(),false);
+ assert.equal(a.context.dockUserChoices_('x').presenceHidden,false);
  a.context.dockSaveSession({session:A,baseSha:hash(html),encoding:'plain',data:html.replace('Test','A')});a.ask(A,'a');b.ask(b.session(),'b');
  a.context.dockSetPresenceHidden({session:A,hidden:true});const all=[...r.cache.values()].join();
- assert.equal(all.includes('a@example.org'),false);assert.equal(all.includes('b@example.org'),true);assert.equal(a.context.dockPresenceHidden_(),true);
+ assert.equal(all.includes('a@example.org'),false);assert.equal(all.includes('b@example.org'),true);assert.equal(a.context.dockUserChoices_('x').presenceHidden,true);
 });
 test('the name from Drive is shown to editors, asked for once, and not for hidden accounts',()=>{
  const r=room(),a=r.user('a@example.org',{userName:'Anna Andersen'}),b=r.user('b@example.org'),q=r.user('q@example.org',{userName:'Hidden Name'}),A=a.session(),B=b.session();
@@ -80,6 +81,19 @@ test('the name from Drive is shown to editors, asked for once, and not for hidde
  assert.equal(b.ask(b.session(fileId,false),'c').others.some(x=>x.person),false);
  q.ask(q.session(),'q',{hidden:true});assert.equal(q.names.asked,0);
  a.context.dockSetPresenceHidden({session:A,hidden:true});assert.equal([...r.cache.values()].join().includes('Anna'),false);
+});
+test('the one who came first to a tiddler is told apart, without any call to Drive',()=>{
+ const r=room(),a=r.user('a@example.org'),b=r.user('b@example.org'),c=r.user('c@example.org'),A=a.session(),B=b.session(),on={editing:true,titles:['Blues']};
+ a.ask(A,'a',on);r.pass(5000);assert.deepEqual(b.ask(B,'b',on).others[0].titles,[{title:'Blues',first:true}]);
+ r.pass(5000);assert.deepEqual(a.ask(A,'a',on).others[0].titles,[{title:'Blues',first:false}]);assert.deepEqual(b.ask(B,'b',on).others[0].titles,[{title:'Blues',first:true}]);
+ assert.equal(c.ask(c.session(fileId,false),'c',on).others.some(x=>x.titles),false);
+ a.ask(A,'a',{editing:false});assert.equal(b.ask(B,'b',on).others[0].titles,undefined);assert.equal(a.calls.length+b.calls.length+c.calls.length,0);
+});
+test('the newest version and a backup need a session for exactly that wiki',()=>{
+ const r=room(),a=r.user('a@example.org'),b=r.user('b@example.org'),A=a.session();
+ const latest=a.context.dockReadLatest({session:A,plain:true});assert.equal(latest.data,html);assert.equal(latest.sha,hash(html));assert.deepEqual(a.calls.map(x=>x.kind),['content']);
+ for(const f of ['dockReadLatest','dockSaveBackup','dockReadBackup','dockDropBackup'])for(const s of [undefined,'x.y',A])assert.throws(()=>b.context[f]({session:s,tab:'t'.repeat(16),data:'{}'}),f);
+ for(const data of ['','[]','{"tiddlers":1}'])assert.throws(()=>a.context.dockSaveBackup({session:A,tab:'t'.repeat(16),data}));
 });
 test('a broken cache never makes a confirmed save look failed',()=>{
  const r=room({noCache:true}),a=r.user('a@example.org');

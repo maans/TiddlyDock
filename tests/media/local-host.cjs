@@ -9,7 +9,7 @@ module.exports=function create({file,owner}){
   ['TIDDLYDOCK_GCP_PROJECT_NUMBER','123456'],['TIDDLYDOCK_PICKER_API_KEY','AIza'+'x'.repeat(35)],['TIDDLYDOCK_MEDIA',process.env.DOCK_MEDIA||'']])};
  const origins={upload:true,read:true};let cutUpload=0,expireToken=false,refuseOrigin=false;
  const stats={directUpload:0,directRead:0,serverChunks:0,rangeBytes:0,wholeMediaReads:0,wikiSaves:0,bumps:0};
- const unpicked=new Set();let delay=0,beforeCommit=null,beforeRead=null,loseAnswer=false,bumpAfterRange=0,denied=false,next=0,account=owner;
+ const unpicked=new Set();let saveFails=0,delay=0,beforeCommit=null,beforeRead=null,loseAnswer=false,bumpAfterRange=0,denied=false,next=0,account=owner;
  const newId=()=>'LocalFile'+String(++next).padStart(8,'0');
  // drive.file per account: a file is known to its creator and to those who selected it.
  const picks=new Set(),bearer=who=>who===owner?'local-only':'local-only-'+who,whose=h=>[account,...props.users.keys()].find(who=>h==='Bearer '+bearer(who));
@@ -29,6 +29,7 @@ module.exports=function create({file,owner}){
  function fetch(url,opts={}){
   if(opts.headers.Origin&&refuseOrigin)throw Error('Attribute provided with invalid value: Header:Origin');
   if(whose(opts.headers.Authorization)!==account)throw Error('Missing authorization');
+  stats.fetches=(stats.fetches||0)+1;(stats.by=stats.by||{})[account]=(stats.by[account]||0)+1;
   const res=(code,body='',headers={})=>({getResponseCode:()=>code,getAllHeaders:()=>headers,getBlob:()=>blob(body),getContentText:()=>Buffer.from(body).toString('utf8')});
   const json=(code,v,h)=>res(code,JSON.stringify(v),h),u=new URL(url),method=opts.method||'get';
   if(u.origin!=='https://www.googleapis.com')throw Error('Unexpected host');
@@ -54,6 +55,11 @@ module.exports=function create({file,owner}){
    if(Number(m[1])!==up.got.length||data.length!==m[2]-m[1]+1||Number(m[3])!==up.size)return res(400);
    return accept(up,data)?(loseAnswer?(loseAnswer=false,(()=>{throw Error('Connection lost');})()):json(200,meta(up.target||up.id,files.get(up.target||up.id)))):pending();
   }
+  if(u.pathname==='/upload/drive/v3/files'&&u.searchParams.get('uploadType')==='multipart'){
+   const parts=opts.payload.split('--'+opts.contentType.split('boundary=')[1]),body=x=>x.split('\r\n\r\n').slice(1).join('\r\n\r\n').slice(0,-2),d=JSON.parse(body(parts[1])),id=newId();
+   if(d.mimeType!=='application/json')return json(400,{});
+   files.set(id,{name:d.name,mimeType:d.mimeType,parents:['LocalRoot0000'],appProperties:d.appProperties,data:Buffer.from(body(parts[2])),version:1,by:account});return json(200,{id});
+  }
   if(u.pathname==='/drive/v3/files'&&method==='post'){
    const d=JSON.parse(opts.payload),id=newId();
    files.set(id,{name:d.name,mimeType:d.mimeType,parents:d.parents||['LocalRoot0000'],data:Buffer.alloc(0),version:1,by:account});
@@ -64,6 +70,9 @@ module.exports=function create({file,owner}){
   if(!f||!knows(account,id,f))return json(404,{});
   const media=f.mimeType!=='text/html'&&f.data.length>0;
   if(denied&&media)return json(403,{});
+  if(method==='patch'&&!u.pathname.startsWith('/upload/')){Object.assign(f,JSON.parse(opts.payload));return json(200,{id});}
+  if(method==='patch'&&f.mimeType==='application/json'){f.data=Buffer.from(opts.payload);f.version++;return json(200,{id});}
+  if(method==='patch'&&saveFails>0){saveFails--;return json(503,{});}
   if(method==='patch'){f.data=Buffer.from(opts.payload);f.version++;stats.wikiSaves++;return json(200,meta(id,f));}
   if(u.searchParams.get('alt')!=='media')return json(200,meta(id,f));
   const m=/^bytes=(\d+)-(\d+)$/.exec(opts.headers.Range||'');
@@ -137,7 +146,7 @@ module.exports=function create({file,owner}){
    const turned=v=>Array.isArray(v)?v.map(turned):v&&typeof v==='object'?Object.fromEntries(Object.entries(v).reverse().map(([k,x])=>[k,turned(x)])):v;
    return turned(JSON.parse(JSON.stringify(context[method](arg===undefined?undefined:JSON.parse(JSON.stringify(arg)))??null)));
   },
-  stats,files:()=>[...files.values()],data:name=>find(name)?.[1].data,id:name=>find(name)?.[0],
+  failSaves(n){saveFails=n;},stats,files:()=>[...files.values()],data:name=>find(name)?.[1].data,id:name=>find(name)?.[0],
   folder:()=>[...files].find(([,f])=>f.mimeType.endsWith('folder'))?.[0],
   browser,origins,cut(n){cutUpload=n;},expire(){expireToken=true;},refuse(v){refuseOrigin=v;},tamper(name){const f=find(name)[1];f.data=Buffer.from(f.data);f.data[f.data.length>>1]^=1;f.version++;},
   add(f){const id=newId();files.set(id,{parents:['LocalRoot0000'],version:3,...f});return id;},change(id,x){Object.assign(files.get(id),x);files.get(id).version++;},

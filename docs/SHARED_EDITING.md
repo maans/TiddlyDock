@@ -17,6 +17,29 @@ No new OAuth scopes: the email comes from `userinfo.email`; the checksum and the
 
 Names and email addresses are shown only between people who opened the file with edit access, and not for those who removed the tick (User Property `dock-presence-hidden`, `yes` = hidden). The public privacy text describes this; change them together.
 
+## Merging
+
+The browser keeps the version the page came from. Only when Drive holds another version is the newest file fetched (`dockReadLatest`, one Drive call) and compared per tiddler in `mergeVersion`. Nothing of this runs when opening or saving normally.
+
+- Changed on one side only: that side wins, deletions included. Deleted on one side and changed on the other: the changed one is kept.
+- Changed on both sides: joined only when one side changed nothing but tags and similar fields. Otherwise the version on Drive keeps the title, and the other is saved as “Title – name date”. Copies of system tiddlers lose their tags so that they take no effect. Of two plugin versions the newest is kept.
+- A draft open while another version of its tiddler comes in is compared when it is finished (`settleDrafts`).
+- Another TiddlyWiki version, an encrypted wiki, or a file where most tiddlers are gone is never merged; saving stops as before.
+
+## Calls to Drive
+
+| Action | Calls |
+| --- | --- |
+| Save | 2, as before |
+| Save with merging, newer version already known | 3 |
+| Save with merging, newer version not known | 4 |
+| Who is here, same tiddler, newer version | 0 (script cache); one check when returning after 10 minutes, or every 30 minutes |
+| Backup written / removed | 1 / 1, only after three failed saves or when merging is impossible |
+
+## Backup
+
+Unsaved changes are kept in the browser's own storage when the page closes, without any call. After repeated failures `dockSaveBackup` writes them as JSON to the user's My Drive, and the user property `dock-backup:<fileId>` points to the file. They are offered through TiddlyWiki's ordinary import.
+
 ## Tests
 
-`tests/shared-editing.test.cjs` uses several accounts with one lock and one cache. `tests/media/together-check.cjs` runs the built release with two accounts in Chrome. They simulate Google's services.
+`tests/shared-editing.test.cjs` uses several accounts with one lock and one cache. `tests/media/together-check.cjs` runs the built release with two accounts in Chrome. `tests/media/merge-check.cjs` covers merging, the warning and the backup, and counts every call. They simulate Google's services.
