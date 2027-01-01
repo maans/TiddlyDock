@@ -7,11 +7,11 @@
  else root.createDockResumableRpc=factory;
 })(typeof globalThis==='undefined'?this:globalThis,async function create(opts){
  'use strict';
- const {rpc,destination,nonce,name,mime,size,revision,signal,origin,wait=ms=>new Promise(r=>setTimeout(r,ms))}=opts;
+ const {rpc,destination,nonce,name,mime,size,revision,signal,origin,replace,wait=ms=>new Promise(r=>setTimeout(r,ms))}=opts;
  const abort=()=>{if(signal&&signal.aborted)throw Error('Upload cancelled; source retained');};
  abort();
  if(typeof rpc!=='function'||typeof destination!=='string'||typeof nonce!=='string'||!/^[a-f0-9]{32,64}$/.test(nonce)||typeof revision!=='string'||!/^[a-f0-9]{64}$/.test(revision))throw Error('Invalid upload setup');
- const init=await rpc('dockResumeStart',{destination,nonce,name,mime,size,revision,...(origin?{origin}:{})});
+ const init=await rpc('dockResumeStart',{destination,nonce,name,mime,size,revision,...(origin?{origin}:{}),...(replace?{replace}:{})});
  if(!init||typeof init.operation!=='string'||!/^[a-f0-9]{64}$/.test(init.operation)||!Number.isSafeInteger(init.chunkSize)||init.chunkSize<256*1024||init.chunkSize>4*1024*1024||init.chunkSize%(256*1024)!==0)throw Error('Invalid host operation');
  const operation=init.operation;
  const encode=bytes=>{let s='';for(let i=0;i<bytes.length;i+=32768)s+=String.fromCharCode(...bytes.subarray(i,i+32768));return btoa(s);};

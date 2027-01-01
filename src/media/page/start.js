@@ -69,8 +69,17 @@ const viewer=require('./viewer'),drive=require('./DirectDrive');
 const host=require('./LargeMediaBridge')({
  rpc:call,chooseFolder,createHasher:()=>require('hash.js').sha256(),
  createRpc:require('./ResumableRpc'),transfer:require('./ResumableTransfer'),
- directUpload:drive.upload,origin:location.origin,isRendererReady:viewer.supports
+ directUpload:drive.upload,origin:location.origin,isRendererReady:type=>viewer.supports(type)||type==='application/json'
 });
+// What InstantWiki can turn into tiddlers.
+const DOCUMENTS='application/vnd.google-apps.document,application/vnd.google-apps.spreadsheet,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,application/vnd.oasis.opendocument.text,application/vnd.oasis.opendocument.spreadsheet,text/plain,text/markdown,text/csv,text/tab-separated-values,text/html';
+const documentView=(api,folders)=>new api.DocsView(api.ViewId.DOCS).setIncludeFolders(folders).setSelectFolderEnabled(false).setMimeTypes(DOCUMENTS).setMode(api.DocsViewMode.LIST);
+const chooseDocument=()=>pick((builder,api)=>builder.enableFeature(api.Feature.SUPPORT_DRIVES)
+ .addView(documentView(api,false).setOwnedByMe(true).setLabel(say('Mine filer','My files'))).addView(documentView(api,false).setOwnedByMe(false).setLabel(say('Delt med mig','Shared with me')))
+ .addView(documentView(api,true).setLabel(say('Mapper','Folders'))).addView(documentView(api,true).setEnableDrives(true).setLabel(say('Fællesdrev','Shared drives')))
+ .setTitle(say('Vælg et dokument','Choose a document')));
+const extra=require('./Packs')({rpc:call,host,chooseThese,chooseDocument,createHasher:()=>require('hash.js').sha256(),
+ createRpc:require('./ResumableRpc'),transfer:require('./ResumableTransfer'),directUpload:drive.upload,origin:location.origin,canEdit:context.canEdit});
 const link=require('./LinkExisting')({rpc:call,chooseFiles});
 const access=require('./MemberAccess')({rpc:call,chooseThese});
 const bridge=require('./RangeBridge')({rpc:call,createReader:require('./RangeReader'),
@@ -87,6 +96,7 @@ const timer=setInterval(()=>{
  clearInterval(timer);
  try{
   const menu=require('./DockMenu')({closeLabel:()=>say('Luk','Close'),cancelLabel:()=>say('Afbryd','Cancel')});
-  viewer.start($tw,host,bridge,{menu,link,access,pdfEngine,canEdit:context.canEdit});
+  window.tiddlyDockPacks=extra.packs;if(extra.documents)window.tiddlyDockDocuments=extra.documents;
+  viewer.start($tw,host,bridge,{menu,link,access,pdfEngine,canEdit:context.canEdit,documents:extra.documents});
  }catch(error){console.warn('TiddlyDock media unavailable:',error&&error.message);}
 },150);

@@ -5,7 +5,7 @@ const DOCK_RESUME_MAX=1024*1024*1024;
 const DOCK_RESUME_UNIT=256*1024;
 function dockResumeDescriptor_(r){
  const {name,mime,size,revision}=r||{};
- if(typeof name!=='string'||!name.trim()||name.length>255||/[\x00-\x1f\x7f/\\]/.test(name)||typeof mime!=='string'||!DOCK_MEDIA_MIME.test(mime)||!Number.isSafeInteger(size)||size<=0||size>DOCK_RESUME_MAX||typeof revision!=='string'||!/^[a-f0-9]{64}$/.test(revision))throw Error('Invalid large media descriptor');
+ if(typeof name!=='string'||!name.trim()||name.length>255||/[\x00-\x1f\x7f/\\]/.test(name)||typeof mime!=='string'||!(DOCK_MEDIA_MIME.test(mime)||mime==='application/json'&&DOCK_PACK_NAME.test(name))||!Number.isSafeInteger(size)||size<=0||size>DOCK_RESUME_MAX||typeof revision!=='string'||!/^[a-f0-9]{64}$/.test(revision))throw Error('Invalid large media descriptor');
  return {name,mime,size,revision};
 }
 function dockResumeHeader_(r,key){
@@ -16,7 +16,7 @@ function dockResumeHeader_(r,key){
 function dockResumeUri_(uri){
  // Strict destination allowlist. Do not follow redirects, forward arbitrary
  // caller headers, or include session URI in error messages.
- const base='https://www.googleapis.com/upload/drive/v3/files?';
+ const base=(/^https:\/\/www\.googleapis\.com\/upload\/drive\/v3\/files(?:\/[A-Za-z0-9_-]{10,200})?\?/.exec(String(uri))||['-'])[0];
  if(typeof uri!=='string'||uri.length>2048||!uri.startsWith(base))throw Error('Unexpected Google resumable endpoint (origin or path)');
  const query=uri.slice(base.length).split('&');
  const names=new Set();
@@ -57,7 +57,7 @@ function dockResumeLoad_(request){
  if(!raw)throw Error('Unknown upload operation; do not create replacement automatically');
  const state=JSON.parse(raw);
  if(state.wikiId!==wikiId||state.user!==dockMediaUser_()||state.operation!==request.operation||state.expires<=Date.now())throw Error('Expired or unrelated upload operation');
- dockResumeDescriptor_(state);dockFileId_(state.id);dockMediaFolder_(state.folderId);
+ dockResumeDescriptor_(state);dockFileId_(state.id);if(!state.replaces)dockMediaFolder_(state.folderId);
  return state;
 }
 // Finished and abandoned uploads would otherwise fill the user's small property store.
@@ -70,24 +70,27 @@ function dockResumeSweep_(){
 }
 function dockResumeStart(request){
  return dockResumeLocked_(()=>{
- const wikiId=dockMediaWiki_(request&&request.session),folder=dockMediaVerify_(request.destination,'media-folder',wikiId),folderId=dockMediaFolder_(folder.folderId),d=dockResumeDescriptor_(request);
+ const wikiId=dockMediaWiki_(request&&request.session),d=dockResumeDescriptor_(request),old=d.mime==='application/json'&&request.replace?dockPackMeta_(request.replace.id):null,
+  folderId=old?'':dockMediaFolder_(dockMediaVerify_(request.destination,'media-folder',wikiId).folderId);
+ if(old&&(old.name!==d.name||old.canEdit!==true))throw Error('No write access to the pack [access]');
+ if(old&&old.revision!==request.replace.base)throw Error('The pack was changed by somebody else [conflict]');
  // A caller-generated random operation nonce must be kept for retry. Identity
  // includes the user, wiki, folder and complete descriptor, not the file name alone.
  const nonce=request.nonce,origin=dockResumeOrigin_(request.origin);
  if(typeof nonce!=='string'||!/^[a-f0-9]{32,64}$/.test(nonce))throw Error('Invalid upload nonce');
  dockResumeSweep_();
- const user=dockMediaUser_(),operation=dockHash_(Utilities.newBlob(JSON.stringify([user,wikiId,folderId,d,nonce])).getBytes()),raw=dockResumeProps_().getProperty(dockResumeKey_(operation));
+ const user=dockMediaUser_(),operation=dockHash_(Utilities.newBlob(JSON.stringify([user,wikiId,old?old.id+old.revision:folderId,d,nonce])).getBytes()),raw=dockResumeProps_().getProperty(dockResumeKey_(operation));
  if(raw){
   const state=dockResumeLoad_({session:request.session,operation});
   if(!state.uri&&!state.done)throw Error('Upload initiation uncertain; manual recovery required');
   return {operation,chunkSize:DOCK_RESUME_CHUNK};
  }
- const ids=dockMediaJson_(dockMediaRequest_('https://www.googleapis.com/drive/v3/files/generateIds?count=1&space=drive&type=files'),[200]).ids;
+ const ids=old?[old.id]:dockMediaJson_(dockMediaRequest_('https://www.googleapis.com/drive/v3/files/generateIds?count=1&space=drive&type=files'),[200]).ids;
  if(!Array.isArray(ids)||ids.length!==1)throw Error('No reserved Drive ID');
- const state={operation,wikiId,user,folderId,id:dockFileId_(ids[0]),expires:Date.now()+24*3600000,...d,origin,uri:null};
+ const state={operation,wikiId,user,folderId,id:dockFileId_(ids[0]),expires:Date.now()+24*3600000,...d,origin,uri:null,...(old?{replaces:old.revision}:{})};
  // Persist first, so an ambiguous response cannot start a second upload.
  dockResumeSave_(state);
- const initiate=extra=>dockResumeFetch_('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable',{method:'post',contentType:'application/json',headers:{'X-Upload-Content-Type':d.mime,'X-Upload-Content-Length':String(d.size),...extra},payload:JSON.stringify({id:state.id,name:d.name,mimeType:d.mime,parents:[folderId]})});
+ const initiate=extra=>dockResumeFetch_('https://www.googleapis.com/upload/drive/v3/files'+(old?'/'+encodeURIComponent(old.id)+'?supportsAllDrives=true&':'?')+'uploadType=resumable',{method:old?'patch':'post',contentType:'application/json',headers:{'X-Upload-Content-Type':d.mime,'X-Upload-Content-Length':String(d.size),...extra},payload:JSON.stringify(old?{}:{id:state.id,name:d.name,mimeType:d.mime,parents:[folderId]})});
  let response;
  try{response=initiate(origin?{Origin:origin}:{});}
  catch(error){
@@ -128,7 +131,11 @@ function dockResumeProbe_(state){
  // If completion acknowledgment vanished, a completed reserved file can be
  // recognized by metadata; confirm still independently verifies it.
  const existing=dockMediaMetadata_(state.id,true);
- if(existing){dockResumeVerifyMeta_(state,existing);return {offset:state.size,complete:true};}
+ if(state.replaces){
+  // A new edition of a pack: the old one stays until the last piece has arrived.
+  if(existing&&existing.sha256Checksum===state.revision){dockResumeVerifyMeta_(state,existing);return {offset:state.size,complete:true};}
+  if(!existing||existing.trashed||existing.sha256Checksum!==state.replaces)throw Error('The pack was changed by somebody else [conflict]');
+ }else if(existing){dockResumeVerifyMeta_(state,existing);return {offset:state.size,complete:true};}
  if(!state.uri)throw Error('Upload initiation uncertain');
  return dockResumeStatus_(dockResumeFetch_(dockResumeUri_(state.uri),{method:'put',headers:{'Content-Range':'bytes */'+state.size},payload:[]}),state);
 }
@@ -149,7 +156,7 @@ function dockResumeChunk(request){
 function dockResumeVerifyMeta_(state,meta){
  // A full SHA-256 from the stored Drive object is required; no large
  // whole-file readback or silent fallback to matching size alone.
- if(!meta||meta.id!==state.id||meta.trashed||meta.mimeType!==state.mime||Number(meta.size)!==state.size||meta.sha256Checksum!==state.revision||!Array.isArray(meta.parents)||meta.parents.length!==1||meta.parents[0]!==state.folderId||meta.driveId||!meta.capabilities||meta.capabilities.canDownload!==true)throw Error('Drive large media verification failed');
+ if(!meta||meta.id!==state.id||meta.trashed||meta.mimeType!==state.mime||Number(meta.size)!==state.size||meta.sha256Checksum!==state.revision||(!state.replaces&&(!Array.isArray(meta.parents)||meta.parents.length!==1||meta.parents[0]!==state.folderId||meta.driveId))||!meta.capabilities||meta.capabilities.canDownload!==true)throw Error('Drive large media verification failed');
 }
 function dockResumeConfirm(request){
  return dockResumeLocked_(()=>{
@@ -161,7 +168,7 @@ function dockResumeConfirm(request){
  if(response.getResponseCode()!==206||dockResumeHeader_(response,'Content-Range')!=='bytes 0-0/'+state.size||response.getBlob().getBytes().length!==1)throw Error('Private range read not confirmed');
  dockResumeVerifyMeta_(state,dockMediaMetadata_(state.id,false));
  const reference={version:1,storage:'tiddlydock',id:state.id,mime:state.mime,size:state.size,revision:state.revision};
- dockRangeRegister_(state.wikiId,state.user,reference,state.mime);
+ if(state.mime!=='application/json')dockRangeRegister_(state.wikiId,state.user,reference,state.mime);
  // Kept a while without its address, so that a lost answer can be asked for again.
  if(state.uri){state.uri=null;state.done=true;state.expires=Date.now()+600000;dockResumeSave_(state);}
  return {confirmed:true,readable:true,reference,name:state.name,beside:dockMediaBeside_(state.wikiId,[state.folderId])};

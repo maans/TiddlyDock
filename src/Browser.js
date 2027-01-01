@@ -441,6 +441,8 @@ function dockBrowserRuntime_() {
       if (title === '$:/StoryList' || title === '$:/HistoryList' ||
           title === '$:/isEncrypted' || title === '$:/UploadName' ||
           title.indexOf('$:/state/') === 0 || title.indexOf('$:/temp/') === 0) return true;
+      // Exactly as in the AniMus pack beside the wiki, so it is not saved in the wiki.
+      if (current && $tw.animusPacks && $tw.animusPacks.held(title)) return true;
       function isDraft(t) { return !!(t && t.fields && t.fields['draft.of']); }
       if (isDraft(current) || isDraft(previous)) knownDraftTitles[title] = true;
       return !!knownDraftTitles[title];

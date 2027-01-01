@@ -26,7 +26,7 @@ function button(parent,label,click){
  const b=node(parent,'button',label);b.type='button';b.onclick=click;return b;
 }
 // `menu` is TiddlyDock's own menu (DockMenu.js). Nothing else is added to the page.
-function start(tw,host,bridge,{menu,pdfEngine,link=null,access=null,canEdit=true}){
+function start(tw,host,bridge,{menu,pdfEngine,link=null,access=null,canEdit=true,documents=null}){
  const wiki=tw.wiki,da=()=>!String(wiki.getTiddlerText('$:/language','')).includes('/en'),tr=(d,e)=>da()?d:e;
  // created/modified as in the normal editor, so new items show up under Recent.
  const writeTiddler=fields=>wiki.addTiddler(new tw.Tiddler(wiki.getCreationFields(),fields,wiki.getModificationFields()));
@@ -75,6 +75,14 @@ function start(tw,host,bridge,{menu,pdfEngine,link=null,access=null,canEdit=true
   }catch(e){menu.notice(ctrl.signal.aborted?{text:tr('Upload er afbrudt.','Upload cancelled.')}:{error:true,text:tr('Ikke uploadet. ','Not uploaded. ')+e.message});}
   finally{uploading=false;draw();}
  }
+ // InstantWiki shows the sections first; nothing is added to the wiki from here.
+ async function openDocument(){
+  menu.close();
+  try{
+   const file=await documents.choose();if(!file)return;
+   openTiddler('InstantWiki');setTimeout(()=>documents.offer(file),300);
+  }catch(e){menu.notice({error:true,text:{type:tr('Den slags dokument kan ikke bruges.','That kind of document cannot be used.'),download:tr('Ejeren har slået hentning fra.','The owner does not allow downloading.'),export:tr('Dokumentet er for stort. Google kan højst sende 10 MB.','The document is too large. Google can send 10 MB at most.'),size:tr('Dokumentet er større end 20 MB.','The document is larger than 20 MB.')}[e.code]||tr('Dokumentet kunne ikke hentes. ','The document could not be fetched. ')+e.message});}
+ }
  let folder=null;
  async function chooseFolder(){menu.close();const ok=await host.chooseDestination();if(ok){folder=host.destination();draw();}return ok;}
  const input=node(document.body,'input');input.type='file';input.multiple=true;input.hidden=true;input.id='tiddlydock-media-file';
@@ -95,6 +103,7 @@ function start(tw,host,bridge,{menu,pdfEngine,link=null,access=null,canEdit=true
   if(canEdit)items.push({id:'upload',label:tr('Upload fil','Upload file'),disabled:uploading,run:()=>input.click(),
    detail:folder?tr('Til ','To ')+folder.name+(folder.shared?tr(' · delt',' · shared'):''):tr('Du vælger en mappe bagefter','You choose a folder next'),
    side:folder?{label:tr('Skift mappe','Change folder'),run:()=>chooseFolder().catch(e=>menu.notice({error:true,text:e.message}))}:null});
+  if(canEdit&&documents&&wiki.getTiddler('$:/plugins/huwiki/instantwiki'))items.push({id:'document',label:tr('Lav tiddlere af et dokument','Make tiddlers from a document'),detail:tr('Google Docs, Word, PDF eller regneark','Google Docs, Word, PDF or spreadsheet'),run:openDocument});
   const open=state.count+state.unshared.length;
   menu.show(items,open?{count:open,label:[state.count&&files(state.count)+tr(' skal vælges',' to select'),state.unshared.length&&files(state.unshared.length)+tr(' er ikke delt med de andre',' not shared with the others')].filter(Boolean).join(', ')}:null);
  }
