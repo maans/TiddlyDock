@@ -270,6 +270,14 @@ function dockBrowserRuntime_() {
     toolbar.appendChild(toolbarToggle);toolbar.appendChild(toolbarContent);
     toolbar.onkeydown=function(event){if(event.key==='Escape'&&!toolbarContent.hidden){setToolbarExpanded(false);toolbarToggle.focus();}};
     setToolbarExpanded(false);
+    // A press anywhere else closes the menu, also when the wiki itself stops the event.
+    // A press inside a frame (a video, a PDF) is only seen as the page losing focus to it.
+    if(document.addEventListener)document.addEventListener(window.PointerEvent?'pointerdown':'mousedown',function(event){
+      if(!toolbarContent.hidden&&!toolbar.contains(event.target))setToolbarExpanded(false);
+    },true);
+    window.addEventListener('blur',function(){
+      setTimeout(function(){var active=document.activeElement;if(!toolbarContent.hidden&&active&&active.tagName==='IFRAME')setToolbarExpanded(false);},0);
+    });
 
     toolbar.style.cssText='position:fixed;top:max(6px,env(safe-area-inset-top));left:max(6px,env(safe-area-inset-left));z-index:2147483640;font:13px system-ui;color:#183d39;';
     // Every row has the look of the media entries. Only the copy button is
