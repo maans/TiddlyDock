@@ -71,12 +71,12 @@ let done=0;const ok=t=>console.log('ok',++done,'-',t),errors=[];
   ...Array.from({length:3},(_,i)=>({who:i,name:'e'+i+'@example.org',person:'Redaktør med et meget langt navn nummer '+i,canEdit:true,editing:true,title:'En tiddler med en lang titel'})),
   ...Array.from({length:20},(_,i)=>({who:10+i,name:'p'+i+'@example.org',person:'Person '+i,canEdit:true})),...Array.from({length:7},(_,i)=>({who:40+i,name:''})),
   {who:10,name:'p0@example.org',person:'Person 0',canEdit:true},{who:60,self:true,canEdit:true},{who:60,self:true,canEdit:true}]})})})});});
- await full.back();await full.page.waitForFunction(()=>document.getElementById('tiddlydock-presence-count').textContent==='30');
+ await full.back();await full.page.waitForFunction(()=>document.getElementById('tiddlydock-presence-count').textContent==='32');
  await full.page.locator('#tiddlydock-toolbar button[aria-controls]').click();
  const list=full.page.locator('#tiddlydock-presence-list'),words=await list.textContent();assert((await list.boundingBox()).height<220);
- assert.equal(words.split('Person 0').length,2);assert(words.includes('7 læsere')&&words.includes('Dig selv · 2 andre faner eller enheder'));
+ assert.equal(words.split('Person 0').length,2);assert.equal(await full.count.getAttribute('title'),'Andre personer: 30 · Dine andre faner: 2');assert(words.includes('7 læsere')&&words.includes('Dig selv · 2 andre faner eller enheder'));
  assert(await full.page.locator('#tiddlydock-overview').isVisible());await full.shot('7-mange');await full.page.close();
- ok('thirty people take six lines, and one person with two tabs counts once');
+ ok('thirty people take six lines, one person with two tabs counts once, and own tabs are added to the number');
  const p=await person(member,{width:390,height:780},false);await p.draft();await p.shot('5-telefon');
  await a.page.evaluate(()=>$tw.wiki.addTiddler({title:'$:/language',text:'$:/languages/en-GB'}));await a.box.getByText('newer version').waitFor();await a.shot('6-english');
  ok('English follows the wiki language');
