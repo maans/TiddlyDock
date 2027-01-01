@@ -29,6 +29,12 @@ Et almindeligt Drev-link uden `importUrl` åbner fortsat den eksisterende fil. F
 
 **English.** Press the TiddlyDock button at the top left of the wiki and then **Copy link**. TiddlyWiki's own **permalink** (one tiddler) and **permaview** (all open tiddlers) buttons also copy a link that opens in TiddlyDock. Outside TiddlyDock they work as always; nothing is stored in the wiki. The recipient needs access to the file in Drive.
 
+### Flere i samme wiki / Several people in one wiki
+
+**Dansk.** TiddlyDock siger til, når en anden redigerer den wiki, du har åben, og når der er gemt en nyere udgave. Genindlæs da siden, før du selv redigerer. Tallet på TiddlyDock-knappen viser, hvor mange andre der har wikien åben. Sæt flueben ved **Vis min mail for andre, der kan redigere wikien** i menuen, hvis de andre skal kunne se, at det er dig. Læsere ser aldrig adresser. Beskeden kan være op til et minut forsinket; kontrollen ved gemning forhindrer stadig, at en nyere udgave overskrives.
+
+**English.** TiddlyDock tells you when somebody else is editing the wiki you have open, and when a newer version has been saved. Reload the page before you edit. The number on the TiddlyDock button shows how many others have the wiki open. Tick **Show my email to others who can edit this wiki** in the menu if they should see that it is you. Readers never see addresses. The notice can be up to a minute late; the check when saving still prevents a newer version from being overwritten.
+
 ### Filer ved siden af wikien / Files beside the wiki
 
 **Dansk.** Filer, som TiddlyDock selv lægger op (**Upload fil**, pluginet File Uploads og **Gem på Drev** i PDF Publisher og SitePublisher), skal i en mappe på **Mit drev**. TiddlyDock kan ikke lægge filer på et **fællesdrev**, heller ikke når wikien selv ligger der. Skal filen ligge på fællesdrevet, så læg den selv i mappen, og vælg den derefter med **Tilføj fil fra Drev**. Det gælder billeder, lyd, video og PDF.

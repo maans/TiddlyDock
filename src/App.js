@@ -33,12 +33,13 @@ function dockSessionSecret_() {
 function dockSign_(body) {
   return Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(body,dockSessionSecret_()));
 }
-function dockIssueSession_(fileId) {
+function dockIssueSession_(fileId,canEdit) {
   const body=Utilities.base64EncodeWebSafe(JSON.stringify({version:1,fileId:dockFileId_(fileId),
-    user:dockHash_(Utilities.newBlob(dockUser_()).getBytes()),expires:Date.now()+86400000,nonce:Utilities.getUuid()}));
+    user:dockHash_(Utilities.newBlob(dockUser_()).getBytes()),expires:Date.now()+86400000,edit:canEdit===true,nonce:Utilities.getUuid()}));
   return body+'.'+dockSign_(body);
 }
-function dockSessionFile_(token) {
+function dockSessionFile_(token) {return dockFileId_(dockSessionData_(token).fileId);}
+function dockSessionData_(token) {
   if (typeof token!=='string' || token.length>3000) throw new Error('Ugyldig wiki-session. Genindlæs siden.');
   const parts=token.split('.');
   if (parts.length!==2) throw new Error('Ugyldig wiki-session. Genindlæs siden.');
@@ -53,12 +54,13 @@ function dockSessionFile_(token) {
       data.user!==dockHash_(Utilities.newBlob(dockUser_()).getBytes())) {
     throw new Error('Wiki-sessionen er udløbet eller tilhører en anden konto. Hent en lokal kopi, og genindlæs siden.');
   }
-  return dockFileId_(data.fileId);
+  return data;
 }
 function dockSaveSession(request) {
   if (!request) throw new Error('Mangler wiki-session.');
   const started=Date.now(),fileId=dockSessionFile_(request.session),sessionMs=Date.now()-started;
   const result=dockSaveWiki(Object.assign({},request,{fileId}));
+  if(result.ok)dockPresenceSaved_(fileId,result.baseSha,request.hidden===true);
   if(result.metrics && result.metrics.timings) {result.metrics.timings.sessionMs=sessionMs;result.metrics.timings.applicationMs=Date.now()-started;}
   return result;
 }
@@ -141,7 +143,7 @@ function dockOpenWiki(request) {
     const kind=dockHtmlKind_(source);
     const sourceTiddlerTitles=kind==='tiddlywiki'?dockWikiSourceTitles_(source):null;
     try {dockRememberFile_(fileId,meta.name,kind,false);}catch(_){}
-    const context=kind==='tiddlywiki'?{session:dockIssueSession_(fileId),baseSha:baseSha,
+    const context=kind==='tiddlywiki'?{session:dockIssueSession_(fileId,canEdit),presenceHidden:dockPresenceHidden_(),baseSha:baseSha,
       fileId,name:String(meta.name || 'wiki.html'),canEdit,waitMs:1000,account:dockUser_(),appUrl:dockAccountUrl_(),sourceTiddlerTitles}:null;
     const html=kind==='tiddlywiki'?dockPrepareHtml_(blob,context):source;
     timings.prepareMs=Date.now()-prepareStarted;

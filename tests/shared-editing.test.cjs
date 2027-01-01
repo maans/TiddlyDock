@@ -1,0 +1,78 @@
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+const {harness,fileId,html,hash}=require('./helpers/drive-harness.cjs');
+const other='second-wiki-file-67890',secret={TIDDLYDOCK_SESSION_SECRET:'s'.repeat(40)};
+// Several accounts with one script lock, one cache and the same files, as at Google.
+function room(options={}) {
+ const cache=new Map(),lock={held:false},files={[other]:html};let clock=0;
+ return {cache,lock,pass:ms=>{clock+=ms;},user(email,more={}) {
+  const h=harness({email,cache,files,properties:secret,...options,...more}),c=h.context;
+  for(const n of ['src/Browser.js','src/App.js','src/Create.js','src/Companion.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'..',n),'utf8'),c);
+  c.LockService.getScriptLock=()=>{let mine=false;return {tryLock(){if(lock.held)return false;return mine=lock.held=true;},releaseLock(){if(mine)mine=lock.held=false;}};};
+  c.Utilities.sleep=()=>{};c.Date=class extends Date{constructor(...x){x.length?super(...x):super(Date.now()+clock);}static now(){return Date.now()+clock;}};
+  const fetch=c.UrlFetchApp.fetch;let during=null;c.UrlFetchApp.fetch=(u,o)=>{if(o.method==='patch'&&during){const f=during;during=null;f();}return fetch(u,o);};
+  return {...h,during:f=>{during=f;},session:(id=fileId,edit=true)=>c.dockIssueSession_(id,edit),
+   save:(id,text)=>c.dockSaveWiki({fileId:id,baseSha:hash(html),encoding:'plain',data:html.replace('Test',text)}),
+   ask(session,tab,x={}){return JSON.parse(JSON.stringify(c.dockPresence({session,tab:tab.padEnd(16,'0'),baseSha:hash(html),...x})));}};
+ }};
+}
+test('a save does not hold up other wikis, and the same wiki still has one writer',()=>{
+ const r=room(),a=r.user('a@example.org'),b=r.user('b@example.org');let heldDuringUpload,otherWiki;
+ a.during(()=>{heldDuringUpload=r.lock.held;otherWiki=b.save(other,'B').ok;assert.throws(()=>b.save(fileId,'B'),/optaget/);});
+ assert.equal(a.save(fileId,'A').ok,true);assert.equal(heldDuringUpload,false);assert.equal(otherWiki,true);
+ assert.equal([...r.cache.keys()].some(k=>k.startsWith('dock-busy:')),false);assert.equal(r.lock.held,false);
+});
+test('the claim is released after a failure, and nothing is written when it is lost',()=>{
+ const r=room(),bad=r.user('a@example.org',{uploadCode:500}),a=r.user('b@example.org');
+ assert.throws(()=>bad.save(fileId,'X'));assert.equal(a.save(other,'Y').ok,true);assert.equal(r.cache.size,0);
+ const b=r.user('c@example.org'),fetch=b.context.UrlFetchApp.fetch;
+ b.context.UrlFetchApp.fetch=(u,o)=>{r.cache.clear();return fetch(u,o);};
+ assert.throws(()=>b.save(fileId,'Z'),/optaget/);assert.equal(b.calls.some(x=>x.kind==='upload'),false);
+});
+test('without a cache the whole save is guarded by the script lock as before',()=>{
+ const r=room({noCache:true}),a=r.user('a@example.org');let held;a.during(()=>{held=r.lock.held;});
+ assert.equal(a.save(fileId,'A').ok,true);assert.equal(held,true);assert.equal(r.lock.held,false);
+});
+test('editors see each other; a hidden address and readers stay anonymous',()=>{
+ const r=room(),a=r.user('a@example.org'),b=r.user('b@example.org'),c=r.user('c@example.org'),A=a.session(),B=b.session(),C=c.session(fileId,false);
+ a.ask(A,'a',{editing:true,title:'Blues'});
+ assert.deepEqual(b.ask(B,'b').others,[{self:false,canEdit:true,editing:true,name:'a@example.org',title:'Blues'}]);
+ assert.deepEqual(c.ask(C,'c',{editing:true,title:'X'}).others.map(x=>[x.name,x.title]),[['',''],['','']]);
+ assert.deepEqual(a.ask(A,'a',{hidden:true}).others,[{self:false,canEdit:true,editing:false,name:'b@example.org',title:''},{self:false,canEdit:false,editing:false,name:'',title:''}]);
+ assert.equal(b.ask(B,'b').others[0].name,'');assert.equal([...r.cache.values()].join().includes('c@example.org'),false);
+ assert.equal(a.ask(A,'a2').others.find(x=>x.self).self,true);
+ assert.equal(a.calls.length+b.calls.length+c.calls.length,0);
+ r.pass(151000);assert.deepEqual(a.ask(A,'a').others,[]);
+});
+test('presence follows the signed session, not the request',()=>{
+ const r=room(),a=r.user('a@example.org'),b=r.user('b@example.org');
+ a.ask(a.session(),'a');assert.deepEqual(b.ask(b.session(other),'b',{fileId}).others,[]);
+ assert.throws(()=>b.ask(a.session(),'b'),/konto/);assert.throws(()=>b.ask('x.y','b'),/session/);
+});
+test('a newer version is reported with the name of the one who saved, before anyone is refused',()=>{
+ const r=room(),a=r.user('a@example.org'),b=r.user('b@example.org'),next=html.replace('Test','A');
+ assert.equal(a.context.dockSaveSession({session:a.session(),baseSha:hash(html),encoding:'plain',data:next}).ok,true);
+ // The accounts read the same file at Google; here the harness keeps one each.
+ b.save(fileId,'A');const seen=b.ask(b.session(),'b').newer;
+ assert.deepEqual(seen,{sha:hash(next),self:false,name:'a@example.org'});
+ assert.equal(b.ask(b.session(fileId,false),'c').newer.name,'');
+ assert.equal(b.ask(b.session(),'b',{baseSha:hash(next)}).newer,null);
+});
+test('an old note never raises a false alarm, and changes outside TiddlyDock are found',()=>{
+ const r=room(),a=r.user('a@example.org');r.cache.set('dock-saved:'+fileId,JSON.stringify({sha:'e'.repeat(64),name:'old@example.org'}));
+ assert.equal(a.ask(a.session(),'a').newer,null);assert.equal(r.cache.has('dock-saved:'+fileId),false);
+ assert.deepEqual(a.ask(a.session(),'a',{baseSha:'d'.repeat(64),check:true}).newer,{sha:hash(html),self:false,name:''});
+});
+test('hiding removes an address already noted, only for that account',()=>{
+ const r=room(),a=r.user('a@example.org'),b=r.user('b@example.org'),A=a.session();
+ assert.equal(a.context.dockPresenceHidden_(),true);a.context.dockSetPresenceHidden({session:A,hidden:false});assert.equal(a.context.dockPresenceHidden_(),false);
+ a.context.dockSaveSession({session:A,baseSha:hash(html),encoding:'plain',data:html.replace('Test','A')});a.ask(A,'a');b.ask(b.session(),'b');
+ a.context.dockSetPresenceHidden({session:A,hidden:true});const all=[...r.cache.values()].join();
+ assert.equal(all.includes('a@example.org'),false);assert.equal(all.includes('b@example.org'),true);assert.equal(a.context.dockPresenceHidden_(),true);
+});
+test('a broken cache never makes a confirmed save look failed',()=>{
+ const r=room({noCache:true}),a=r.user('a@example.org');
+ assert.equal(a.context.dockSaveSession({session:a.session(),baseSha:hash(html),encoding:'plain',data:html.replace('Test','A')}).ok,true);
+});
+test('no new Google permissions',()=>{
+ assert.deepEqual(JSON.parse(fs.readFileSync(path.join(__dirname,'../migration/appsscript.json'))).oauthScopes.map(x=>x.split('/').pop()),['drive.file','drive.install','script.external_request','userinfo.email']);
+});

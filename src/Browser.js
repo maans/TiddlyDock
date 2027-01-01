@@ -7,6 +7,25 @@ function dockBrowserRuntime_() {
   english['Genindlæs wikien, så det nye plugin virker. TiddlyDock gemmer selv.']='Reload the wiki to use the new plugin. TiddlyDock saves by itself.';
   english['Alt er gemt. Tryk her for at genindlæse wikien']='Everything is saved. Tap here to reload the wiki';
   english['Der er rettelser, som ikke er gemt i wikien endnu. De forsvinder. Vil du genindlæse alligevel?']='Some edits are not saved in the wiki yet. They will be lost. Reload anyway?';
+  english["{navn} har gemt en nyere udgave af wikien."]="{navn} saved a newer version of this wiki.";
+  english["Der er gemt en nyere udgave af wikien på Drev."]="A newer version of this wiki has been saved on Drive.";
+  english["Genindlæs siden, før du redigerer."]="Reload the page before you edit.";
+  english["Genindlæs siden for at se den."]="Reload the page to see it.";
+  english["Dine rettelser her kan ikke gemmes oven i den. Hent din egen kopi med Gem-knappen, før du genindlæser."]="Your changes here cannot be saved on top of it. Download your own copy with the Save button before you reload.";
+  english["{navn} redigerer »{titel}« lige nu."]="{navn} is editing “{titel}” right now.";
+  english["{navn} redigerer wikien lige nu."]="{navn} is editing this wiki right now.";
+  english["Overvej kun at læse, til den anden er færdig. Ellers risikerer I, at den enes rettelser ikke kan gemmes."]="Consider only reading until they have finished. Otherwise one of you may be unable to save.";
+  english["Du selv i en anden fane eller på en anden enhed"]="You, in another tab or on another device";
+  english["En anden bruger"]="Another user";
+  english["Genindlæs"]="Reload";
+  english["Luk"]="Close";
+  english["Jeg læser bare"]="I am only reading";
+  english["Åben hos andre lige nu"]="Open for others right now";
+  english["redigerer »{titel}«"]="editing “{titel}”";
+  english["redigerer"]="editing";
+  english["har wikien åben"]="has the wiki open";
+  english["læser"]="reading";
+  english["Vis min mail for andre, der kan redigere wikien"]="Show my email to others who can edit this wiki";
   english['Kopiér link']='Copy link';
   english['Til wikien, fx i en mail']='To this wiki, e.g. for an email';
   english['Linket er kopieret ✓']='Link copied ✓';
@@ -398,6 +417,7 @@ function dockBrowserRuntime_() {
     }
 
     function renderStatus() {
+      placePresence();
       if (blocked) {
         statusKind = 'conflict';
         status(statusKind, t("Gemmekonflikt: ") + lastFailure + t(" Luk ikke siden."));
@@ -569,6 +589,7 @@ function dockBrowserRuntime_() {
           blocked = true;
           lastFailure = t(String(result.message || "Ændringerne er ikke gemt."));
           renderStatus();
+          askPresence(true); // Who saved the newer version?
         } else retryAfterFailure(t("Ingen bekræftelse fra Apps Script"));
         return;
       }
@@ -582,6 +603,7 @@ function dockBrowserRuntime_() {
       phases.server=result.metrics && result.metrics.timings || null;
       indicator.setAttribute('data-tiddlydock-timings',JSON.stringify(phases));
       baseSha = result.baseSha;
+      newer = null;drawPresence();
       lastAckAt = Date.now(); // Only a verified Drive ACK counts as saved.
       savedSeq = Math.max(savedSeq, seq);
       // The server has acknowledged the exact state that was rendered.
@@ -620,7 +642,7 @@ function dockBrowserRuntime_() {
         phases.serializeMs=Date.now()-stepAt;stepAt=Date.now();
         var payload = await packHtml(html);
         phases.compressMs=Date.now()-stepAt;phases.rpcStartedAt=Date.now();
-        payload.baseSha = baseSha;
+        payload.baseSha = baseSha;payload.hidden = presenceHidden;
         window.google.script.run
           .withSuccessHandler(function (result) { afterCall(result, seq, sentSnapshot,phases); })
           .withFailureHandler(function (error) {
@@ -639,7 +661,9 @@ function dockBrowserRuntime_() {
         if(window.__TIDDLYDOCK_UPDATE_COMPANION__)window.__TIDDLYDOCK_UPDATE_COMPANION__(window.__TIDDLYDOCK_COMPANION__);
         dressReloadBar();
         renderStatus();
+        drawPresence();
       }
+      noteDrafts(changes);
       if (blocked) return;
       var realChanges = false;
       $tw.utils.each(changes, function (change, title) {
@@ -663,6 +687,7 @@ function dockBrowserRuntime_() {
       // changes the state being uploaded. Queue it after that request's ACK.
       if (realChanges && (hasContentChanges() || busy)) {
         editSeq += 1;
+        wroteAt = Date.now();noteEditing();
         cancelRetry();
         renderStatus();
         scheduleIdle();
@@ -675,6 +700,139 @@ function dockBrowserRuntime_() {
         renderStatus();
       }
     });
+
+    // Others with the same wiki open, and newer versions on Drive. Only notices:
+    // whether a save is allowed is still decided by the version check when saving.
+    var others=[],newer=null,presenceHidden=context.presenceHidden!==false,wroteAt=0,touchedDrafts=Object.create(null),
+        wasEditing=false,asking=false,askAgain=false,askChecked=false,askedAt=0,checkedAt=0,askFailures=0,closedNotice='',presenceTab='',
+        presenceBox=null,presenceList=null,presenceCount=null;
+    function noteDrafts(changes) {
+      Object.keys(changes).forEach(function(title){
+        var fields=(wiki.getTiddler(title)||{}).fields;
+        if(fields&&fields['draft.of'])touchedDrafts[title]=true;
+      });
+      noteEditing();
+    }
+    // A draft opened in this page, or a change within five minutes. Old drafts
+    // that happen to be stored in the wiki do not count.
+    function editingNow() {
+      var title=null;
+      Object.keys(touchedDrafts).forEach(function(name){
+        var fields=(wiki.getTiddler(name)||{}).fields;
+        if(fields&&fields['draft.of'])title=String(fields['draft.of']);else delete touchedDrafts[name];
+      });
+      return title!==null?{title:title}:Date.now()-wroteAt<300000?{title:''}:null;
+    }
+    function noteEditing() {
+      var now=!!editingNow();
+      if(now&&!wasEditing){closedNotice='';drawPresence();askPresence(true);}
+      wasEditing=now;
+    }
+    function askPresence(check) {
+      if(!presenceTab)return;
+      if(asking){askAgain=true;askChecked=askChecked||!!check;return;}
+      var editing=context.canEdit&&editingNow(),asked=baseSha;
+      asking=true;askedAt=Date.now();if(check)checkedAt=askedAt;
+      function done(){asking=false;if(askAgain){var full=askChecked;askAgain=askChecked=false;askPresence(full);}}
+      try {
+        window.google.script.run.withSuccessHandler(function(result){
+          askFailures=0;others=result&&result.others||[];
+          // An answer from before or during our own save says nothing about it.
+          if(!busy&&asked===baseSha&&(blocked||!lastFailure))newer=result&&result.newer||null;
+          drawPresence();done();
+        }).withFailureHandler(function(){askFailures++;done();}).dockPresence({session:context.session,tab:presenceTab,baseSha:asked,
+          check:!!check,editing:!!editing,title:editing?editing.title:'',hidden:presenceHidden});
+      } catch(error) {askFailures++;done();}
+    }
+    function fill(text,who,title) {return t(text).replace('{navn}',function(){return who;}).replace('{titel}',function(){return title;});}
+    function nameOf(person) {return person.self?t('Du selv i en anden fane eller på en anden enhed'):person.name||t('En anden bruger');}
+    function presenceNotice() {
+      if(newer) {
+        var first=newer.self||newer.name?fill('{navn} har gemt en nyere udgave af wikien.',nameOf(newer),''):t('Der er gemt en nyere udgave af wikien på Drev.');
+        return {key:'newer '+newer.sha,strong:true,reload:true,close:'Luk',text:first+' '+t(!context.canEdit?'Genindlæs siden for at se den.':
+          hasUnsaved()?'Dine rettelser her kan ikke gemmes oven i den. Hent din egen kopi med Gem-knappen, før du genindlæser.':'Genindlæs siden, før du redigerer.')};
+      }
+      var writer=others.filter(function(x){return x.editing;})[0];
+      if(!writer||!context.canEdit)return null;
+      return {key:'editing '+writer.name+writer.self,close:'Jeg læser bare',
+        text:fill(writer.title?'{navn} redigerer »{titel}« lige nu.':'{navn} redigerer wikien lige nu.',nameOf(writer),writer.title)+' '+
+          t('Overvej kun at læse, til den anden er færdig. Ellers risikerer I, at den enes rettelser ikke kan gemmes.')};
+    }
+    function part(parent,tag,text,css) {
+      var e=document.createElement(tag);if(text)e.textContent=text;if(css)e.style.cssText=css;parent.appendChild(e);return e;
+    }
+    function placePresence() {
+      if(presenceBox)presenceBox.style.bottom=(24+(indicator.offsetHeight||28))+'px';
+    }
+    function drawPresence() {
+      if(!presenceTab)return;
+      var notice=presenceNotice();
+      if(notice&&notice.key===closedNotice)notice=null;
+      if(!notice){if(presenceBox)presenceBox.style.display='none';}
+      else {
+        if(!presenceBox){presenceBox=document.createElement('div');presenceBox.id='tiddlydock-presence';presenceBox.setAttribute('role','status');document.body.appendChild(presenceBox);}
+        // Drawn again only when it says something else, so a button keeps its focus.
+        var shown=notice.key+notice.text;
+        if(presenceBox.getAttribute('data-shown')!==shown) {
+          presenceBox.setAttribute('data-shown',shown);presenceBox.textContent='';
+          presenceBox.style.cssText='position:fixed;right:12px;box-sizing:border-box;max-width:min(370px,calc(100vw - 24px));z-index:2147483640;padding:11px 13px;border-radius:10px;'+
+            'font:14px/1.45 system-ui,sans-serif;box-shadow:0 4px 16px #0003;border:1px solid '+(notice.strong?'#dec37a;background:#fff8e8;color:#633c00':'#b9cdd6;background:#f3f8fb;color:#183d4c');
+          part(presenceBox,'div',notice.text,'overflow-wrap:anywhere');
+          var row=part(presenceBox,'div','','display:flex;gap:8px;margin-top:8px;flex-wrap:wrap'),look='box-sizing:border-box;min-height:36px;padding:7px 13px;border-radius:8px;font:14px/1.45 system-ui,sans-serif;text-decoration:none;cursor:pointer;';
+          if(notice.reload) {
+            var reload=part(row,'a',t('Genindlæs'),look+'background:#184450;color:#fff;border:1px solid #184450');
+            reload.href=wikiUrl;reload.target='_top';
+            reload.onclick=function(event){
+              var draft=false;Object.keys(touchedDrafts).forEach(function(name){if(wiki.getTiddler(name))draft=true;});
+              if((draft||hasUnsaved())&&!window.confirm(t('Der er rettelser, som ikke er gemt i wikien endnu. De forsvinder. Vil du genindlæse alligevel?')))event.preventDefault();
+            };
+          }
+          var close=part(row,'button',t(notice.close),look+'background:#fff;color:#184450;border:1px solid #9bb8b0');
+          close.type='button';close.onclick=function(){closedNotice=notice.key;drawPresence();};
+        }
+        presenceBox.style.display='block';placePresence();
+      }
+      // The discreet part: a number on the TiddlyDock button and the names in its menu.
+      presenceCount.textContent=String(others.length);presenceCount.style.display=others.length?'block':'none';
+      presenceCount.title=t('Åben hos andre lige nu')+': '+others.length;
+      presenceList.textContent='';
+      if(others.length)part(presenceList,'b',t('Åben hos andre lige nu'),'display:block;font-weight:600;margin-bottom:2px');
+      others.forEach(function(person){
+        var line=part(presenceList,'div','','padding:3px 0;overflow-wrap:anywhere'),name=part(line,person.name&&!person.self?'a':'span',nameOf(person),'color:#184450');
+        if(person.name&&!person.self){name.href='mailto:'+encodeURIComponent(person.name).replace('%40','@');name.target='_blank';name.rel='noopener noreferrer';}
+        part(line,'span',' · '+(person.editing?fill(person.title?'redigerer »{titel}«':'redigerer','',person.title):t(person.canEdit?'har wikien åben':'læser')));
+      });
+      if(!context.canEdit)return;
+      var label=part(presenceList,'label','','display:flex;gap:7px;align-items:flex-start;margin-top:4px;font-size:12px;color:#55706a;cursor:pointer'),box=part(label,'input','','margin:2px 0 0');
+      box.type='checkbox';box.checked=!presenceHidden;part(label,'span',t('Vis min mail for andre, der kan redigere wikien'));
+      box.onchange=function(){
+        presenceHidden=!box.checked;
+        window.google.script.run.withSuccessHandler(function(){}).withFailureHandler(function(){}).dockSetPresenceHidden({session:context.session,hidden:presenceHidden});
+        askPresence(false);
+      };
+    }
+    function startPresence() {
+      if(!window.crypto||!crypto.getRandomValues||typeof window.google.script.run.dockPresence!=='function')return;
+      // A reload is the same tab, not one more person. The number is handed over only
+      // while the page closes, so a duplicated tab gets its own.
+      var tabKey='tiddlydock:tab:'+context.fileId;
+      try{presenceTab=sessionStorage.getItem(tabKey)||'';sessionStorage.removeItem(tabKey);}catch(error){}
+      if(!/^[0-9a-f]{32}$/.test(presenceTab))presenceTab=Array.from(crypto.getRandomValues(new Uint8Array(16)),function(x){return ('0'+x.toString(16)).slice(-2);}).join('');
+      window.addEventListener('pagehide',function(){try{sessionStorage.setItem(tabKey,presenceTab);}catch(error){}});
+      window.addEventListener('pageshow',function(){try{sessionStorage.removeItem(tabKey);}catch(error){}});
+      presenceCount=part(toolbar,'span','','display:none;position:absolute;top:31px;left:32px;min-width:18px;height:18px;box-sizing:border-box;padding:0 5px;border-radius:9px;background:#23807b;color:#fff;font:600 11px/18px system-ui;text-align:center;pointer-events:none');
+      presenceCount.id='tiddlydock-presence-count';
+      presenceList=document.createElement('div');presenceList.id='tiddlydock-presence-list';presenceList.style.cssText='padding:5px;border-bottom:1px solid #e3ebe8;margin-bottom:4px';
+      toolbarContent.insertBefore(presenceList,link);
+      drawPresence();askPresence(false);
+      setInterval(function(){
+        noteEditing();
+        if(document.hidden&&!wasEditing)return;
+        var wait=(others.length&&!document.hidden?30000:60000)*Math.pow(2,Math.min(4,askFailures));
+        if(Date.now()-askedAt>=wait)askPresence(Date.now()-checkedAt>300000);
+      },10000);
+      document.addEventListener('visibilitychange',function(){if(!document.hidden&&Date.now()-askedAt>15000)askPresence(true);});
+    }
 
     // TiddlyWiki's own refresh button reloads the page. Here the wiki lies in
     // Google's frame, and reloading that alone leaves a blank page. Save first,
@@ -766,6 +924,7 @@ function dockBrowserRuntime_() {
       var tries=150,clock=setInterval(function(){if(takePermalink(name)||--tries<=0)clearInterval(clock);},200);
     });
     renderStatus();
+    startPresence();
     // An inspectable status is useful for diagnosing browser behavior.
     window.tiddlyDockState = function () {
       return {editSeq: editSeq, savedSeq: savedSeq, busy: busy,
