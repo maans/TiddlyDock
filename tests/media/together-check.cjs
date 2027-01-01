@@ -38,7 +38,7 @@ let done=0;const ok=t=>console.log('ok',++done,'-',t),errors=[];
  ok('alone: nothing is shown');
  await a.draft();const b=await person(member);
  await b.box.getByText('Anna Andersen redigerer »Blues« lige nu.').waitFor();await b.shot('1-redigerer');
- await b.page.locator('#tiddlydock-toolbar button[aria-controls]').click();assert.equal(await b.page.locator('#tiddlydock-presence-list a').getAttribute('href'),'mailto:anna@example.org');await b.shot('2-menu');
+ await b.page.locator('#tiddlydock-toolbar button[aria-controls]').click();assert.equal(await b.page.locator('#tiddlydock-presence-list a').getAttribute('href'),'mailto:anna@example.org');assert.equal(await b.page.locator('#tiddlydock-overview').innerText(),'Overblik\nDine wikier i TiddlyDock');await b.shot('2-menu');
  ok('the second person sees at once who is editing what, with an address');
  await b.box.getByRole('button',{name:'Jeg læser bare'}).click();assert.equal(await b.box.isVisible(),false);
  await a.back();await a.page.waitForFunction(()=>document.getElementById('tiddlydock-presence-count').textContent==='1');assert.equal(await a.box.count(),0);

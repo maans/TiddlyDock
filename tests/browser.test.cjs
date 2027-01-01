@@ -123,7 +123,7 @@ test('autosave messages follow native wiki language and fall back to English for
  assert.equal(b.nodes.find(n=>n.id==='tiddlydock-save-status').textContent,'Ingen ændringer at gemme');
  options.language='$:/languages/de-DE';b.edit('$:/language',options.language);
  assert.equal(b.nodes.find(n=>n.id==='tiddlydock-save-status').textContent,'Changes waiting to save');
- assert.ok(b.nodes.some(n=>n.textContent==='Files'));
+ assert.ok(b.nodes.some(n=>n.textContent==='Overview'));
 });
 
 

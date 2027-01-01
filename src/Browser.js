@@ -27,6 +27,8 @@ function dockBrowserRuntime_() {
   english["har wikien åben"]="has the wiki open";
   english["læser"]="reading";
   english["Vis mit navn og min mail for andre, der kan redigere wikien"]="Show my name and email to others who can edit this wiki";
+  english['Overblik']='Overview';
+  english['Dine wikier i TiddlyDock']='Your wikis in TiddlyDock';
   english['Kopiér link']='Copy link';
   english['Til wikien, fx i en mail']='To this wiki, e.g. for an email';
   english['Linket er kopieret ✓']='Link copied ✓';
@@ -248,7 +250,14 @@ function dockBrowserRuntime_() {
       else showLink();
     };
     copyReady();toolbarContent.appendChild(copyButton);
-    var link=document.createElement('a');link.textContent=t("Filer");link.title=t("Åbn en anden fil");
+    var link=document.createElement('a');link.id='tiddlydock-overview';
+    // Not called "Files": that is what the entries below add to the wiki.
+    function labelOverview(){
+      link.textContent='';link.title=t("Åbn en anden fil");
+      var words=part(link,'span','','');
+      part(words,'span',t('Overblik'),'display:block');part(words,'span',t('Dine wikier i TiddlyDock'),'display:block;font-size:11px;color:#55706a');
+    }
+    labelOverview();
     link.href=context.appUrl+(context.appUrl.indexOf('?')<0?'?':'&')+'choose=1';link.target='_top';
     toolbarContent.appendChild(link);
     var entry=document.createElement('a');entry.id='dockCompanionLink';entry.textContent=t("Opretter genvej …");
@@ -658,7 +667,7 @@ function dockBrowserRuntime_() {
 
     wiki.addEventListener('change', function (changes) {
       if(changes['$:/language']){
-        link.textContent=t("Filer");link.title=t("Åbn en anden fil");
+        labelOverview();
         if(window.__TIDDLYDOCK_UPDATE_COMPANION__)window.__TIDDLYDOCK_UPDATE_COMPANION__(window.__TIDDLYDOCK_COMPANION__);
         dressReloadBar();
         renderStatus();
