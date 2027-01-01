@@ -99,6 +99,20 @@ function dockBrowserRuntime_() {
   english['Markér og kopiér linket her']='Select and copy the link here';
   english['Skjul TiddlyDock-værktøjer']='Hide TiddlyDock tools';
   english['Vis TiddlyDock-værktøjer']='Show TiddlyDock tools';
+  english['Indsæt mine wikier']='Insert my wikis';
+  english['Som en oversigt i denne wiki']='As an overview in this wiki';
+  english['Henter listen fra Drev …']='Fetching the list from Drive …';
+  english['Listen kunne ikke hentes. Prøv igen.']='The list could not be fetched. Try again.';
+  english['Drev viste ikke alle filer. Prøv igen senere.']='Drive did not show every file. Try again later.';
+  english['Vil du sætte {antal} filer ind i oversigten? Alle, der kan åbne denne wiki, kan se navnene og linkene.']='Add {antal} files to the overview? Everyone who can open this wiki will see the names and links.';
+  english['{nye} nye, {rettet} opdateret']='{nye} new, {rettet} updated';
+  english['Mine wikier']='My wikis';
+  english['Åbn wikien']='Open the wiki';
+  english['Senest åbnet']='Last opened';
+  english['Note']='Note';
+  english['Skriv en note']='Write a note';
+  english['Åbn']='Open';
+  english['Fjern tagget fra en wiki, hvis den ikke skal stå her. Andre wikier kan tilføjes i hånden: giv en tiddler samme tag og et felt, der hedder url.']='Remove the tag from a wiki to leave it out of this list. Other wikis can be added by hand: give a tiddler the same tag and a field called url.';
   function t(text){
     var language=window.__TIDDLYDOCK_LANGUAGE__||'en';
     if(window.$tw&&$tw.wiki&&$tw.wiki.getTiddlerText)language=/^\$:\/languages\/da(?:-|$)/i.test($tw.wiki.getTiddlerText('$:/language')||'')?'da':'en';
@@ -263,6 +277,8 @@ function dockBrowserRuntime_() {
     var menuStyle=document.createElement('style');
     menuStyle.textContent='#tiddlydock-toolbar-content>a{display:flex;align-items:center;box-sizing:border-box;min-height:36px;margin:0 -2px;padding:6px 7px;border-radius:8px;color:#184450;text-decoration:none}'+
       '#tiddlydock-toolbar-content>a:hover{background:#eef5f2}'+
+      '#tiddlydock-toolbar .dock-wikis{display:block;box-sizing:border-box;flex:none;min-height:36px;margin:0 -2px;padding:6px 7px;border:0;border-radius:8px;background:none;color:#184450;font:inherit;text-align:left;cursor:pointer}'+
+      '#tiddlydock-toolbar .dock-wikis:hover{background:#eef5f2}'+
       '#tiddlydock-toolbar .dock-copy{display:flex;align-items:center;gap:10px;box-sizing:border-box;flex:none;width:100%;min-height:48px;margin:0 0 4px;padding:7px 11px;border:0;border-radius:8px;background:#184450;color:#fff;font:13px/1.35 system-ui;text-align:left;cursor:pointer}'+
       '#tiddlydock-toolbar .dock-copy:hover{background:#0f5b52}'+
       '#tiddlydock-toolbar .dock-copy:focus-visible{outline:3px solid #7fc4b4;outline-offset:1px}'+
@@ -323,6 +339,68 @@ function dockBrowserRuntime_() {
     labelOverview();
     link.href=context.appUrl+(context.appUrl.indexOf('?')<0?'?':'&')+'choose=1';link.target='_top';
     toolbarContent.appendChild(link);
+    // The overview as ordinary tiddlers, so it also works without TiddlyDock. Only on request:
+    // the wiki may be shared, and the list names the user's private files.
+    var wikisButton=document.createElement('button'),wikisDetail='Som en oversigt i denne wiki',wikisBusy=false;
+    wikisButton.type='button';wikisButton.id='tiddlydock-wikis';wikisButton.className='dock-wikis';
+    function labelWikis(text){
+      wikisButton.textContent='';
+      part(wikisButton,'span',t('Indsæt mine wikier'),'display:block');part(wikisButton,'span',text||t(wikisDetail),'display:block;font-size:11px;color:#55706a');
+    }
+    function wikiDate(text){var date=new Date(text);return text&&!isNaN(date)?date.toISOString().replace(/\D/g,'').slice(0,17):'';}
+    function insertWikis(items){
+      var known=Object.create(null),overview='',added=0,changed=0,writes=[],taken=Object.create(null);
+      wiki.each(function(tiddler,title){
+        if(tiddler.fields['draft.of'])return;
+        if(tiddler.fields['dock-file-id'])known[tiddler.fields['dock-file-id']]=title;
+        if(tiddler.fields['dock-overview']==='yes')overview=title;
+      });
+      function free(wanted){
+        var title=wanted,i=2;
+        while(taken[title]||wiki.getTiddler(title))title=wanted+' ('+(i++)+')';
+        taken[title]=true;return title;
+      }
+      if(!overview){
+        overview=free(t('Mine wikier'));
+        writes.push({title:overview,'dock-overview':'yes',text:
+          '<table>\n<tr><th>Wiki</th><th>'+t('Åbn')+'</th><th>'+t('Senest åbnet')+'</th><th>'+t('Note')+'</th></tr>\n'+
+          '<$list filter="[all[current]tagging[]!sort[dock-opened]]">\n<tr>\n<td><$link/></td>\n'+
+          '<td><a href={{!!url}} target="_blank" rel="noopener">'+t('Åbn')+'</a></td>\n'+
+          '<td><$view field="dock-opened" format="date" template="YYYY-0MM-0DD"/></td>\n'+
+          '<td><$edit-text field="note" tag="input" placeholder="'+t('Skriv en note')+'"/></td>\n</tr>\n</$list>\n</table>\n\n'+
+          t('Fjern tagget fra en wiki, hvis den ikke skal stå her. Andre wikier kan tilføjes i hånden: giv en tiddler samme tag og et felt, der hedder url.')});
+      }
+      items.forEach(function(x){
+        var title=known[x.fileId],old=title&&wiki.getTiddler(title),opened=wikiDate(x.opened);
+        if(!old){
+          added++;
+          writes.push({title:free(String(x.name).replace(/\.x?html?$/i,'').trim()||'Wiki'),tags:[overview],url:x.url,'dock-file-id':x.fileId,'dock-opened':opened,
+            text:'[['+t('Åbn wikien')+'|'+x.url+']]'});
+        }else if(old.fields.url!==x.url||opened&&opened!==old.fields['dock-opened']){
+          // Title, text, tags and note belong to the user.
+          changed++;writes.push({old:old,url:x.url,'dock-opened':opened||old.fields['dock-opened']||''});
+        }
+      });
+      writes.forEach(function(fields){
+        var old=fields.old;delete fields.old;
+        wiki.addTiddler(old?new $tw.Tiddler(old,fields,wiki.getModificationFields()):new $tw.Tiddler(wiki.getCreationFields(),fields,wiki.getModificationFields()));
+      });
+      openTiddlers([overview]);
+      return {added:added,changed:changed};
+    }
+    wikisButton.onclick=function(){
+      if(wikisBusy)return;
+      wikisBusy=true;labelWikis(t('Henter listen fra Drev …'));
+      server('dockWikiList',{},function(result){
+        wikisBusy=false;labelWikis();
+        if(!result||!Array.isArray(result.items)){labelWikis(t('Listen kunne ikke hentes. Prøv igen.'));return;}
+        if(!window.confirm(t('Vil du sætte {antal} filer ind i oversigten? Alle, der kan åbne denne wiki, kan se navnene og linkene.').replace('{antal}',result.items.length)))return;
+        var done=insertWikis(result.items);
+        labelWikis(result.complete?t('{nye} nye, {rettet} opdateret').replace('{nye}',done.added).replace('{rettet}',done.changed):t('Drev viste ikke alle filer. Prøv igen senere.'));
+      },function(){wikisBusy=false;labelWikis(t('Listen kunne ikke hentes. Prøv igen.'));});
+    };
+    labelWikis();
+    if(context.canEdit)toolbarContent.appendChild(wikisButton);
     var entry=document.createElement('a');entry.id='dockCompanionLink';entry.textContent=t("Opretter genvej …");
     toolbarContent.appendChild(entry);
     // The launcher and menu overlay the wiki without changing its layout.
@@ -774,7 +852,7 @@ function dockBrowserRuntime_() {
 
     wiki.addEventListener('change', function (changes) {
       if(changes['$:/language']){
-        labelOverview();
+        labelOverview();if(!wikisBusy)labelWikis();
         if(window.__TIDDLYDOCK_UPDATE_COMPANION__)window.__TIDDLYDOCK_UPDATE_COMPANION__(window.__TIDDLYDOCK_COMPANION__);
         dressReloadBar();
         renderStatus();
