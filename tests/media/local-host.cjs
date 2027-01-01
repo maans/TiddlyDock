@@ -57,6 +57,7 @@ module.exports=function create({file,owner}){
    files.set(id,{name:d.name,mimeType:d.mimeType,parents:d.parents||['LocalRoot0000'],data:Buffer.alloc(0),version:1,by:account});
    return json(200,{id});
   }
+  if(u.pathname.endsWith('/export')){const x=u.pathname.split('/').at(-2),d=files.get(x);return d&&knows(account,x,d)&&d.mimeType.startsWith('application/vnd.google-apps.')&&u.searchParams.get('mimeType')?res(200,d.data):json(404,{});}
   const id=u.pathname.split('/').pop(),f=files.get(id);
   if(!f||!knows(account,id,f))return json(404,{});
   const media=f.mimeType!=='text/html'&&f.data.length>0;

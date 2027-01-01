@@ -35,6 +35,12 @@ Et almindeligt Drev-link uden `importUrl` åbner fortsat den eksisterende fil. F
 
 **English.** Files that TiddlyDock uploads (**Upload file**, the File Uploads plugin, and **Save to Drive** in PDF Publisher and SitePublisher) must go to a folder in **My Drive**. TiddlyDock cannot put files on a **shared drive**, not even when the wiki itself is there. If the file should be on the shared drive, put it in the folder yourself, and then choose it with **Add file from Drive**. This works for pictures, sound, video and PDF.
 
+### AniMus-pakker og dokumenter / AniMus packs and documents
+
+**Dansk.** Har wikien pluginet AniMus-pakker fra Forge, kan en stor animation ligge i én JSON-fil på Drev. TiddlyDock læser den, når wikien åbnes, og skriver en ny udgave i den samme fil, når man gemmer ændringerne i pakken. Har en anden ændret filen imens, bliver intet overskrevet. Hver person skal vælge pakken én gang. Har wikien InstantWiki, kan et Google-dokument, Word, PDF eller regneark fra Drev laves om til tiddlere: **Lav tiddlere af et dokument**. Dokumentet selv ændres ikke.
+
+**English.** If the wiki has the AniMus packs plugin from Forge, a large animation can be in one JSON file on Drive. TiddlyDock reads it when the wiki opens, and writes a new edition in the same file when the changes are saved in the pack. If somebody else has changed the file meanwhile, nothing is overwritten. Each person must select the pack once. If the wiki has InstantWiki, a Google document, Word, PDF or spreadsheet on Drive can be turned into tiddlers: **Make tiddlers from a document**. The document itself is not changed.
+
 ## Udviklingshistorik
 Dette repository er oprettet til versionsstyret udvikling af den eksisterende **VisTWSite**-app. Den fungerende Apps Script-implementering må ikke overskrives under migreringen.
 

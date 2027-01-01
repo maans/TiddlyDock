@@ -24,7 +24,7 @@ function build({root,output,commit}) {
     fs.writeFileSync(path.join(output,path.basename(source)),content);
   }
   // The server side of the media part in one file; its page side is generated and committed.
-  fs.writeFileSync(path.join(output,'Media.js'),['MediaUpload','RangeRead','ResumableHost'].map(name=>fs.readFileSync(path.join(root,'src/media/server',name+'.js'),'utf8')).join('\n'));
+  fs.writeFileSync(path.join(output,'Media.js'),['MediaUpload','RangeRead','ResumableHost','Packs'].map(name=>fs.readFileSync(path.join(root,'src/media/server',name+'.js'),'utf8')).join('\n'));
   fs.copyFileSync(path.join(root,'src/MediaPage.js'),path.join(output,'MediaPage.js'));
   fs.writeFileSync(path.join(output,'ReleaseInfo.js'),
     'function dockReleaseInfo() { return ' + JSON.stringify({schema:1,commit}) + '; }\n');
