@@ -1,15 +1,25 @@
 /**
  * Who has the same wiki open in TiddlyDock, and has a newer version been saved?
  * Lives in the script cache for minutes: nothing in the wiki, on Drive or in a list.
- * A notice, never a lock. Email addresses go only between people whose opening of
- * this file was confirmed with edit access, and only if they have chosen to show them.
+ * A notice, never a lock. Names and email addresses go only between people whose opening
+ * of this file was confirmed with edit access, and not from those who have hidden them.
  */
 const DOCK_PRESENCE_PLACES=40,DOCK_PRESENCE_SECONDS=150;
 function dockPresenceKeys_(fileId) {return Array.from({length:DOCK_PRESENCE_PLACES},(_,i)=>'dock-open:'+fileId+':'+i);}
 function dockPresenceHidden_() {
-  // Hidden until the user ticks the box: the public privacy text must describe the
-  // sharing of addresses before it can be the other way round.
-  try {return PropertiesService.getUserProperties().getProperty('dock-presence-hidden')!=='no';}catch(_) {return true;}
+  // Shown unless the user has removed the tick. When in doubt: hidden.
+  try {return PropertiesService.getUserProperties().getProperty('dock-presence-hidden')==='yes';}catch(_) {return true;}
+}
+// The user's own name as Drive knows it. drive.file is enough; no profile scope.
+function dockUserName_() {
+  let cache=null;
+  try {
+    cache=CacheService.getUserCache();const known=cache.get('dock-user-name');if(known!==null)return known;
+    const response=UrlFetchApp.fetch('https://www.googleapis.com/drive/v3/about?fields='+encodeURIComponent('user(displayName)'),
+      {method:'get',muteHttpExceptions:true,headers:{Authorization:'Bearer '+ScriptApp.getOAuthToken()}});
+    const name=response.getResponseCode()===200?String(JSON.parse(response.getContentText('UTF-8')).user?.displayName||'').trim().slice(0,80):'';
+    cache.put('dock-user-name',name,name?21600:600);return name;
+  } catch(_) {try {cache.put('dock-user-name','',600);}catch(_) {}return '';}
 }
 function dockSetPresenceHidden(request) {
   const fileId=dockSessionFile_(request&&request.session);
@@ -20,7 +30,7 @@ function dockSetPresenceHidden(request) {
     const stored=cache.getAll(places.concat(saved))||{};
     Object.keys(stored).forEach(key=>{
       const note=JSON.parse(stored[key]);
-      if(note.user===me&&note.name)cache.put(key,JSON.stringify(Object.assign(note,{name:''})),key===saved?21600:DOCK_PRESENCE_SECONDS);
+      if(note.user===me&&note.name)cache.put(key,JSON.stringify(Object.assign(note,{name:'',person:''})),key===saved?21600:DOCK_PRESENCE_SECONDS);
     });
   } catch(_) {}
   return {ok:true};
@@ -29,7 +39,7 @@ function dockSetPresenceHidden(request) {
 function dockPresenceSaved_(fileId,sha,hidden) {
   try {
     const email=dockUser_();
-    CacheService.getScriptCache().put('dock-saved:'+fileId,JSON.stringify({sha,user:dockHash_(email),name:hidden?'':email}),21600);
+    CacheService.getScriptCache().put('dock-saved:'+fileId,JSON.stringify({sha,user:dockHash_(email),name:hidden?'':email,person:hidden?'':dockUserName_()}),21600);
   } catch(_) {}
 }
 function dockPresence(request) {
@@ -43,12 +53,12 @@ function dockPresence(request) {
   const places=keys.map(read).map(x=>x&&now-x.at<DOCK_PRESENCE_SECONDS*1000?x:null);
   // Two arriving at once may take the same place; the next call finds a free one.
   let mine=places.findIndex(x=>x&&x.tab===tab);if(mine<0)mine=places.indexOf(null);
-  const editing=session.edit===true&&request.editing===true;
+  const editing=session.edit===true&&request.editing===true,shown=session.edit===true&&request.hidden!==true;
   if(mine>=0)cache.put(keys[mine],JSON.stringify({tab,user:me,at:now,edit:session.edit===true,editing,
-    name:session.edit===true&&request.hidden!==true?email:'',title:editing?String(request.title||'').slice(0,100):''}),DOCK_PRESENCE_SECONDS);
+    name:shown?email:'',person:shown?dockUserName_():'',title:editing?String(request.title||'').slice(0,100):''}),DOCK_PRESENCE_SECONDS);
   // One's own closed tabs disappear a little sooner than other people's.
   const others=places.filter(x=>x&&x.tab!==tab&&!(x.user===me&&now-x.at>75000)).map(x=>({self:x.user===me,canEdit:x.edit,editing:x.editing,
-    name:session.edit===true?x.name:'',title:session.edit===true||x.user===me?x.title:''}));
+    name:session.edit===true?x.name:'',person:session.edit===true?x.person||'':'',title:session.edit===true||x.user===me?x.title:''}));
   // The note tells who saved; Drive decides whether this page is really behind.
   let saved=read(savedKey),newer=null;
   if(request.check===true||saved&&saved.sha!==baseSha) {
@@ -56,7 +66,7 @@ function dockPresence(request) {
       const sha=dockMetadataSha_(dockMetadata_(dockDriveRequest_(fileId,'metadata'),fileId));
       if(sha&&sha!==baseSha) {
         if(!saved||saved.sha!==sha)saved={};
-        newer={sha,self:saved.user===me,name:session.edit===true?saved.name||'':''};
+        newer={sha,self:saved.user===me,name:session.edit===true?saved.name||'':'',person:session.edit===true?saved.person||'':''};
       } else if(sha&&saved&&saved.sha!==sha)cache.remove(savedKey);
     } catch(_) {}
   }

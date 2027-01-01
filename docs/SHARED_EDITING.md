@@ -13,9 +13,9 @@ Google's script lock is shared by everybody who uses TiddlyDock. Until January 2
 
 `src/Presence.js` notes open tabs in the script cache for 150 seconds and the last save for 6 hours. Nothing is stored in the wiki or on Drive. A visible tab asks every 30 seconds with others present, otherwise every minute; hidden tabs are silent unless something is being edited. A possible newer version is always confirmed with Drive's own checksum before a notice is shown.
 
-No new OAuth scopes: the email comes from `userinfo.email` and the checksum from `drive.file`, both already in use.
+No new OAuth scopes: the email comes from `userinfo.email`; the checksum and the user's own display name (`about.get`) come with `drive.file`. Both were already in use. Without a name the email is shown.
 
-Email addresses are shown only between people who opened the file with edit access, and only for those who ticked the box (User Property `dock-presence-hidden`, `no` = shown). The public privacy text must describe this sharing before the default is changed.
+Names and email addresses are shown only between people who opened the file with edit access, and not for those who removed the tick (User Property `dock-presence-hidden`, `yes` = hidden). The public privacy text describes this; change them together.
 
 ## Tests
 

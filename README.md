@@ -31,9 +31,9 @@ Et almindeligt Drev-link uden `importUrl` åbner fortsat den eksisterende fil. F
 
 ### Flere i samme wiki / Several people in one wiki
 
-**Dansk.** TiddlyDock siger til, når en anden redigerer den wiki, du har åben, og når der er gemt en nyere udgave. Genindlæs da siden, før du selv redigerer. Tallet på TiddlyDock-knappen viser, hvor mange andre der har wikien åben. Sæt flueben ved **Vis min mail for andre, der kan redigere wikien** i menuen, hvis de andre skal kunne se, at det er dig. Læsere ser aldrig adresser. Beskeden kan være op til et minut forsinket; kontrollen ved gemning forhindrer stadig, at en nyere udgave overskrives.
+**Dansk.** TiddlyDock siger til, når en anden redigerer den wiki, du har åben, og når der er gemt en nyere udgave. Genindlæs da siden, før du selv redigerer. Tallet på TiddlyDock-knappen viser, hvor mange andre der har wikien åben. Andre med redigeringsadgang ser dit navn og din mail, så I kan aftale, hvem der redigerer. Fjern fluebenet ved **Vis mit navn og min mail for andre, der kan redigere wikien** i menuen, hvis du vil være anonym. Læsere ser hverken navn eller mail. Beskeden kan være op til et minut forsinket; kontrollen ved gemning forhindrer stadig, at en nyere udgave overskrives.
 
-**English.** TiddlyDock tells you when somebody else is editing the wiki you have open, and when a newer version has been saved. Reload the page before you edit. The number on the TiddlyDock button shows how many others have the wiki open. Tick **Show my email to others who can edit this wiki** in the menu if they should see that it is you. Readers never see addresses. The notice can be up to a minute late; the check when saving still prevents a newer version from being overwritten.
+**English.** TiddlyDock tells you when somebody else is editing the wiki you have open, and when a newer version has been saved. Reload the page before you edit. The number on the TiddlyDock button shows how many others have the wiki open. Others with edit access see your name and email, so that you can agree who edits. Untick **Show my name and email to others who can edit this wiki** in the menu to be anonymous. Readers see neither. The notice can be up to a minute late; the check when saving still prevents a newer version from being overwritten.
 
 ### Filer ved siden af wikien / Files beside the wiki
 

@@ -18,6 +18,7 @@ function harness(options = {}) {
   const calls = [];
   let released = 0;
   let wrote = false;
+  const own=new Map(),names={asked:0};
   const store=options.cache||new Map(),cache={get:k=>store.has(k)?store.get(k):null,getAll:l=>Object.fromEntries(l.filter(k=>store.has(k)).map(k=>[k,store.get(k)])),
     put:(k,v)=>{store.set(k,String(v));},remove:k=>{store.delete(k);}};
   const userProperties=options.userProperties||{};
@@ -26,7 +27,7 @@ function harness(options = {}) {
     ScriptApp: {getOAuthToken: () => 'test-only-token', getService: () => ({getUrl: () => 'https://example.invalid/exec'})},
     Session: {getEffectiveUser: () => ({getEmail: () => options.email || 'user@example.invalid'})},
     PropertiesService: {getUserProperties:()=>({getProperty:key=>userProperties[key]||null,setProperty:(key,value)=>{userProperties[key]=value;}}),getScriptProperties: () => ({getProperty: key => properties[key] || null,setProperty:(key,value)=>{properties[key]=value;}})},
-    CacheService:{getScriptCache:()=>{if(options.noCache)throw Error('No cache');return cache;}},
+    CacheService:{getUserCache:()=>{if(options.noCache)throw Error('No cache');return {get:k=>own.get(k)??null,put:(k,v)=>{own.set(k,v);}};},getScriptCache:()=>{if(options.noCache)throw Error('No cache');return cache;}},
     LockService: {getUserLock:()=>({tryLock:()=>true,releaseLock(){}}),getScriptLock: () => ({tryLock: () => options.lock !== false, releaseLock: () => released++})},
     Utilities: {
       getUuid:()=>crypto.randomUUID(),sleep(){},
@@ -44,6 +45,7 @@ function harness(options = {}) {
     },
     UrlFetchApp: {fetch(url, opts) {
       const parsed = new URL(url);
+      if(parsed.pathname==='/drive/v3/about'){names.asked++;return {getResponseCode:()=>options.userName?200:403,getContentText:()=>JSON.stringify({user:{displayName:options.userName}})};}
       const kind = opts.method === 'patch' ? 'upload' : parsed.searchParams.get('alt') === 'media' ? 'content' : 'metadata';
       const call = {kind, method: opts.method, fileId: parsed.pathname.split('/').pop(),
         sentBytes: opts.payload ? Buffer.byteLength(Buffer.from(opts.payload)) : 0, receivedBytes: 0, url, headers: opts.headers};
@@ -72,7 +74,7 @@ function harness(options = {}) {
   for (const name of ['src/DriveStore.js', 'src/Presence.js', 'migration/LegacyStatus.js', 'migration/LegacyApi.js']) {
     vm.runInContext(fs.readFileSync(path.join(root, name), 'utf8'), context, {filename: name});
   }
-  return {context, calls, store, current: (id=fileId) => files[id], released: () => released,
+  return {context, calls, store, names, current: (id=fileId) => files[id], released: () => released,
     request: data => ({fileId, baseSha: hash(options.current || html), encoding: 'plain', data})};
 }
 module.exports = {harness, fileId, html, hash};

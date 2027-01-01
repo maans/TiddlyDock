@@ -32,6 +32,7 @@ module.exports=function create({file,owner}){
   const res=(code,body='',headers={})=>({getResponseCode:()=>code,getAllHeaders:()=>headers,getBlob:()=>blob(body),getContentText:()=>Buffer.from(body).toString('utf8')});
   const json=(code,v,h)=>res(code,JSON.stringify(v),h),u=new URL(url),method=opts.method||'get';
   if(u.origin!=='https://www.googleapis.com')throw Error('Unexpected host');
+  if(u.pathname==='/drive/v3/about')return account.startsWith('anna')?json(200,{user:{displayName:'Anna Andersen'}}):json(403,{});
   if(u.pathname.endsWith('/files/generateIds'))return json(200,{ids:[newId()]});
   if(u.pathname.startsWith('/upload/drive/v3/files')&&u.searchParams.get('uploadType')==='resumable'){
    const key=u.searchParams.get('upload_id'),target=u.pathname.split('/')[5];
@@ -117,7 +118,7 @@ module.exports=function create({file,owner}){
   Session:{getEffectiveUser:email,getActiveUser:email},
   ScriptApp:{getOAuthToken:()=>bearer(account),getService:()=>({getUrl:()=>'https://script.google.com/macros/s/local/dev'})},
   PropertiesService:{getUserProperties:()=>store('user'),getScriptProperties:()=>store('script')},
-  CacheService:{getScriptCache:()=>cache},LockService:{getUserLock:()=>lock,getScriptLock:()=>lock},UrlFetchApp:{fetch,fetchAll:list=>list.map(x=>fetch(x.url,x))},
+  CacheService:{getUserCache:()=>({get:k=>cached.get(account+k)??null,put:(k,v)=>{cached.set(account+k,String(v));}}),getScriptCache:()=>cache},LockService:{getUserLock:()=>lock,getScriptLock:()=>lock},UrlFetchApp:{fetch,fetchAll:list=>list.map(x=>fetch(x.url,x))},
   Utilities:{getUuid:()=>crypto.randomUUID(),sleep(){},DigestAlgorithm:{SHA_256:1},Charset:{UTF_8:1},newBlob:blob,
    computeDigest:(_,b)=>signed(crypto.createHash('sha256').update(typeof b==='string'?b:Buffer.from(b)).digest()),
    computeHmacSha256Signature:(b,k)=>signed(crypto.createHmac('sha256',k).update(b).digest()),

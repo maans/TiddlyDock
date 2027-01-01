@@ -16,6 +16,7 @@ function dockBrowserRuntime_() {
   english["{navn} redigerer wikien lige nu."]="{navn} is editing this wiki right now.";
   english["Overvej kun at læse, til den anden er færdig. Ellers risikerer I, at den enes rettelser ikke kan gemmes."]="Consider only reading until they have finished. Otherwise one of you may be unable to save.";
   english["Du selv i en anden fane eller på en anden enhed"]="You, in another tab or on another device";
+  english["Gør det færdigt der først. Ellers kan nogle af dine rettelser måske ikke gemmes."]="Finish there first. Otherwise some of your changes may not be saved.";
   english["En anden bruger"]="Another user";
   english["Genindlæs"]="Reload";
   english["Luk"]="Close";
@@ -25,7 +26,7 @@ function dockBrowserRuntime_() {
   english["redigerer"]="editing";
   english["har wikien åben"]="has the wiki open";
   english["læser"]="reading";
-  english["Vis min mail for andre, der kan redigere wikien"]="Show my email to others who can edit this wiki";
+  english["Vis mit navn og min mail for andre, der kan redigere wikien"]="Show my name and email to others who can edit this wiki";
   english['Kopiér link']='Copy link';
   english['Til wikien, fx i en mail']='To this wiki, e.g. for an email';
   english['Linket er kopieret ✓']='Link copied ✓';
@@ -703,7 +704,7 @@ function dockBrowserRuntime_() {
 
     // Others with the same wiki open, and newer versions on Drive. Only notices:
     // whether a save is allowed is still decided by the version check when saving.
-    var others=[],newer=null,presenceHidden=context.presenceHidden!==false,wroteAt=0,touchedDrafts=Object.create(null),
+    var others=[],newer=null,presenceHidden=context.presenceHidden===true,wroteAt=0,touchedDrafts=Object.create(null),
         wasEditing=false,asking=false,askAgain=false,askChecked=false,askedAt=0,checkedAt=0,askFailures=0,closedNotice='',presenceTab='',
         presenceBox=null,presenceList=null,presenceCount=null;
     function noteDrafts(changes) {
@@ -745,7 +746,7 @@ function dockBrowserRuntime_() {
       } catch(error) {askFailures++;done();}
     }
     function fill(text,who,title) {return t(text).replace('{navn}',function(){return who;}).replace('{titel}',function(){return title;});}
-    function nameOf(person) {return person.self?t('Du selv i en anden fane eller på en anden enhed'):person.name||t('En anden bruger');}
+    function nameOf(person) {return person.self?t('Du selv i en anden fane eller på en anden enhed'):person.person||person.name||t('En anden bruger');}
     function presenceNotice() {
       if(newer) {
         var first=newer.self||newer.name?fill('{navn} har gemt en nyere udgave af wikien.',nameOf(newer),''):t('Der er gemt en nyere udgave af wikien på Drev.');
@@ -756,7 +757,7 @@ function dockBrowserRuntime_() {
       if(!writer||!context.canEdit)return null;
       return {key:'editing '+writer.name+writer.self,close:'Jeg læser bare',
         text:fill(writer.title?'{navn} redigerer »{titel}« lige nu.':'{navn} redigerer wikien lige nu.',nameOf(writer),writer.title)+' '+
-          t('Overvej kun at læse, til den anden er færdig. Ellers risikerer I, at den enes rettelser ikke kan gemmes.')};
+          t(writer.self?'Gør det færdigt der først. Ellers kan nogle af dine rettelser måske ikke gemmes.':'Overvej kun at læse, til den anden er færdig. Ellers risikerer I, at den enes rettelser ikke kan gemmes.')};
     }
     function part(parent,tag,text,css) {
       var e=document.createElement(tag);if(text)e.textContent=text;if(css)e.style.cssText=css;parent.appendChild(e);return e;
@@ -799,12 +800,12 @@ function dockBrowserRuntime_() {
       if(others.length)part(presenceList,'b',t('Åben hos andre lige nu'),'display:block;font-weight:600;margin-bottom:2px');
       others.forEach(function(person){
         var line=part(presenceList,'div','','padding:3px 0;overflow-wrap:anywhere'),name=part(line,person.name&&!person.self?'a':'span',nameOf(person),'color:#184450');
-        if(person.name&&!person.self){name.href='mailto:'+encodeURIComponent(person.name).replace('%40','@');name.target='_blank';name.rel='noopener noreferrer';}
+        if(person.name&&!person.self){name.href='mailto:'+encodeURIComponent(person.name).replace('%40','@');name.title=person.name;name.target='_blank';name.rel='noopener noreferrer';}
         part(line,'span',' · '+(person.editing?fill(person.title?'redigerer »{titel}«':'redigerer','',person.title):t(person.canEdit?'har wikien åben':'læser')));
       });
       if(!context.canEdit)return;
       var label=part(presenceList,'label','','display:flex;gap:7px;align-items:flex-start;margin-top:4px;font-size:12px;color:#55706a;cursor:pointer'),box=part(label,'input','','margin:2px 0 0');
-      box.type='checkbox';box.checked=!presenceHidden;part(label,'span',t('Vis min mail for andre, der kan redigere wikien'));
+      box.type='checkbox';box.checked=!presenceHidden;part(label,'span',t('Vis mit navn og min mail for andre, der kan redigere wikien'));
       box.onchange=function(){
         presenceHidden=!box.checked;
         window.google.script.run.withSuccessHandler(function(){}).withFailureHandler(function(){}).dockSetPresenceHidden({session:context.session,hidden:presenceHidden});
