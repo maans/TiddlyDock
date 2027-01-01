@@ -475,6 +475,20 @@ function dockBrowserRuntime_() {
     // Keep references to immutable TiddlyWiki tiddlers: this avoids copying
     // the large repertoire/plugins, and permits exact field comparisons.
     var knownDraftTitles = Object.create(null);
+    function rememberDraft(title) {
+      knownDraftTitles[title] = true;
+      try { knownDraftTitles[encodeURIComponent(title)] = true; } catch (_) {}
+    }
+    // A plugin may keep a system tiddler beside a draft, named by the draft's own
+    // title ("$:/…/recording-sync/Draft%20of%20'X'"). It comes and goes with the
+    // draft, so opening and cancelling an edit must not save the wiki.
+    function belongsToDraft(title) {
+      if (title.indexOf('$:/') !== 0) return false;
+      for (var at = title.indexOf('/',3); at >= 0; at = title.indexOf('/',at + 1)) {
+        if (knownDraftTitles[title.slice(at + 1)]) return true;
+      }
+      return false;
+    }
     function isTransient(title, current, previous) {
       if (title === '$:/StoryList' || title === '$:/HistoryList' ||
           title === '$:/isEncrypted' || title === '$:/UploadName' ||
@@ -482,8 +496,8 @@ function dockBrowserRuntime_() {
       // Exactly as in the AniMus pack beside the wiki, so it is not saved in the wiki.
       if (current && $tw.animusPacks && $tw.animusPacks.held(title)) return true;
       function isDraft(t) { return !!(t && t.fields && t.fields['draft.of']); }
-      if (isDraft(current) || isDraft(previous)) knownDraftTitles[title] = true;
-      return !!knownDraftTitles[title];
+      if (isDraft(current) || isDraft(previous)) rememberDraft(title);
+      return !!knownDraftTitles[title] || belongsToDraft(title);
     }
     function sameValue(a,b) {
       if (a === b) return true;
@@ -505,6 +519,10 @@ function dockBrowserRuntime_() {
     }
     function snapshot() {
       var map = Object.create(null);
+      // Drafts first: what belongs to them may come earlier in the wiki.
+      wiki.each(function (tiddler,title) {
+        if (tiddler && tiddler.fields && tiddler.fields['draft.of']) rememberDraft(title);
+      });
       wiki.each(function (tiddler,title) {
         if (!isTransient(title,tiddler,null)) map[title] = tiddler;
       });
@@ -727,7 +745,7 @@ function dockBrowserRuntime_() {
     function noteDrafts(changes) {
       Object.keys(changes).forEach(function(title){
         var fields=(wiki.getTiddler(title)||{}).fields;
-        if(fields&&fields['draft.of'])touchedDrafts[title]=true;
+        if(fields&&fields['draft.of']){touchedDrafts[title]=true;rememberDraft(title);}
       });
       noteEditing();
     }

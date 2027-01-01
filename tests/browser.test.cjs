@@ -24,6 +24,7 @@ function browser(options={}) {
  vm.runInContext(fs.readFileSync(path.join(__dirname,'../src/Browser.js'),'utf8'),context);context.dockBrowserRuntime_();
  return {context,pending,mediaPending,timers,nodes,nativeSave,downloads,downloadSaver,
   edit(name,text,fields={}){tiddlers[name]={fields:{title:name,text,...fields}};if(listener)listener({[name]:{normal:true}});},
+  remove(name){delete tiddlers[name];if(listener)listener({[name]:{normal:true,deleted:true}});},
   hasSaveListener:()=>typeof listener==='function',
   async idle(){const entry=[...timers.entries()].find(([,x])=>x.delay===1000);assert.ok(entry);timers.delete(entry[0]);entry[1].fn();await Promise.resolve();await Promise.resolve();},
   state:()=>context.tiddlyDockState()};
@@ -106,6 +107,14 @@ test('stale-file conflict blocks further uploads and preserves dirty state',asyn
 test('draft and navigation changes do not start autosave; read-only mode never uploads',async()=>{
  const b=browser();b.edit("Draft of A",'draft',{'draft.of':'A'});b.edit('$:/StoryList','navigation');assert.equal(b.state().pending,false);assert.equal(b.timers.size,0);
  const r=browser({readOnly:true});r.edit('A','local');await r.idle();assert.equal(r.pending.length,0);assert.equal(r.state().status,'read-only');
+});
+test('what a plugin keeps beside a draft does not save the wiki, but the finished tune does',async()=>{
+ const draft="Draft of 'En/Blues'",side='$:/huwiki/abc/recording-sync/'+encodeURIComponent(draft),plain='$:/huwiki/abc/bends/'+draft;
+ // One left from earlier lies before its draft in the wiki.
+ const b=browser({initialTiddlers:[{title:'A',text:'x'},{title:side,text:'old'},{title:draft,text:'d','draft.of':'En/Blues'}]});
+ for(const title of [side,plain]){b.edit(title,'helper');assert.equal(b.state().pending,false,title);}
+ b.remove(draft);b.remove(side);b.remove(plain);assert.equal(b.state().pending,false);assert.equal(b.timers.size,0);assert.equal(b.pending.length,0);
+ b.edit('$:/huwiki/abc/recording-sync/En%2FBlues','real');assert.equal(b.state().pending,true);await b.idle();assert.equal(b.pending.length,1);
 });
 test('unconfirmed response keeps dirty content; installing twice does not add another controller',async()=>{
  const b=browser(),count=b.nodes.length;b.context.dockBrowserRuntime_();assert.equal(b.nodes.length,count);
