@@ -799,9 +799,10 @@ function dockBrowserRuntime_() {
     }
     // The name, as a link for writing to the person when the address is known. It opens
     // Gmail with the account used here, not whatever mail program the computer starts.
+    // Without /u/ Gmail ignores the account and takes the first one signed in.
     function personName(parent,person,css) {
       var mail=person.name&&!person.self,e=part(parent,mail?'a':'span',nameOf(person),css);
-      if(mail){e.href='https://mail.google.com/mail/?'+(context.account?'authuser='+encodeURIComponent(context.account)+'&':'')+'view=cm&fs=1&to='+encodeURIComponent(person.name);e.title=person.name;e.target='_blank';e.rel='noopener noreferrer';}
+      if(mail){e.href='https://mail.google.com/mail/u/?'+(context.account?'authuser='+encodeURIComponent(context.account)+'&':'')+'view=cm&fs=1&to='+encodeURIComponent(person.name);e.title=person.name;e.target='_blank';e.rel='noopener noreferrer';}
       return e;
     }
     function placePresence() {
