@@ -759,17 +759,23 @@ function dockBrowserRuntime_() {
     function presenceNotice() {
       if(newer) {
         var first=newer.self||newer.name?fill('{navn} har gemt en nyere udgave af wikien.',nameOf(newer),''):t('Der er gemt en nyere udgave af wikien på Drev.');
-        return {key:'newer '+newer.sha,strong:true,reload:true,close:'Luk',text:first+' '+t(!context.canEdit?'Genindlæs siden for at se den.':
+        return {key:'newer '+newer.sha,who:newer,strong:true,reload:true,close:'Luk',text:first+' '+t(!context.canEdit?'Genindlæs siden for at se den.':
           hasUnsaved()?'Dine rettelser her kan ikke gemmes oven i den. Hent din egen kopi med Gem-knappen, før du genindlæser.':'Genindlæs siden, før du redigerer.')};
       }
       var writer=others.filter(function(x){return x.editing;})[0];
       if(!writer||!context.canEdit)return null;
-      return {key:'editing '+writer.name+writer.self,close:'Jeg læser bare',
+      return {key:'editing '+writer.name+writer.self,who:writer,close:'Jeg læser bare',
         text:fill(writer.title?'{navn} redigerer »{titel}« lige nu.':'{navn} redigerer wikien lige nu.',nameOf(writer),writer.title)+' '+
           t(writer.self?'Gør det færdigt der først. Ellers kan nogle af dine rettelser måske ikke gemmes.':'Overvej kun at læse, til den anden er færdig. Ellers risikerer I, at den enes rettelser ikke kan gemmes.')};
     }
     function part(parent,tag,text,css) {
       var e=document.createElement(tag);if(text)e.textContent=text;if(css)e.style.cssText=css;parent.appendChild(e);return e;
+    }
+    // The name, as a link for writing to the person when the address is known.
+    function personName(parent,person,css) {
+      var mail=person.name&&!person.self,e=part(parent,mail?'a':'span',nameOf(person),css);
+      if(mail){e.href='mailto:'+encodeURIComponent(person.name).replace('%40','@');e.title=person.name;e.target='_blank';e.rel='noopener noreferrer';}
+      return e;
     }
     function placePresence() {
       if(presenceBox)presenceBox.style.bottom=(24+(indicator.offsetHeight||28))+'px';
@@ -787,7 +793,9 @@ function dockBrowserRuntime_() {
           presenceBox.setAttribute('data-shown',shown);presenceBox.textContent='';
           presenceBox.style.cssText='position:fixed;right:12px;box-sizing:border-box;max-width:min(370px,calc(100vw - 24px));z-index:2147483640;padding:11px 13px;border-radius:10px;'+
             'font:14px/1.45 system-ui,sans-serif;box-shadow:0 4px 16px #0003;border:1px solid '+(notice.strong?'#dec37a;background:#fff8e8;color:#633c00':'#b9cdd6;background:#f3f8fb;color:#183d4c');
-          part(presenceBox,'div',notice.text,'overflow-wrap:anywhere');
+          var words=part(presenceBox,'div','','overflow-wrap:anywhere'),who=nameOf(notice.who),linked=notice.who.name&&notice.text.indexOf(who)===0;
+          if(linked)personName(words,notice.who,'color:inherit;font-weight:600;text-decoration:underline');
+          part(words,'span',linked?notice.text.slice(who.length):notice.text);
           var row=part(presenceBox,'div','','display:flex;gap:8px;margin-top:8px;flex-wrap:wrap'),look='box-sizing:border-box;min-height:36px;padding:7px 13px;border-radius:8px;font:14px/1.45 system-ui,sans-serif;text-decoration:none;cursor:pointer;';
           if(notice.reload) {
             var reload=part(row,'a',t('Genindlæs'),look+'background:#184450;color:#fff;border:1px solid #184450');
@@ -808,8 +816,7 @@ function dockBrowserRuntime_() {
       presenceList.textContent='';
       if(others.length)part(presenceList,'b',t('Åben hos andre lige nu'),'display:block;font-weight:600;margin-bottom:2px');
       others.forEach(function(person){
-        var line=part(presenceList,'div','','padding:3px 0;overflow-wrap:anywhere'),name=part(line,person.name&&!person.self?'a':'span',nameOf(person),'color:#184450');
-        if(person.name&&!person.self){name.href='mailto:'+encodeURIComponent(person.name).replace('%40','@');name.title=person.name;name.target='_blank';name.rel='noopener noreferrer';}
+        var line=part(presenceList,'div','','padding:3px 0;overflow-wrap:anywhere');personName(line,person,'color:#184450');
         part(line,'span',' · '+(person.editing?fill(person.title?'redigerer »{titel}«':'redigerer','',person.title):t(person.canEdit?'har wikien åben':'læser')));
       });
       if(!context.canEdit)return;
