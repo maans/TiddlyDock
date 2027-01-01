@@ -797,10 +797,11 @@ function dockBrowserRuntime_() {
     function part(parent,tag,text,css) {
       var e=document.createElement(tag);if(text)e.textContent=text;if(css)e.style.cssText=css;parent.appendChild(e);return e;
     }
-    // The name, as a link for writing to the person when the address is known.
+    // The name, as a link for writing to the person when the address is known. It opens
+    // Gmail with the account used here, not whatever mail program the computer starts.
     function personName(parent,person,css) {
       var mail=person.name&&!person.self,e=part(parent,mail?'a':'span',nameOf(person),css);
-      if(mail){e.href='mailto:'+encodeURIComponent(person.name).replace('%40','@');e.title=person.name;e.target='_blank';e.rel='noopener noreferrer';}
+      if(mail){e.href='https://mail.google.com/mail/?'+(context.account?'authuser='+encodeURIComponent(context.account)+'&':'')+'view=cm&fs=1&to='+encodeURIComponent(person.name);e.title=person.name;e.target='_blank';e.rel='noopener noreferrer';}
       return e;
     }
     function placePresence() {
