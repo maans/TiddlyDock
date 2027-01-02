@@ -81,7 +81,7 @@ const started=Object.fromEntries(['Blues','Vals','Polka','Marked','Tags','Gammel
  // ---- The same tiddler open for editing ----
  await a.open();await b.open();n=fetches();await a.edit('Polka');await a.page.waitForTimeout(400);await b.edit('Polka');
  await b.lock.getByText('Anna Andersen er allerede ved at redigere »Polka«.').waitFor();await b.shot('m4-laas');assert.equal(await a.lock.count(),0);assert.equal(fetches()-n,0);
- await b.lock.getByRole('button',{name:'Luk min redigering'}).click();assert.equal(await b.lock.count(),0);assert.equal(await b.text("Draft of 'Polka'"),null);await b.page.locator('.tc-tiddler-frame[data-tiddler-title="Polka"]').waitFor();
+ await b.lock.getByRole('button',{name:'Luk min redigering'}).click();assert.equal(await b.lock.count(),0);assert.equal(await b.text("Draft of 'Polka'"),null);await b.page.locator('.tc-tiddler-frame[data-tiddler-title="Polka"]').first().waitFor();
  assert.equal((await b.state()).pending,false);ok('the second one is stopped before writing, the first one is not disturbed, and it takes no calls to Drive');
  await b.edit('Polka');await b.lock.getByRole('button',{name:'Redigér alligevel'}).click();await b.type('Polka','Bos polka');
  await a.type('Polka','Annas polka');await a.tick();await a.saved();

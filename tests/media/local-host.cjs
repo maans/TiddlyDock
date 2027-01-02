@@ -24,7 +24,7 @@ module.exports=function create({file,owner}){
   const folder=f.mimeType==='application/vnd.google-apps.folder';
   return {id,name:f.name,mimeType:f.mimeType,parents:f.parents,trashed:false,appProperties:f.appProperties,shared:!!f.shared,ownedByMe:f.ownedByMe!==false&&(f.by||owner)===account,permissions:permissions(f),version:String(f.version),
    ...(folder?{}:{size:String(f.data.length),sha256Checksum:sha(f.data)}),
-   capabilities:{canEdit:true,canModifyContent:true,canAddChildren:folder,canDownload:!folder}};
+   capabilities:{canEdit:!(f.readers||[]).includes(account),canModifyContent:true,canAddChildren:folder,canDownload:!folder}};
  }
  function fetch(url,opts={}){
   if(opts.headers.Origin&&refuseOrigin)throw Error('Attribute provided with invalid value: Header:Origin');

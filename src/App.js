@@ -60,7 +60,7 @@ function dockSaveSession(request) {
   if (!request) throw new Error('Mangler wiki-session.');
   const started=Date.now(),fileId=dockSessionFile_(request.session),sessionMs=Date.now()-started;
   const result=dockSaveWiki(Object.assign({},request,{fileId}));
-  if(result.ok)dockPresenceSaved_(fileId,result.baseSha,request.hidden===true);
+  if(result.ok)dockPresenceSaved_(fileId,result.baseSha,request.hidden===true,request.messages);
   if(result.metrics && result.metrics.timings) {result.metrics.timings.sessionMs=sessionMs;result.metrics.timings.applicationMs=Date.now()-started;}
   return result;
 }
@@ -144,7 +144,7 @@ function dockOpenWiki(request) {
     const sourceTiddlerTitles=kind==='tiddlywiki'?dockWikiSourceTitles_(source):null;
     try {dockRememberFile_(fileId,meta.name,kind,false);}catch(_){}
     const context=kind==='tiddlywiki'?{session:dockIssueSession_(fileId,canEdit),...dockUserChoices_(fileId),baseAt:started,baseSha:baseSha,
-      fileId,name:String(meta.name || 'wiki.html'),canEdit,waitMs:1000,account:dockUser_(),appUrl:dockAccountUrl_(),sourceTiddlerTitles}:null;
+      fileId,name:String(meta.name || 'wiki.html'),canEdit,waitMs:1000,account:dockUser_(),ownedByMe:meta.ownedByMe===true,userKey:dockSign_('name:'+fileId+':'+dockUser_()).slice(0,16),appUrl:dockAccountUrl_(),sourceTiddlerTitles}:null;
     const html=kind==='tiddlywiki'?dockPrepareHtml_(blob,context):source;
     timings.prepareMs=Date.now()-prepareStarted;
     const transportStarted=Date.now();

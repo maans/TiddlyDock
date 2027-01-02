@@ -39,10 +39,13 @@ function dockSetPresenceHidden(request) {
   return {ok:true};
 }
 // Called after a confirmed save. Must never make that save look failed.
-function dockPresenceSaved_(fileId,sha,hidden) {
+// messages: new comments in that save, so others hear of them before they fetch anything.
+function dockPresenceSaved_(fileId,sha,hidden,messages) {
   try {
-    const email=dockUser_();
-    CacheService.getScriptCache().put('dock-saved:'+fileId,JSON.stringify({sha,user:dockHash_(email),name:hidden?'':email,person:hidden?'':dockUserName_(),at:Date.now()}),21600);
+    const email=dockUser_(),cache=CacheService.getScriptCache(),key='dock-saved:'+fileId;
+    const text=x=>String(x||'').slice(0,100),added=(Array.isArray(messages)?messages:[]).slice(-10).map(x=>({id:text(x&&x.id),by:text(x&&x.by),to:text(x&&x.to)})).filter(x=>x.id&&x.to);
+    let before=[];try {before=JSON.parse(cache.get(key)||'null')?.messages||[];}catch(_) {}
+    cache.put(key,JSON.stringify({sha,messages:before.concat(added).slice(-10),user:dockHash_(email),name:hidden?'':email,person:hidden?'':dockUserName_(),at:Date.now()}),21600);
   } catch(_) {}
 }
 function dockPresence(request) {
@@ -73,13 +76,13 @@ function dockPresence(request) {
   // Changes made outside TiddlyDock are only found now and then, and always when saving.
   let saved=read(savedKey),newer=null;
   if(saved&&saved.sha!==baseSha&&saved.at>Number(request.baseAt||Infinity)) {
-    newer={sha:saved.sha,self:saved.user===me,name:session.edit===true?saved.name||'':'',person:session.edit===true?saved.person||'':''};
+    newer={sha:saved.sha,messages:saved.messages||[],self:saved.user===me,name:session.edit===true?saved.name||'':'',person:session.edit===true?saved.person||'':''};
   } else if(request.check===true) {
     try {
       const sha=dockMetadataSha_(dockMetadata_(dockDriveRequest_(fileId,'metadata'),fileId));
       if(sha&&sha!==baseSha) {
         if(!saved||saved.sha!==sha)saved={};
-        newer={sha,self:saved.user===me,name:session.edit===true?saved.name||'':'',person:session.edit===true?saved.person||'':''};
+        newer={sha,messages:saved.messages||[],self:saved.user===me,name:session.edit===true?saved.name||'':'',person:session.edit===true?saved.person||'':''};
       } else if(sha&&saved&&saved.sha!==sha)cache.remove(savedKey);
     } catch(_) {}
   }

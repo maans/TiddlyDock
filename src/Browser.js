@@ -113,6 +113,31 @@ function dockBrowserRuntime_() {
   english['Skriv en note']='Write a note';
   english['Åbn']='Open';
   english['Fjern tagget fra en wiki, hvis den ikke skal stå her. Andre wikier kan tilføjes i hånden: giv en tiddler samme tag og et felt, der hedder url.']='Remove the tag from a wiki to leave it out of this list. Other wikis can be added by hand: give a tiddler the same tag and a field called url.';
+  english["Kommentarer"]="Comments";
+  english["Føj til denne wiki"]="Add to this wiki";
+  english["Skjult for dig"]="Hidden for you";
+  english["Deaktiveret for alle"]="Disabled for everyone";
+  english["Skjul kommentarer"]="Hide comments";
+  english["Vis kommentarer"]="Show comments";
+  english["Kun for dig"]="Only for you";
+  english["Deaktivér kommentarer"]="Disable comments";
+  english["Aktivér kommentarer"]="Enable comments";
+  english["Afinstallér plugin"]="Uninstall plugin";
+  english["For alle"]="For everyone";
+  english["For alle · beskederne bevares"]="For everyone · messages are kept";
+  english["Henter fra Forge …"]="Fetching from Forge …";
+  english["Kunne ikke hentes fra Forge. Prøv igen."]="Could not be fetched from Forge. Try again.";
+  english["Kræver TiddlyWiki {version} eller nyere"]="Requires TiddlyWiki {version} or later";
+  english["Wikien har allerede et andet kommentarplugin"]="This wiki already has another comments plugin";
+  english["Vil du føje kommentarer til wikien? Det gælder for alle, der bruger den. Wikien gemmes og genindlæses."]="Add comments to this wiki? It applies to everyone who uses it. The wiki is saved and reloaded.";
+  english["Vil du aktivere kommentarer for alle? Wikien gemmes og genindlæses."]="Enable comments for everyone? The wiki is saved and reloaded.";
+  english["Vil du deaktivere kommentarer for alle? Beskederne bevares. Wikien gemmes og genindlæses."]="Disable comments for everyone? The messages are kept. The wiki is saved and reloaded.";
+  english["Vil du afinstallere kommentarer for alle? Beskederne bevares som almindelige tiddlere og kommer frem igen, hvis du installerer pluginet senere. Wikien gemmes og genindlæses."]="Uninstall comments for everyone? The messages are kept as ordinary tiddlers and come back if you install the plugin later. The wiki is saved and reloaded.";
+  english["{navn} har skrevet en besked til »{titel}«."]="{navn} wrote a message on “{titel}”.";
+  english["Der er en ny besked til »{titel}«."]="There is a new message on “{titel}”.";
+  english["{antal} nye beskeder, senest til »{titel}«."]="{antal} new messages, most recently on “{titel}”.";
+  english["Vis"]="Show";
+  english["besked til »{titel}«"]="message on “{titel}”";
   function t(text){
     var language=window.__TIDDLYDOCK_LANGUAGE__||'en';
     if(window.$tw&&$tw.wiki&&$tw.wiki.getTiddlerText)language=/^\$:\/languages\/da(?:-|$)/i.test($tw.wiki.getTiddlerText('$:/language')||'')?'da':'en';
@@ -259,6 +284,7 @@ function dockBrowserRuntime_() {
     toolbarToggle.appendChild(dockIcon);
     function setToolbarExpanded(expanded){
       if(expanded&&copyReady)copyReady();
+      if(expanded&&drawComments&&commentsBox&&!commentsBusy){commentsOpen=false;drawComments();}
       toolbarContent.hidden=!expanded;
       toolbarContent.style.display=expanded?'flex':'none';
       toolbarToggle.setAttribute('aria-expanded',String(expanded));
@@ -287,6 +313,11 @@ function dockBrowserRuntime_() {
       '#tiddlydock-toolbar-content>a:hover{background:#eef5f2}'+
       '#tiddlydock-toolbar .dock-wikis{display:block;box-sizing:border-box;flex:none;min-height:36px;margin:0 -2px;padding:6px 7px;border:0;border-radius:8px;background:none;color:#184450;font:inherit;text-align:left;cursor:pointer}'+
       '#tiddlydock-toolbar .dock-wikis:hover{background:#eef5f2}'+
+      '#tiddlydock-toolbar .dock-comments{position:relative;width:calc(100% + 4px);padding-right:28px}'+
+      '#tiddlydock-toolbar .dock-comments[aria-expanded]::after{content:"";position:absolute;right:12px;top:50%;width:6px;height:6px;margin-top:-5px;border:solid #55706a;border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}'+
+      '#tiddlydock-toolbar .dock-comments[aria-expanded="true"]::after{margin-top:-1px;transform:rotate(225deg)}'+
+      '#tiddlydock-toolbar .dock-choices{margin:0 0 4px 7px;padding-left:6px;border-left:2px solid #d5e0dc}'+
+      '#tiddlydock-toolbar .dock-choices .dock-wikis{width:calc(100% + 2px)}'+
       '#tiddlydock-toolbar .dock-copy{display:flex;align-items:center;gap:10px;box-sizing:border-box;flex:none;width:100%;min-height:48px;margin:0 0 4px;padding:7px 11px;border:0;border-radius:8px;background:#184450;color:#fff;font:13px/1.35 system-ui;text-align:left;cursor:pointer}'+
       '#tiddlydock-toolbar .dock-copy:hover{background:#0f5b52}'+
       '#tiddlydock-toolbar .dock-copy:focus-visible{outline:3px solid #7fc4b4;outline-offset:1px}'+
@@ -409,6 +440,88 @@ function dockBrowserRuntime_() {
     };
     labelWikis();
     if(context.canEdit)toolbarContent.appendChild(wikisButton);
+    // ---- Comments ----
+    // The plugin is Forge's own and knows nothing about TiddlyDock. Here it is only fetched,
+    // switched and hidden. Messages are ordinary tiddlers, saved and merged like all others.
+    var COMMENTS='$:/plugins/huwiki/collaboration',COMMENTS_OFF='$:/config/Plugins/Disabled/'+COMMENTS,
+        COMMENTS_URL='https://forge.xn--mns-ula.dk/plugins/collaboration/dist/plugin.json',
+        commentsKey='tiddlydock:comments-hidden:'+context.account+':'+context.fileId,
+        commentsBusy=false,commentsOpen=false,commentsHidden=false,commentsStyle=null,commentsShown='';
+    try{commentsHidden=localStorage.getItem(commentsKey)==='yes';}catch(_){}
+    var commentsBox=document.createElement('div'),commentsButton=document.createElement('button'),commentsChoices=document.createElement('div');
+    commentsBox.id='tiddlydock-comments';commentsButton.type='button';commentsButton.className='dock-wikis dock-comments';
+    commentsChoices.id='tiddlydock-comments-choices';commentsChoices.className='dock-choices';
+    commentsBox.appendChild(commentsButton);commentsBox.appendChild(commentsChoices);
+    function commentsState(){return !wiki.tiddlerExists(COMMENTS)?'none':wiki.getTiddlerText(COMMENTS_OFF,'no').trim()==='yes'?'off':'on';}
+    function twoLines(button,title,detail){button.textContent='';part(button,'span',title,'display:block');return part(button,'span',detail,'display:block;font-size:11px;color:#55706a');}
+    // Only in this page and this browser. Nothing is written in the wiki.
+    function hideComments(){
+      if(!commentsStyle){commentsStyle=document.createElement('style');commentsStyle.id='tiddlydock-comments-hidden';(document.head||document.body).appendChild(commentsStyle);}
+      var tab='button[data-tab-title="'+COMMENTS+'/sidebar"]';
+      commentsStyle.textContent=commentsHidden?'.hu-comments-segment,.hu-comments,.hu-comment-button,.hu-comment-compose,.hu-is-comment-header,.forge-comment-status,.forge-comment-notice,.forge-comment-badge,'+tab+'{display:none!important}':'';
+      // Do not leave the sidebar on a tab that can no longer be seen.
+      var chosen=commentsHidden&&document.querySelector(tab+'[aria-selected="true"]'),first=chosen&&chosen.parentNode.querySelector('button:not([data-tab-title="'+COMMENTS+'/sidebar"])');
+      if(first)first.click();
+    }
+    function commentsChanged(change){
+      change();commentsOpen=false;drawComments();
+      // TiddlyWiki reports the change a moment later; then there is something to save first.
+      setTimeout(reloadWiki,100);
+    }
+    function installComments(){
+      if(Object.keys($tw.wiki.pluginInfo||{}).concat(wiki.allTitles()).some(function(title){return title==='$:/plugins/tiddlywiki/comments';})&&wiki.getTiddlerText('$:/config/Plugins/Disabled/$:/plugins/tiddlywiki/comments','no')!=='yes'){drawComments(t('Wikien har allerede et andet kommentarplugin'));return;}
+      if(!window.confirm(t('Vil du føje kommentarer til wikien? Det gælder for alle, der bruger den. Wikien gemmes og genindlæses.')))return;
+      var stop=window.AbortController?new AbortController():null,clock=setTimeout(function(){if(stop)stop.abort();},20000);
+      commentsBusy=true;drawComments(t('Henter fra Forge …'));
+      window.fetch(COMMENTS_URL,{cache:'no-cache',credentials:'omit',referrerPolicy:'no-referrer',signal:stop?stop.signal:undefined}).then(function(answer){
+        if(!answer.ok)throw Error('HTTP '+answer.status);return answer.json();
+      }).then(function(plugin){
+        if(!plugin||plugin.title!==COMMENTS||plugin['plugin-type']!=='plugin'||!plugin.version||!JSON.parse(plugin.text).tiddlers)throw Error('Unexpected plugin');
+        var needs=String(plugin['core-version']||'').replace(/^\D*/,'');
+        commentsBusy=false;
+        if(needs&&!$tw.utils.checkVersions($tw.version,needs)){drawComments(t('Kræver TiddlyWiki {version} eller nyere').replace('{version}',needs));return;}
+        if(commentsState()!=='none'){drawComments();return;} // Somebody else was first.
+        commentsChanged(function(){wiki.deleteTiddler(COMMENTS_OFF);wiki.addTiddler(new $tw.Tiddler(plugin));});
+      }).catch(function(){commentsBusy=false;drawComments(t('Kunne ikke hentes fra Forge. Prøv igen.'));}).then(function(){clearTimeout(clock);});
+    }
+    function toggleHidden(){
+      commentsHidden=!commentsHidden;
+      try{if(commentsHidden)localStorage.setItem(commentsKey,'yes');else localStorage.removeItem(commentsKey);}catch(_){}
+      hideComments();drawComments();
+    }
+    function drawComments(message){
+      var state=commentsState(),edit=context.canEdit;
+      // A reader can only hide what is there.
+      commentsBox.style.display=state==='none'&&!edit||state==='off'&&!edit?'none':'block';
+      var folds=edit&&state!=='none';if(!folds)commentsOpen=false;
+      var shown=[t('Kommentarer'),state,commentsHidden,commentsOpen,message||'',commentsBusy].join('|');
+      if(shown===commentsShown)return;commentsShown=shown;
+      var line=edit?twoLines(commentsButton,t('Kommentarer'),message||(state==='none'?t('Føj til denne wiki'):state==='off'?t('Deaktiveret for alle'):commentsHidden?t('Skjult for dig'):'')):twoLines(commentsButton,t(commentsHidden?'Vis kommentarer':'Skjul kommentarer'),t('Kun for dig'));
+      line.setAttribute('role','status');
+      commentsButton.disabled=commentsBusy;
+      if(folds){commentsButton.setAttribute('aria-expanded',String(commentsOpen));commentsButton.setAttribute('aria-controls',commentsChoices.id);}
+      else {commentsButton.removeAttribute('aria-expanded');commentsButton.removeAttribute('aria-controls');}
+      var active=document.activeElement,focused=active&&active.parentNode===commentsChoices?active.getAttribute('data-choice'):null;
+      commentsChoices.textContent='';commentsChoices.style.display=commentsOpen?'block':'none';
+      if(!commentsOpen)return;
+      function choice(id,title,detail,run){
+        var b=part(commentsChoices,'button','','');b.type='button';b.className='dock-wikis';b.setAttribute('data-choice',id);twoLines(b,t(title),t(detail));b.onclick=run;
+        if(focused===id)b.focus();
+      }
+      function ask(text,change){return function(){if(window.confirm(t(text)))commentsChanged(change);};}
+      if(state==='on') {
+        choice('hide',commentsHidden?'Vis kommentarer':'Skjul kommentarer','Kun for dig',toggleHidden);
+        choice('switch','Deaktivér kommentarer','For alle · beskederne bevares',ask('Vil du deaktivere kommentarer for alle? Beskederne bevares. Wikien gemmes og genindlæses.',function(){wiki.addTiddler({title:COMMENTS_OFF,text:'yes'});}));
+      } else choice('switch','Aktivér kommentarer','For alle',ask('Vil du aktivere kommentarer for alle? Wikien gemmes og genindlæses.',function(){wiki.deleteTiddler(COMMENTS_OFF);}));
+      choice('remove','Afinstallér plugin','For alle · beskederne bevares',ask('Vil du afinstallere kommentarer for alle? Beskederne bevares som almindelige tiddlere og kommer frem igen, hvis du installerer pluginet senere. Wikien gemmes og genindlæses.',function(){wiki.deleteTiddler(COMMENTS);wiki.deleteTiddler(COMMENTS_OFF);}));
+    }
+    commentsButton.onclick=function(){
+      if(commentsBusy)return;
+      if(!context.canEdit){toggleHidden();return;}
+      if(commentsState()==='none'){installComments();return;}
+      commentsOpen=!commentsOpen;drawComments();
+    };
+    drawComments();if(commentsHidden)hideComments();toolbarContent.appendChild(commentsBox);
     var entry=document.createElement('a');entry.id='dockCompanionLink';entry.textContent=t("Opretter genvej …");
     toolbarContent.appendChild(entry);
     // The launcher and menu overlay the wiki without changing its layout.
@@ -528,6 +641,7 @@ function dockBrowserRuntime_() {
     // Prevent its *own* autosave from triggering a download after every edit.
     $tw.config.disableAutoSave = true;
 
+    var USER_NAME='$:/status/UserName';
     var editSeq = 0, savedSeq = 0, busy = false, due = false,
         blocked = false, retryCount = 0, lastAckAt = 0, idleTimer = null,
         retryTimer = null, lastEditAt = 0, waitMs = Math.max(800,Math.min(5000,context.waitMs || 1000)),
@@ -845,7 +959,7 @@ function dockBrowserRuntime_() {
         phases.serializeMs=Date.now()-stepAt;stepAt=Date.now();
         var payload = await packHtml(html);
         phases.compressMs=Date.now()-stepAt;phases.rpcStartedAt=Date.now();
-        payload.baseSha = baseSha;payload.hidden = presenceHidden;
+        payload.baseSha = baseSha;payload.hidden = presenceHidden;payload.messages = newMessages(phases.sent);
         window.google.script.run
           .withSuccessHandler(function (result) { afterCall(result, seq, sentSnapshot,phases); })
           .withFailureHandler(function (error) {
@@ -860,12 +974,13 @@ function dockBrowserRuntime_() {
 
     wiki.addEventListener('change', function (changes) {
       if(changes['$:/language']){
-        labelOverview();if(!wikisBusy)labelWikis();
+        labelOverview();if(!wikisBusy)labelWikis();if(!commentsBusy)drawComments();
         if(window.__TIDDLYDOCK_UPDATE_COMPANION__)window.__TIDDLYDOCK_UPDATE_COMPANION__(window.__TIDDLYDOCK_COMPANION__);
         dressReloadBar();
         renderStatus();
         drawPresence();
       }
+      if((changes[COMMENTS]||changes[COMMENTS_OFF])&&!commentsBusy)drawComments();
       noteDrafts(changes);
       settleDrafts();
       if (importing && changes['$:/Import']) { var imported = own('$:/Import'); if (!imported || imported.fields.status === 'complete') dropOffer(); }
@@ -888,6 +1003,8 @@ function dockBrowserRuntime_() {
         // Every further *content* edit resets the idle clock.
         if (isDirty || wasDirty) realChanges = true;
       });
+      if(changes[USER_NAME]&&dirty[USER_NAME])ownUserName();
+      tellUserName();
       // Reverting to the last acknowledged value during an upload still
       // changes the state being uploaded. Queue it after that request's ACK.
       if (realChanges && (hasContentChanges() || busy)) {
@@ -906,6 +1023,50 @@ function dockBrowserRuntime_() {
       }
     });
 
+    // ---- Messages in the comments plugin: what they are about ----
+    function isMessage(title){var x=own(title);return !!x&&x.fields.role==='comment';}
+    function messageTarget(title) {
+      for(var i=0,x=own(title);x&&x.fields.role==='comment'&&i<50;i++,x=own(title)){title=$tw.utils.parseStringArray(x.fields.list||'')[0];if(!title)return '';}
+      return title;
+    }
+    function newMessages(titles) {
+      return titles.filter(function(title){return isMessage(title)&&!persisted[title];}).slice(-10).map(function(title){return {id:title,by:own(title).fields.creator||'',to:messageTarget(title)};});
+    }
+    // Written by others and not in this page yet.
+    function waitingMessages() {
+      return commentsState()!=='on'||commentsHidden||!newer||newer.self?[]:(newer.messages||[]).filter(function(x){return !own(x.id);});
+    }
+    function showMessage(id) {
+      if(!own(id))return;
+      // The plugin opens the tiddler the message belongs to, at the message.
+      if(window.CustomEvent&&!window.dispatchEvent(new CustomEvent('forge:open-message',{cancelable:true,detail:{title:id}})))return;
+      openTiddlers([messageTarget(id)]);
+    }
+    // ---- Who is writing ----
+    // TiddlyWiki keeps the user name in the wiki itself. In a shared wiki it would sign
+    // everybody's messages with the name of whoever chose one last. So a chosen name is
+    // marked with its owner (a code, not the address) and counts for that person only.
+    // Others get the name of their account. The address is never handed over.
+    var nameKey='tiddlydock:user-name:'+context.account+':'+context.fileId;
+    function userName() {
+      var chosen=own(USER_NAME),name=chosen?String(chosen.fields.text||'').trim():'',mark=chosen&&chosen.fields['dock-user'];
+      // Remembered here, so it still counts after somebody else has chosen theirs.
+      try {
+        if(chosen&&(mark?mark===context.userKey:context.ownedByMe===true)){if(name)localStorage.setItem(nameKey,name);else localStorage.removeItem(nameKey);}
+        else name=localStorage.getItem(nameKey)||'';
+      } catch(_) {if(mark?mark!==context.userKey:context.ownedByMe!==true)name='';}
+      if(name)return name;
+      return presenceHidden||/@/.test(myName)?'':myName;
+    }
+    function ownUserName() {
+      var chosen=own(USER_NAME);
+      if(chosen&&context.userKey&&chosen.fields['dock-user']!==context.userKey)wiki.addTiddler(new $tw.Tiddler(chosen,{'dock-user':context.userKey}));
+    }
+    // For plugins that sign something. In $:/temp/, so it is never saved.
+    function tellUserName() {
+      var name=userName(),told=own('$:/temp/Forge/UserName');
+      if(!told||told.fields.text!==name)wiki.addTiddler({title:'$:/temp/Forge/UserName',text:name});
+    }
     // Others with the same wiki open, and newer versions on Drive. Only notices:
     // whether a save is allowed is still decided by the version check when saving.
     var others=[],newer=null,presenceHidden=context.presenceHidden===true,wroteAt=0,touchedDrafts=Object.create(null),
@@ -941,7 +1102,7 @@ function dockBrowserRuntime_() {
     // Nothing here runs until Drive holds another version than this page. Then the newest
     // file is fetched once and compared, tiddler by tiddler, with the version this page
     // came from ("base") and with what has been changed here.
-    var merging=false,mergeTries=0,mergeProblem='',report=null,guards=Object.create(null),fileBase=null,savedHere=false,
+    var merging=false,wantMessage='',mergeTries=0,mergeProblem='',report=null,guards=Object.create(null),fileBase=null,savedHere=false,
         fileTitles=null,baseAt=Number(context.baseAt)||0,myName='',backupSent='',backupOnDrive=false,offer=null,importing=null;
     function server(name,payload,done,failed) {
       try {window.google.script.run.withSuccessHandler(done).withFailureHandler(failed||function(){})[name](Object.assign({session:context.session},payload));}
@@ -976,6 +1137,8 @@ function dockBrowserRuntime_() {
     // Both changed the same tiddler. {value, copy}: copy is what could not be joined.
     function joinTiddlers(base,mine,theirs) {
       if(sameContent(mine,theirs)||base&&mine&&sameContent(mine,base))return {value:theirs};
+      // Each has chosen a user name. Nothing to put together afterwards.
+      if(mine&&theirs&&mine.fields.title===USER_NAME)return {value:mine};
       if(base&&theirs&&sameContent(theirs,base))return {value:mine};
       // Deleted by one and changed by the other: the changed one is kept.
       if(!mine)return {value:theirs};
@@ -1056,6 +1219,8 @@ function dockBrowserRuntime_() {
       result.both=result.both.map(function(x){return {title:x[0],copy:keepCopy(x[0],x[1])};});
       result.editing=Object.keys(guards);
       rebuildDirty();
+      // The comments plugin itself tells about new messages.
+      if(commentsState()==='on'&&!commentsHidden)result.added=result.added.filter(function(title){return !isMessage(title);});
       if(result.added.length+result.edited.length+result.deleted.length+result.both.length){report=result;closedNotice='';var shown=report;if(!result.both.length)setTimeout(function(){if(report===shown){report=null;drawPresence();}},20000);}
       return 'merged';
     }
@@ -1086,10 +1251,11 @@ function dockBrowserRuntime_() {
           else {cancelIdle();clearNativeDirtyWhenClean();}
         }
         renderStatus();drawPresence();
+        if(wantMessage){var message=wantMessage;wantMessage='';setTimeout(function(){showMessage(message);},50);}
         if(due)flush();
       }
       function failed(error) {
-        merging=false;
+        merging=false;wantMessage='';
         if(hasContentChanges())retryAfterFailure(t(String(error&&error.message||error)));else{lastFailure='';renderStatus();}
         drawPresence();
       }
@@ -1230,7 +1396,7 @@ function dockBrowserRuntime_() {
           askFailures=0;others=result&&result.others||[];
           // An answer from before or during our own save says nothing about it.
           if(!busy&&!merging&&asked===baseSha&&(blocked||!lastFailure))newer=result&&result.newer||null;
-          myName=result&&result.me||myName;
+          myName=result&&result.me||myName;tellUserName();
           // Starting to edit: begin with the newest version.
           if(wantNewest&&newer&&!blocked)fetchLatest();
           wantNewest=false;
@@ -1246,7 +1412,7 @@ function dockBrowserRuntime_() {
         var total=report.added.length+report.edited.length+report.deleted.length,by=report.by&&(report.by.self||report.by.name)?report.by:null,lines=[];
         if(report.both.length)lines.push(t('Rettet af jer begge. Den andens udgave står i wikien, og din ligger ved siden af:')+' '+report.both.map(function(x){return '»'+x.copy+'«';}).join(', '));
         if(report.editing&&report.editing.length)lines.push(t('Den anden har også rettet den tiddler, du er i gang med. Din udgave bliver gemt ved siden af, hvis de ikke kan samles.'));
-        [['edited','Rettet: '],['added','Nye: '],['deleted','Slettet: ']].forEach(function(x){if(report[x[0]].length)lines.push(t(x[1])+report[x[0]].slice(0,40).join(', ')+(report[x[0]].length>40?' …':''));});
+        [['edited','Rettet: '],['added','Nye: '],['deleted','Slettet: ']].forEach(function(x){if(report[x[0]].length)lines.push(t(x[1])+report[x[0]].slice(0,40).map(function(title){return isMessage(title)?t('besked til »{titel}«').replace('{titel}',function(){return messageTarget(title);}):title;}).join(', ')+(report[x[0]].length>40?' …':''));});
         var head=!total?t('I har rettet den samme tiddler.'):by?fill(total===1?'Hentede 1 rettelse fra {navn}.':'Hentede {antal} rettelser fra {navn}.',by.self?t('dig selv et andet sted'):nameOf(by),'').replace('{antal}',total):t(total===1?'Hentede 1 rettelse fra Drev.':'Hentede {antal} rettelser fra Drev.').replace('{antal}',total);
         var both=report.both;
         return {key:'report'+baseSha+both.length,who:by,strong:both.length>0,close:'Luk',text:head,lines:lines,done:function(){report=null;},
@@ -1260,10 +1426,10 @@ function dockBrowserRuntime_() {
       }
       // With a draft open the changes come in by themselves when it is finished.
       if(newer&&!(merging||canMerge()&&!mergeProblem&&Object.keys(touchedDrafts).some(own))) {
-        var first=newer.self||newer.name?fill('{navn} har gemt en nyere udgave af wikien.',nameOf(newer),''):t('Der er gemt en nyere udgave af wikien på Drev.'),join=canMerge()&&!mergeProblem&&!blocked;
-        return {key:'newer '+newer.sha,who:newer,strong:true,close:'Luk',text:first+' '+t(join?'Du kan hente rettelserne ind uden at genindlæse.':!context.canEdit?'Genindlæs siden for at se den.':
+        var letters=waitingMessages(),last=letters[letters.length-1],first=last?(letters.length>1?t('{antal} nye beskeder, senest til »{titel}«.').replace('{antal}',letters.length).replace('{titel}',function(){return last.to;}):last.by?fill('{navn} har skrevet en besked til »{titel}«.',last.by,last.to):fill('Der er en ny besked til »{titel}«.','',last.to)):newer.self||newer.name?fill('{navn} har gemt en nyere udgave af wikien.',nameOf(newer),''):t('Der er gemt en nyere udgave af wikien på Drev.'),join=canMerge()&&!mergeProblem&&!blocked;
+        return {key:'newer '+newer.sha,who:last?null:newer,strong:true,close:'Luk',text:last&&join?first:first+' '+t(join?'Du kan hente rettelserne ind uden at genindlæse.':!context.canEdit?'Genindlæs siden for at se den.':
           hasUnsaved()?'Dine rettelser her kan ikke gemmes oven i den. Hent din egen kopi med Gem-knappen, før du genindlæser.':'Genindlæs siden, før du redigerer.'),
-          action:join?{text:'Hent ind',run:fetchLatest}:{text:'Genindlæs',reload:true}};
+          action:join?last?{text:'Vis',run:function(){wantMessage=last.id;if(!fetchLatest())wantMessage='';}}:{text:'Hent ind',run:fetchLatest}:{text:'Genindlæs',reload:true}};
       }
       var writer=others.filter(function(x){return x.editing;})[0];
       if(!writer||!context.canEdit)return null;
@@ -1366,7 +1532,7 @@ function dockBrowserRuntime_() {
       var label=part(presenceList,'label','','display:flex;gap:7px;align-items:flex-start;margin-top:4px;font-size:12px;color:#55706a;cursor:pointer'),box=part(label,'input','','margin:2px 0 0');
       box.type='checkbox';box.checked=!presenceHidden;part(label,'span',t('Vis mit navn og min mail for andre, der kan redigere wikien'));
       box.onchange=function(){
-        presenceHidden=!box.checked;
+        presenceHidden=!box.checked;tellUserName();
         window.google.script.run.withSuccessHandler(function(){}).withFailureHandler(function(){}).dockSetPresenceHidden({session:context.session,hidden:presenceHidden});
         askPresence(false);
       };
@@ -1485,6 +1651,7 @@ function dockBrowserRuntime_() {
       var tries=150,clock=setInterval(function(){if(takePermalink(name)||--tries<=0)clearInterval(clock);},200);
     });
     renderStatus();
+    tellUserName();
     startPresence();
     // An inspectable status is useful for diagnosing browser behavior.
     window.tiddlyDockState = function () {
