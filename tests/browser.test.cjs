@@ -11,18 +11,18 @@ function browser(options={}) {
  const downloadSaver={info:{name:'download'},save(text,method,callback,options){
   downloads.push({text,method,options});callback(null);return true;
  }};
- const pressed=[];const document={addEventListener:(name,fn)=>{if(/down$/.test(name))pressed.push(fn);},body:{appendChild:n=>nodes.push(n),insertBefore:n=>nodes.unshift(n)},head:{appendChild:n=>nodes.push(n)},createElement:()=>({clicks:0,click(){this.clicks++;},appendChild:n=>nodes.push(n),style:{},attributes:{},setAttribute(k,v){this.attributes[k]=v;}})};
+ const pressed=[],windowEvents={},latestPending=[];const document={addEventListener:(name,fn)=>{if(/down$/.test(name))pressed.push(fn);},body:{appendChild:n=>nodes.push(n),insertBefore:n=>nodes.unshift(n)},head:{appendChild:n=>nodes.push(n)},createElement:()=>({clicks:0,click(){this.clicks++;},appendChild:n=>nodes.push(n),style:{},attributes:{},setAttribute(k,v){this.attributes[k]=v;}})};
  const wiki={each:fn=>Object.entries(tiddlers).forEach(([name,t])=>fn(t,name)),getTiddler:n=>tiddlers[n]||shadows[n],tiddlerExists:n=>Object.prototype.hasOwnProperty.call(tiddlers,n),getTiddlerText:(name,fallback)=>name==='$:/language'?(options.language||'$:/languages/da-DK'):(tiddlers[name]?.fields.text??fallback),
   addEventListener:(event,fn)=>{listener=fn;},renderTiddler:()=> '<!doctype html><html><script class="tiddlywiki-tiddler-store">'+JSON.stringify(tiddlers)+'</script></html>'};
  const mediaPending=[];
  const run={dockPickerConfig(){this.success({projectNumber:'123',apiKey:'test-only-key',oauthToken:'test-only-token'});},dockReadMedia(payload){mediaPending.push({payload,success:this.success,failure:this.failure});},withSuccessHandler(fn){this.success=fn;return this;},withFailureHandler(fn){this.failure=fn;return this;},dockSaveSession(payload){pending.push({payload,success:this.success,failure:this.failure});}};
  const context=vm.createContext({document,console,Date,JSON,Promise,Blob,Uint8Array,atob:s=>Buffer.from(s,'base64').toString('binary'),btoa:s=>Buffer.from(s,'binary').toString('base64'),
   setTimeout:(fn,delay)=>{const id=++counter;timers.set(id,{fn,delay});return id;},clearTimeout:id=>timers.delete(id),setInterval:()=>++counter,clearInterval(){}});
- context.window=context;context.addEventListener=()=>{};context.google={script:{run}};
+ context.window=context;context.addEventListener=(name,fn)=>{windowEvents[name]=fn;};if(options.syncBridge){context.DOMParser=function(){};run.dockReadLatest=function(payload){latestPending.push({payload,success:this.success,failure:this.failure});};}context.google={script:{run}};
  context.__TIDDLYDOCK_CONTEXT__={session:'signed-session',account:options.account||'test@example.invalid',baseSha:'a'.repeat(64),fileId:'target-file-123',name:options.name,canEdit:!options.readOnly,waitMs:1000,appUrl:'https://example.invalid/exec',sourceTiddlerTitles:'sourceTiddlerTitles' in options?options.sourceTiddlerTitles:['A']};
  context.$tw={rootWidget:options.rootWidget,wiki,config:{},saverHandler:{saveWiki:nativeSave,savers:[downloadSaver]},boot:{executedStartupModules:{startup:true}},utils:{each:(obj,fn)=>Object.keys(obj).forEach(k=>fn(obj[k],k))}};
  vm.runInContext(fs.readFileSync(path.join(__dirname,'../src/Browser.js'),'utf8'),context);context.dockBrowserRuntime_();
- return {pressed,context,pending,mediaPending,timers,nodes,nativeSave,downloads,downloadSaver,
+ return {pressed,context,pending,mediaPending,windowEvents,latestPending,timers,nodes,nativeSave,downloads,downloadSaver,
   edit(name,text,fields={}){tiddlers[name]={fields:{title:name,text,...fields}};if(listener)listener({[name]:{normal:true}});},
   remove(name){delete tiddlers[name];if(listener)listener({[name]:{normal:true,deleted:true}});},
   hasSaveListener:()=>typeof listener==='function',
@@ -213,4 +213,13 @@ test('a press outside the open menu closes it; a press inside does not',()=>{
  press(inside);assert.equal(panel.hidden,false);
  press({});assert.equal(panel.hidden,true);assert.equal(toggle.attributes['aria-expanded'],'false');
  press({});assert.equal(panel.hidden,true);
+});
+
+test('Forge comment fetch bridge invokes the existing latest-version RPC exactly once and only when supported',()=>{
+ const b=browser({syncBridge:true});let accepted=0;
+ const event={cancelable:true,preventDefault(){accepted++;}};
+ b.windowEvents['forge:request-sync'](event);assert.equal(accepted,1);assert.equal(b.latestPending.length,1);
+ assert.equal(b.latestPending[0].payload.session,'signed-session');
+ b.windowEvents['forge:request-sync'](event);assert.equal(accepted,1);assert.equal(b.latestPending.length,1);
+ const legacy=browser();legacy.windowEvents['forge:request-sync'](event);assert.equal(accepted,1);
 });

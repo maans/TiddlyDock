@@ -1098,6 +1098,12 @@ function dockBrowserRuntime_() {
       },failed);
       return true;
     }
+    // Optional integration for trusted wiki plugins. Uses the same merge path
+    // as the TiddlyDock Fetch changes button; no new API or permissions.
+    window.addEventListener('forge:request-sync',function(event){
+      if(!event.cancelable||blocked||mergeProblem||!canMerge())return;
+      if(fetchLatest())event.preventDefault();
+    });
     // ---- Changes that could not be saved ----
     function unsaved() {
       var list=Object.create(null),deleted=[];
