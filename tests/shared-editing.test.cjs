@@ -58,7 +58,7 @@ test('a newer version is reported with the name of the one who saved, before any
  assert.equal(a.context.dockSaveSession({session:a.session(),baseSha:hash(html),encoding:'plain',data:next}).ok,true);
  // The accounts read the same file at Google; here the harness keeps one each.
  b.save(fileId,'A');const seen=b.ask(b.session(),'b').newer;
- assert.deepEqual(seen,{sha:hash(next),self:false,name:'a@example.org',person:''});
+ assert.deepEqual(seen,{sha:hash(next),messages:[],self:false,name:'a@example.org',person:''});
  assert.equal(b.ask(b.session(fileId,false),'c').newer.name,'');
  assert.equal(b.ask(b.session(),'b',{baseSha:hash(next)}).newer,null);
 });
@@ -66,7 +66,7 @@ test('an old note never raises a false alarm, and changes outside TiddlyDock are
  const r=room(),a=r.user('a@example.org');r.cache.set('dock-saved:'+fileId,JSON.stringify({sha:'e'.repeat(64),name:'old@example.org',at:5}));
  assert.equal(a.ask(a.session(),'a',{baseAt:10}).newer,null);assert.equal(a.calls.length,0);
  assert.equal(a.ask(a.session(),'a',{baseAt:10,check:true}).newer,null);assert.equal(r.cache.has('dock-saved:'+fileId),false);assert.equal(a.calls.length,1);
- assert.deepEqual(a.ask(a.session(),'a',{baseSha:'d'.repeat(64),check:true}).newer,{sha:hash(html),self:false,name:'',person:''});
+ assert.deepEqual(a.ask(a.session(),'a',{baseSha:'d'.repeat(64),check:true}).newer,{sha:hash(html),messages:[],self:false,name:'',person:''});
 });
 test('hiding removes an address already noted, only for that account',()=>{
  const r=room(),a=r.user('a@example.org'),b=r.user('b@example.org'),A=a.session();

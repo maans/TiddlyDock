@@ -26,6 +26,22 @@ The browser keeps the version the page came from. Only when Drive holds another 
 - A draft open while another version of its tiddler comes in is compared when it is finished (`settleDrafts`).
 - Another TiddlyWiki version, an encrypted wiki, or a file where most tiddlers are gone is never merged; saving stops as before.
 
+## Comments
+
+One row in the menu, “Kommentarer / Comments”. It is the collaboration plugin from Forge (`plugins/collaboration` in huwiki-forge), fetched only when somebody with edit access adds it, and it does not depend on TiddlyDock.
+
+| Choice | Who | What happens |
+| --- | --- | --- |
+| Hide | the person, this browser | CSS in the page; remembered in the browser; nothing is saved in the wiki |
+| Disable | everyone | TiddlyWiki's own `$:/config/Plugins/Disabled/…`; messages stay |
+| Uninstall | everyone | the plugin tiddler is deleted; messages stay as ordinary tiddlers with `role: comment` and return with the plugin |
+
+Adding, disabling and uninstalling save the wiki and open it again. Readers can only hide. Messages are saved, merged and fetched like all other tiddlers.
+
+New messages: a save tells the server which messages it adds (the random title, the name it is signed with and the tiddler it belongs to). The last ten lie with the note about the last save, 6 hours in the script cache, so others hear of a message before they fetch anything and without calls to Drive. “Show” fetches through the ordinary merge and sends the plugin `forge:open-message`. The plugin itself shows what is unread, also when the wiki is opened later, and remembers what has been read in the browser.
+
+Who writes: TiddlyWiki keeps `$:/status/UserName` in the wiki, so in a shared wiki it would sign everybody's messages. A name chosen in TiddlyDock is therefore marked with `dock-user`, a signed code for that person and wiki, and counts for that person only. A name without a mark counts for the owner of the file. Otherwise the display name from Drive is used, unless the person has hidden it. The result is given to plugins in `$:/temp/Forge/UserName`, which is never saved. The email address is never used.
+
 ## Calls to Drive
 
 | Action | Calls |
@@ -42,4 +58,4 @@ Unsaved changes are kept in the browser's own storage when the page closes, with
 
 ## Tests
 
-`tests/shared-editing.test.cjs` uses several accounts with one lock and one cache. `tests/media/together-check.cjs` runs the built release with two accounts in Chrome. `tests/media/merge-check.cjs` covers merging, the warning and the backup, and counts every call. They simulate Google's services.
+`tests/shared-editing.test.cjs` uses several accounts with one lock and one cache. `tests/media/together-check.cjs` runs the built release with two accounts in Chrome. `tests/media/merge-check.cjs` covers merging, the warning and the backup, and counts every call. `tests/media/comments-check.cjs` covers the comments row and the names. They simulate Google's services.
