@@ -95,7 +95,8 @@ let done=0;const ok=t=>console.log('ok',++done,'-',t),errors=[];
  await edit(m,'FRA M');await act(m,'tm-animus-pack-update',TID);await m.page.waitForTimeout(1500);console.log(await note(m));assert.match(await note(m),/Intet er overskrevet/);assert.equal(Buffer.compare(lab.data(PACK),mid),0);
  ok('nobody writes over somebody else');
  // Somebody changes the pack between two visits, and the wiki also has its own change
- await m.saved();await p.evaluate(()=>$tw.wiki.addTiddler({title:'Noget andet',text:'x'}));await a.saved();
+ const yes=x=>x.page.evaluate(()=>{const b=[...document.querySelectorAll('#tiddlydock-presence button')].find(x=>/^(Hent ind|Fetch)$/.test(x.textContent)&&x.offsetParent);if(b)b.click();}).catch(()=>{}),answers=setInterval(()=>{yes(a);yes(m);},100);
+ await m.saved();await p.evaluate(()=>$tw.wiki.addTiddler({title:'Noget andet',text:'x'}));await a.saved();clearInterval(answers);
  assert(wikiFile().includes('FRA M')&&wikiFile().includes('Noget andet'));assert.equal(await p.evaluate(()=>JSON.parse($tw.wiki.getTiddlerText('Scene æ')).name),'FRA M');ok('a change to something in the pack, saved in the wiki by somebody else, is not lost by a save from here');
  await edit(a,'I WIKIEN');await a.saved();const other=pack();other.find(t=>t.title==='Scene æ').text=JSON.stringify({id:'s',name:'UDEFRA',parts:[{asset:'Nyt'}]});lab.restore(PACK,Buffer.from(JSON.stringify(other)));
  await a.visit();await a.ready();await state(a,'both');assert.equal(await p.evaluate(()=>JSON.parse($tw.wiki.getTiddlerText('Scene æ')).name),'I WIKIEN');

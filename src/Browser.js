@@ -137,6 +137,20 @@ function dockBrowserRuntime_() {
   english["Der er en ny besked til »{titel}«."]="There is a new message on “{titel}”.";
   english["{antal} nye beskeder, senest til »{titel}«."]="{antal} new messages, most recently on “{titel}”.";
   english["Vis"]="Show";
+  english["Se ændringer"]="See changes";
+  english["Ikke nu"]="Not now";
+  english["Download min kopi"]="Download my copy";
+  english["{navn} har gemt en nyere udgave: 1 ændring."]="{navn} saved a newer version: 1 change.";
+  english["{navn} har gemt en nyere udgave: {antal} ændringer."]="{navn} saved a newer version: {antal} changes.";
+  english["Der er en nyere udgave på Drev: 1 ændring."]="There is a newer version on Drive: 1 change.";
+  english["Der er en nyere udgave på Drev: {antal} ændringer."]="There is a newer version on Drive: {antal} changes.";
+  english["Rettet af jer begge: "]="Edited by both of you: ";
+  english["Begge udgaver bliver gemt."]="Both versions are kept.";
+  english["Nye beskeder: "]="New messages: ";
+  english["Dine egne ændringer bliver gemt på Drev, når du har hentet disse."]="Your own changes are saved on Drive once you have fetched these.";
+  english["Ikke gemt på Drev · venter på dit svar"]="Not saved on Drive · waiting for your answer";
+  english["Ikke gemt på Drev · se andres ændringer"]="Not saved on Drive · see the others’ changes";
+  english["Andres ændringer er ikke hentet · se dem"]="Changes by others not fetched · see them";
   english["besked til »{titel}«"]="message on “{titel}”";
   function t(text){
     var language=window.__TIDDLYDOCK_LANGUAGE__||'en';
@@ -528,12 +542,14 @@ function dockBrowserRuntime_() {
     document.body.insertBefore(toolbar,document.body.firstChild);
     var audioFolder=wiki.getTiddlerText('$:/config/TiddlyDock/AudioFolder','').trim();
     if(/^[A-Za-z0-9_-]{10,200}$/.test(audioFolder)){
-      var audioButton=document.createElement('button');
-      audioButton.type='button';
-      audioButton.textContent=t('Vælg lydfiler på Drev');
-      var audioStatus=document.createElement('span');
+      var audioButton=document.createElement('button'),audioStatus=document.createElement('span');
+      audioButton.type='button';audioButton.className='dock-wikis';
+      part(audioButton,'span',t('Vælg lydfiler på Drev'),'display:block');
+      audioButton.appendChild(audioStatus);audioStatus.style.cssText='display:block;font-size:11px;color:#55706a';
       audioStatus.setAttribute('role','status');
-      toolbarContent.appendChild(audioButton);toolbarContent.appendChild(audioStatus);
+      // Forge's newer jukebox asks for the files itself, and only for those that are missing.
+      // Files chosen earlier are still made ready below, without a row in the menu.
+      if(wiki.getTiddlerText('$:/plugins/huwiki/repertoire/jukebox.js','').indexOf('huwrep-media-juke-grant')<0)toolbarContent.appendChild(audioButton);
       var pickerReady;
       var selectionKey=context.account&&'tiddlydock:audio-selection:'+JSON.stringify([context.account,context.fileId,audioFolder]);
       function audioSelection(files){
@@ -675,12 +691,18 @@ function dockBrowserRuntime_() {
       indicator.setAttribute('data-tiddlydock-load-timings',JSON.stringify(loadTimings));
     }
 
-    function status(kind, message) {
-      if (indicator.textContent !== message) indicator.textContent = message;
+    function status(kind, message, run) {
+      if (indicator.textContent !== message || !run !== !indicator.firstElementChild) {
+        indicator.textContent = '';
+        if (run) {
+          var open = part(indicator, 'button', message, 'margin:-6px -10px;padding:6px 10px;border:0;background:none;color:inherit;font:inherit;text-align:left;text-decoration:underline;cursor:pointer;pointer-events:auto');
+          open.type = 'button'; open.onclick = run;
+        } else indicator.textContent = message;
+      }
       if (kind === 'error' || kind === 'conflict') {
         indicator.style.background = '#fff0ed'; indicator.style.color = '#842014';
         indicator.style.borderColor = '#e5a89e';
-      } else if (kind === 'saving' || kind === 'pending' || kind === 'unconfirmed') {
+      } else if (kind === 'saving' || kind === 'pending' || kind === 'unconfirmed' || kind === 'waiting') {
         indicator.style.background = '#fff8e8'; indicator.style.color = '#633c00';
         indicator.style.borderColor = '#dec37a';
       } else {
@@ -706,6 +728,10 @@ function dockBrowserRuntime_() {
         statusKind = elapsed >= 90 ? 'unconfirmed' : 'saving';
         status(statusKind, (statusKind === 'unconfirmed' ?
           t("Afventer bekræftelse fra Drev · ") : t("Gemmer på Drev · ")) + elapsed + ' s');
+      } else if (held && (held.declined || hasContentChanges())) {
+        statusKind = 'waiting';
+        status(statusKind, t(!hasContentChanges() ? "Andres ændringer er ikke hentet · se dem" :
+          held.declined ? "Ikke gemt på Drev · se andres ændringer" : "Ikke gemt på Drev · venter på dit svar"), held.declined ? showHeld : null);
       } else if (!context.canEdit) {
         statusKind = 'read-only';
         status(statusKind, t("Læseadgang · Gem henter en lokal kopi"));
@@ -938,6 +964,7 @@ function dockBrowserRuntime_() {
 
     async function flush() {
       if (!due || busy || merging || blocked || !hasContentChanges() || !context.canEdit) return;
+      if (held && keepHolding()) return;
       // Known to be behind: fetch first instead of sending a save that will be refused.
       if (newer && mergeTries < 4 && canMerge()) { mergeTries += 1; if (fetchLatest()) return; }
       due = false;
@@ -1102,7 +1129,7 @@ function dockBrowserRuntime_() {
     // Nothing here runs until Drive holds another version than this page. Then the newest
     // file is fetched once and compared, tiddler by tiddler, with the version this page
     // came from ("base") and with what has been changed here.
-    var merging=false,wantMessage='',mergeTries=0,mergeProblem='',report=null,guards=Object.create(null),fileBase=null,savedHere=false,
+    var merging=false,held=null,heldTimer=null,wantMessage='',mergeTries=0,mergeProblem='',report=null,guards=Object.create(null),fileBase=null,savedHere=false,
         fileTitles=null,baseAt=Number(context.baseAt)||0,myName='',backupSent='',backupOnDrive=false,offer=null,importing=null;
     function server(name,payload,done,failed) {
       try {window.google.script.run.withSuccessHandler(done).withFailureHandler(failed||function(){})[name](Object.assign({session:context.session},payload));}
@@ -1180,14 +1207,19 @@ function dockBrowserRuntime_() {
     }
     // Returns 'same', 'merged' or 'reload'. Everything from here is done in one go, so
     // whatever was typed while the file was on its way is included.
-    function mergeVersion(html,sha,at,by) {
+    // With ask, other people's changes are only listed ('ask'), and nothing is touched.
+    function mergeVersion(version,ask) {
+      var sha=version.sha,at=version.at,by=version.by;
       if(sha===baseSha){newer=null;baseAt=at;return 'same';}
-      var theirs=readStores(new DOMParser().parseFromString(html,'text/html'));
-      Object.keys(theirs).forEach(function(title){if(isPassing(title,theirs[title],null))delete theirs[title];});
+      if(!version.theirs) {
+        version.theirs=readStores(new DOMParser().parseFromString(version.html,'text/html'));delete version.html;
+        Object.keys(version.theirs).forEach(function(title){if(isPassing(title,version.theirs[title],null))delete version.theirs[title];});
+      }
+      var theirs=version.theirs;
       if(!fileTitles){fileTitles=Object.create(null);context.sourceTiddlerTitles.forEach(function(title){fileTitles[title]=true;});}
       var core=own('$:/core'),theirCore=theirs['$:/core'];
       if(!core!==!theirCore||core&&core.fields.version!==theirCore.fields.version)return 'reload';
-      var base=fileBase||(savedHere?persisted:readStores(document)),titles=Object.assign(Object.create(null),fileTitles);
+      var base=version.base||fileBase||(savedHere?persisted:readStores(document)),titles=Object.assign(Object.create(null),fileTitles);
       Object.keys(theirs).forEach(function(title){titles[title]=true;});
       var changed=[],gone=0;
       Object.keys(titles).forEach(function(title){
@@ -1199,17 +1231,22 @@ function dockBrowserRuntime_() {
       });
       // Another wiki has been put in the same file. That is not something to merge.
       if(gone>50&&gone>Object.keys(fileTitles).length*0.3)return 'reload';
-      var next=Object.assign(Object.create(null),persisted),writes=[],result={by:by||null,added:[],edited:[],deleted:[],both:[]};
+      var next=Object.assign(Object.create(null),persisted),writes=[],open=Object.create(null),result={by:by||null,added:[],edited:[],deleted:[],both:[]};
       changed.forEach(function(title){
         var mine=own(title),before=persisted[title],now=theirs[title],joined=sameContent(mine,before)||!mine&&!before||inPack(title)?{value:now}:joinTiddlers(before,mine,now);
         if(now)next[title]=now;else delete next[title];
-        if(draftFor(title))guards[title]={base:guards[title]?guards[title].base:before,theirs:now,by:by};
+        if(draftFor(title))open[title]={base:guards[title]?guards[title].base:before,theirs:now,by:by};
         if(joined.value!==mine&&!sameContent(joined.value,mine)) {
           writes.push([title,joined.value]);
           if(!joined.copy)result[!joined.value?'deleted':mine?'edited':'added'].push(title);
         }
         if(joined.copy)result.both.push([title,joined.copy]);
       });
+      if(ask&&presenceTab&&!(by&&by.self)) {
+        var list=preview(result,theirs);
+        if(list.total){version.base=base;version.list=list;version.editing=Object.keys(open).length>0;held=version;return 'ask';}
+      }
+      held=null;Object.assign(guards,open);
       // First the record of what Drive holds, then the wiki: the change listener
       // then sees that these are not edits to be saved.
       persisted=next;fileBase=theirs;savedHere=false;fileTitles=Object.create(null);
@@ -1236,32 +1273,93 @@ function dockBrowserRuntime_() {
         if(joined.copy){report={by:guard.by||null,added:[],edited:[],deleted:[],both:[{title:title,copy:keepCopy(title,joined.copy)}],editing:[]};closedNotice='';drawPresence();}
       });
     }
+    // ---- Other people's changes are shown before they are fetched ----
+    // `held` is a version from Drive that is waiting for an answer. Until then the wiki is
+    // as it was, and nothing is saved, as that would overwrite what the others did.
+    // One's own changes from another device, and new messages, come in without asking.
+    function preview(result,theirs) {
+      var list={added:[],edited:[],deleted:[],both:result.both.map(function(x){return x[0];}),messages:0};
+      ['added','edited','deleted'].forEach(function(kind){result[kind].forEach(function(title){
+        var now=theirs[title];
+        if(now&&now.fields.role==='comment'||isMessage(title)){if(kind==='added')list.messages++;}
+        else if(title!==USER_NAME)list[kind].push(title);
+      });});
+      list.total=list.added.length+list.edited.length+list.deleted.length+list.both.length;
+      return list;
+    }
+    function heldIsNewest() {return !!held&&(!newer||newer.sha===held.sha);}
+    function showHeld() {
+      if(!held)return;
+      if(!heldIsNewest()&&fetchLatest())return;
+      held.declined='';renderStatus();drawPresence();
+    }
+    function answerHeld() {
+      if(!held||merging||busy)return;
+      var version=held;held=null;
+      try{afterFetch(mergeVersion(version,false));}catch(error){fetchFailed(error);}
+      askPresence(false); // Somebody may have saved again meanwhile.
+    }
+    function declineHeld() {
+      held.declined=hasContentChanges()?'dirty':'clean';wantMessage='';reloadWanted=false;
+      if(hasContentChanges())backupToDrive();
+      renderStatus();
+    }
+    // Something here is ready to be saved. Returns false when it can go on after all.
+    function keepHolding() {
+      // Saved by oneself elsewhere, so the others' changes were accepted there.
+      if(newer&&newer.self&&newer.sha!==held.sha){held=null;return false;}
+      due=false;
+      if(held.declined==='clean')held.declined='';
+      if(!held.declined) {
+        var outcome=mergeVersion(held,true);
+        if(outcome!=='ask'){afterFetch(outcome);return true;}
+      }
+      backupHeld();renderStatus();drawPresence();
+      return true;
+    }
+    // Nobody may see the question before the computer is closed.
+    function backupHeld() {
+      if(heldTimer===null)heldTimer=setTimeout(function(){heldTimer=null;if(held&&hasContentChanges())backupToDrive();},30000);
+    }
+    function downloadOwn() {
+      var saver=($tw.saverHandler.savers||[]).filter(function(x){return x.info&&x.info.name==='download';})[0];
+      if(saver)saver.save(currentHtml(),'save',function(){},{variables:{}});
+    }
+    function afterFetch(outcome) {
+      merging=false;if(clockTimer!==null&&!busy){clearInterval(clockTimer);clockTimer=null;}
+      if(outcome==='ask') {
+        blocked=false;lastFailure='';mergeProblem='';mergeTries=0;due=false;cancelRetry();
+        if(hasContentChanges())backupHeld();
+        renderStatus();drawPresence();
+        return;
+      }
+      held=null;
+      if(outcome==='reload') {
+        mergeProblem='reload';
+        if(hasContentChanges()){blocked=true;lastFailure=t("Wikien er lavet om og skal genindlæses, før dine rettelser kan komme med.");backupToDrive();}
+        else newer=newer||{sha:'reload',name:''};
+      } else {
+        blocked=false;lastFailure='';mergeProblem='';
+        if(hasContentChanges()){due=true;editSeq+=1;}
+        else {cancelIdle();clearNativeDirtyWhenClean();}
+      }
+      renderStatus();drawPresence();
+      if(wantMessage){var message=wantMessage;wantMessage='';setTimeout(function(){showMessage(message);},50);}
+      if(due)flush();
+      if(reloadWanted&&reloadTimer===null)reloadWhenSaved();
+    }
+    function fetchFailed(error) {
+      merging=false;wantMessage='';
+      if(hasContentChanges())retryAfterFailure(t(String(error&&error.message||error)));else{lastFailure='';renderStatus();}
+      drawPresence();
+    }
     function fetchLatest() {
       if(merging||busy||!canMerge())return false;
+      if(heldIsNewest()){held.declined='';renderStatus();drawPresence();return true;}
       merging=true;renderStatus();startClock();
-      function finish(outcome) {
-        merging=false;if(clockTimer!==null&&!busy){clearInterval(clockTimer);clockTimer=null;}
-        if(outcome==='reload') {
-          mergeProblem='reload';
-          if(hasContentChanges()){blocked=true;lastFailure=t("Wikien er lavet om og skal genindlæses, før dine rettelser kan komme med.");backupToDrive();}
-          else newer=newer||{sha:'reload',name:''};
-        } else {
-          blocked=false;lastFailure='';mergeProblem='';
-          if(hasContentChanges()){due=true;editSeq+=1;}
-          else {cancelIdle();clearNativeDirtyWhenClean();}
-        }
-        renderStatus();drawPresence();
-        if(wantMessage){var message=wantMessage;wantMessage='';setTimeout(function(){showMessage(message);},50);}
-        if(due)flush();
-      }
-      function failed(error) {
-        merging=false;wantMessage='';
-        if(hasContentChanges())retryAfterFailure(t(String(error&&error.message||error)));else{lastFailure='';renderStatus();}
-        drawPresence();
-      }
       server('dockReadLatest',{plain:!window.DecompressionStream},function(result){
-        unpack(result).then(function(html){finish(mergeVersion(html,result.sha,Number(result.at)||Date.now(),result.by));}).catch(failed);
-      },failed);
+        unpack(result).then(function(html){held=null;afterFetch(mergeVersion({html:html,sha:result.sha,at:Number(result.at)||Date.now(),by:result.by},true));}).catch(fetchFailed);
+      },fetchFailed);
       return true;
     }
     // Optional integration for trusted wiki plugins. Uses the same merge path
@@ -1398,7 +1496,7 @@ function dockBrowserRuntime_() {
           if(!busy&&!merging&&asked===baseSha&&(blocked||!lastFailure))newer=result&&result.newer||null;
           myName=result&&result.me||myName;tellUserName();
           // Starting to edit: begin with the newest version.
-          if(wantNewest&&newer&&!blocked)fetchLatest();
+          if(wantNewest&&newer&&!blocked&&!heldIsNewest())fetchLatest();
           wantNewest=false;
           drawPresence();done();
         }).withFailureHandler(function(){askFailures++;done();}).dockPresence({session:context.session,tab:presenceTab,baseSha:asked,
@@ -1407,12 +1505,26 @@ function dockBrowserRuntime_() {
     }
     function fill(text,who,title) {return t(text).replace('{navn}',function(){return who;}).replace('{titel}',function(){return title;});}
     function nameOf(person) {return person.self?t('Du selv i en anden fane eller på en anden enhed'):person.person||person.name||t('En anden bruger');}
+    function listed(titles) {
+      return titles.slice(0,40).map(function(title){return isMessage(title)?t('besked til »{titel}«').replace('{titel}',function(){return messageTarget(title);}):title;}).join(', ')+(titles.length>40?' …':'');
+    }
     function presenceNotice() {
+      if(held&&!held.declined) {
+        var found=held.list,from=held.by&&held.by.name?held.by:null,rows=[];
+        [['edited','Rettet: '],['added','Nye: '],['deleted','Slettet: ']].forEach(function(x){if(found[x[0]].length)rows.push(t(x[1])+listed(found[x[0]]));});
+        if(found.both.length)rows.push(t('Rettet af jer begge: ')+listed(found.both)+'. '+t('Begge udgaver bliver gemt.'));
+        if(held.editing)rows.push(t('Den anden har også rettet den tiddler, du er i gang med. Din udgave bliver gemt ved siden af, hvis de ikke kan samles.'));
+        if(found.messages)rows.push(t('Nye beskeder: ')+found.messages);
+        var what=from?fill(found.total===1?'{navn} har gemt en nyere udgave: 1 ændring.':'{navn} har gemt en nyere udgave: {antal} ændringer.',nameOf(from),''):t(found.total===1?'Der er en nyere udgave på Drev: 1 ændring.':'Der er en nyere udgave på Drev: {antal} ændringer.');
+        return {key:'held '+held.sha,who:from,strong:true,close:'Ikke nu',text:what.replace('{antal}',found.total),lines:rows,
+          foot:hasContentChanges()&&context.canEdit?t('Dine egne ændringer bliver gemt på Drev, når du har hentet disse.'):'',
+          done:declineHeld,action:{text:'Hent ind',run:answerHeld},second:{text:'Download min kopi',run:downloadOwn}};
+      }
       if(report) {
         var total=report.added.length+report.edited.length+report.deleted.length,by=report.by&&(report.by.self||report.by.name)?report.by:null,lines=[];
         if(report.both.length)lines.push(t('Rettet af jer begge. Den andens udgave står i wikien, og din ligger ved siden af:')+' '+report.both.map(function(x){return '»'+x.copy+'«';}).join(', '));
         if(report.editing&&report.editing.length)lines.push(t('Den anden har også rettet den tiddler, du er i gang med. Din udgave bliver gemt ved siden af, hvis de ikke kan samles.'));
-        [['edited','Rettet: '],['added','Nye: '],['deleted','Slettet: ']].forEach(function(x){if(report[x[0]].length)lines.push(t(x[1])+report[x[0]].slice(0,40).map(function(title){return isMessage(title)?t('besked til »{titel}«').replace('{titel}',function(){return messageTarget(title);}):title;}).join(', ')+(report[x[0]].length>40?' …':''));});
+        [['edited','Rettet: '],['added','Nye: '],['deleted','Slettet: ']].forEach(function(x){if(report[x[0]].length)lines.push(t(x[1])+listed(report[x[0]]));});
         var head=!total?t('I har rettet den samme tiddler.'):by?fill(total===1?'Hentede 1 rettelse fra {navn}.':'Hentede {antal} rettelser fra {navn}.',by.self?t('dig selv et andet sted'):nameOf(by),'').replace('{antal}',total):t(total===1?'Hentede 1 rettelse fra Drev.':'Hentede {antal} rettelser fra Drev.').replace('{antal}',total);
         var both=report.both;
         return {key:'report'+baseSha+both.length,who:by,strong:both.length>0,close:'Luk',text:head,lines:lines,done:function(){report=null;},
@@ -1425,11 +1537,11 @@ function dockBrowserRuntime_() {
           done:function(){dropOffer();return true;},action:{text:'Se og hent ind',run:openOffer}};
       }
       // With a draft open the changes come in by themselves when it is finished.
-      if(newer&&!(merging||canMerge()&&!mergeProblem&&Object.keys(touchedDrafts).some(own))) {
+      if(newer&&!(held&&heldIsNewest())&&!(merging||canMerge()&&!mergeProblem&&Object.keys(touchedDrafts).some(own))) {
         var letters=waitingMessages(),last=letters[letters.length-1],first=last?(letters.length>1?t('{antal} nye beskeder, senest til »{titel}«.').replace('{antal}',letters.length).replace('{titel}',function(){return last.to;}):last.by?fill('{navn} har skrevet en besked til »{titel}«.',last.by,last.to):fill('Der er en ny besked til »{titel}«.','',last.to)):newer.self||newer.name?fill('{navn} har gemt en nyere udgave af wikien.',nameOf(newer),''):t('Der er gemt en nyere udgave af wikien på Drev.'),join=canMerge()&&!mergeProblem&&!blocked;
         return {key:'newer '+newer.sha,who:last?null:newer,strong:true,close:'Luk',text:last&&join?first:first+' '+t(join?'Du kan hente rettelserne ind uden at genindlæse.':!context.canEdit?'Genindlæs siden for at se den.':
           hasUnsaved()?'Dine rettelser her kan ikke gemmes oven i den. Hent din egen kopi med Gem-knappen, før du genindlæser.':'Genindlæs siden, før du redigerer.'),
-          action:join?last?{text:'Vis',run:function(){wantMessage=last.id;if(!fetchLatest())wantMessage='';}}:{text:'Hent ind',run:fetchLatest}:{text:'Genindlæs',reload:true}};
+          action:join?last?{text:'Vis',run:function(){wantMessage=last.id;if(!fetchLatest())wantMessage='';}}:{text:newer.self?'Hent ind':'Se ændringer',run:fetchLatest}:{text:'Genindlæs',reload:true}};
       }
       var writer=others.filter(function(x){return x.editing;})[0];
       if(!writer||!context.canEdit)return null;
@@ -1460,7 +1572,7 @@ function dockBrowserRuntime_() {
       else {
         if(!presenceBox){presenceBox=document.createElement('div');presenceBox.id='tiddlydock-presence';presenceBox.setAttribute('role','status');document.body.appendChild(presenceBox);}
         // Drawn again only when it says something else, so a button keeps its focus.
-        var shown=notice.key+notice.text+(notice.lines||[]).join('|');
+        var shown=notice.key+notice.text+(notice.lines||[]).join('|')+(notice.foot||'');
         if(presenceBox.getAttribute('data-shown')!==shown) {
           presenceBox.setAttribute('data-shown',shown);presenceBox.textContent='';
           presenceBox.style.cssText='position:fixed;right:12px;box-sizing:border-box;max-width:min(370px,calc(100vw - 24px));z-index:2147483640;padding:11px 13px;border-radius:10px;'+
@@ -1475,7 +1587,8 @@ function dockBrowserRuntime_() {
             var details=part(presenceBox,'div','','max-height:112px;overflow:auto;overscroll-behavior:contain;overflow-wrap:anywhere;margin-top:5px;font-size:13px');
             notice.lines.forEach(function(line){part(details,'div',line);});
           }
-          var row=part(presenceBox,'div','','display:flex;gap:8px;margin-top:8px;flex-wrap:wrap'),look='box-sizing:border-box;min-height:36px;padding:7px 13px;border-radius:8px;font:14px/1.45 system-ui,sans-serif;text-decoration:none;cursor:pointer;';
+          if(notice.foot)part(presenceBox,'div',notice.foot,'margin-top:5px;font-size:13px');
+          var row=part(presenceBox,'div','','display:flex;gap:'+(notice.second?6:8)+'px;margin-top:8px;flex-wrap:wrap'),look='box-sizing:border-box;min-height:36px;padding:7px '+(notice.second?11:13)+'px;border-radius:8px;font:14px/1.45 system-ui,sans-serif;text-decoration:none;cursor:pointer;';
           if(notice.action) {
             var act=part(row,notice.action.reload?'a':'button',t(notice.action.text),look+'background:#184450;color:#fff;border:1px solid #184450');
             if(notice.action.reload) {
@@ -1485,6 +1598,10 @@ function dockBrowserRuntime_() {
                 if((draft||hasUnsaved())&&!window.confirm(t('Der er rettelser, som ikke er gemt i wikien endnu. De forsvinder. Vil du genindlæse alligevel?')))event.preventDefault();
               };
             } else {act.type='button';act.onclick=function(){notice.action.run();};}
+          }
+          if(notice.second) {
+            var other=part(row,'button',t(notice.second.text),look+'background:#fff;color:#184450;border:1px solid #9bb8b0');
+            other.type='button';other.onclick=function(){notice.second.run();};
           }
           var close=part(row,'button',t(notice.close),look+'background:#fff;color:#184450;border:1px solid #9bb8b0');
           close.type='button';close.onclick=function(){
@@ -1589,6 +1706,7 @@ function dockBrowserRuntime_() {
       // Nothing is thrown away when Drive refuses. The status tells why.
       if(blocked||lastFailure){reloadWanted=false;return;}
       if(!hasUnsaved()||!context.canEdit){openAgain();return;}
+      if(held){held.declined='';renderStatus();drawPresence();return;} // Goes on when the question is answered.
       if(!busy){cancelIdle();due=true;flush();}
       reloadTimer=setTimeout(reloadWhenSaved,250);
     }
